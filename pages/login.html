@@ -53,11 +53,11 @@
     <div class="w-full max-w-md bg-white/5 backdrop-blur-sm rounded-2xl shadow-xl p-8 sm:p-10">
       <h2 id="typingText" class="text-center text-2xl sm:text-3xl font-semibold text-green-500 mb-8"></h2>
 
-      <form id="loginForm" class="space-y-6">
+      <p role="status">Demo only. Do not enter a real password.</p><form id="loginForm" class="space-y-6">
         <!-- Email -->
         <div>
           <label for="email" class="block mb-1 text-sm text-gray-300">Email Address</label>
-          <input
+          <input disabled
             type="email"
             id="email"
             name="email"
@@ -71,7 +71,7 @@
         <div>
           <label for="password" class="block mb-1 text-sm text-gray-300">Password</label>
           <div class="relative">
-            <input
+            <input disabled
               type="password"
               id="password"
               name="password"
@@ -90,7 +90,7 @@
 
         <!-- Submit -->
         <button
-          type="submit"
+          type="submit" disabled
           class="w-full py-3 bg-green-500 hover:bg-green-600 rounded-lg font-bold text-white transition"
         >
           Login
@@ -135,7 +135,7 @@
     // Demo login
     document.getElementById("loginForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      alert("✅ Login successful (demo)");
+      alert("Demo only. No account is authenticated.");
     });
 
     // Particles animation

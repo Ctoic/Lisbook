@@ -901,17 +901,18 @@
       .then((res) => res.json())
       .then((data) => {
         contributorsContainer.classList.remove("loading");
-        contributorsContainer.innerHTML = data
-          .map(
-            (c) => `
-            <a href="${c.html_url}" target="_blank" class="contributor">
-              <img src="${c.avatar_url}" alt="${c.login}" />
-              <p><strong>${c.login}</strong></p>
-              <p style="font-size:12px;color:#94a3b8;">${c.contributions} contributions</p>
-            </a>
-          `
-          )
-          .join("");
+        contributorsContainer.replaceChildren();
+        if (!Array.isArray(data)) return;
+        for (const c of data) {
+          if (!/^[A-Za-z0-9-]{1,39}$/.test(c.login)) continue;
+          const link = document.createElement("a");
+          link.href = "https://github.com/" + c.login;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.className = "contributor";
+          link.textContent = c.login + " — " + Number(c.contributions || 0) + " contributions";
+          contributorsContainer.append(link);
+        }
       })
       .catch(() => {
         contributorsContainer.innerHTML = "<p>Failed to load contributors.</p>";
@@ -928,7 +929,7 @@
   
   <!-- Your page-specific scripts go here -->
   <script src="script.js"></script>
-  <script src="app.js"></script>
+  
   <script src="translation.js"></script>
 
 

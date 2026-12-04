@@ -343,7 +343,7 @@ function initializeNewsletterForm() {
             }
 
             emailInput.classList.remove('is-invalid');
-            messageDiv.innerHTML = '<div class="alert alert-success">Thank you for subscribing!</div>';
+            messageDiv.innerHTML = '<div class="alert alert-success">Newsletter unavailable: no subscription was saved.</div>';
             emailInput.value = '';
 
             setTimeout(() => {

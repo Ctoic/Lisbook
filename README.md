@@ -151,3 +151,8 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 *Made with 💜 for the love of books and technology*
 
 </div>
+
+
+## Phase 1 — Security and catalogue integrity
+
+This branch is a safety baseline, not a feature-complete release. Run `python -m http.server 8000` and open `http://localhost:8000`. The catalogue is metadata-only; use `player.html` to listen to local files. The chatbot, scanner and authentication are disabled. See [MEDIA_RIGHTS.md](MEDIA_RIGHTS.md) and [SECURITY.md](SECURITY.md). Run `python3 scripts/audit.py` and `node --check player.js` for static checks.

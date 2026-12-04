@@ -1,21 +1,7 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+Report security issues privately to the repository maintainer via GitHub's private vulnerability reporting if enabled. Do not post credentials in public issues.
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+The Phase 1 branch removes the exposed client-side Gemini credential and disables the integration. The credential owner must revoke it; removal from the latest tree does not remove Git history or upstream copies. Do not use or test the exposed key.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
-
-## Reporting a Vulnerability
-
-Use this section to tell people how to report a vulnerability.
-
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Authentication, contact and newsletter are prototypes, not production services. No credentials should be entered. Remaining legacy CDN dependencies and deployment security headers need separate review.

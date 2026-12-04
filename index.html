@@ -12,11 +12,8 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
     integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous" />
-  <script type="text/javascript" data-cmp-ab="1"
-    src="https://cdn.consentmanager.net/delivery/autoblocking/1dae96c2c2031.js"
-    data-cmp-host="a.delivery.consentmanager.net" data-cmp-cdn="cdn.consentmanager.net" data-cmp-codesrc="16">
-  </script>
-  <title>My Favorite Books Music App</title>
+  
+  <title>Lisbook — Audiobook library</title>
  <link
   rel="stylesheet"
   href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
@@ -131,14 +128,11 @@
     <section class="rounded-5 p-5 my-5">
       <h2 class="display-5 page-title fw-semibold" id="top-audio-books">Top Audio Books</h2>
       <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4 mt-4 align-items-stretch">
-        <!-- Book cards will be populated here -->
+        <a href="./explore.html">Browse the catalogue — audio availability is under review.</a>
       </div>
     </section>
 
-    <!-- Embed gd.html -->
-    <section class="row rounded-5 p-5 mt-5">
-      <iframe id="gd-iframe" src="gd.html" class="w-full" height="850px" frameborder="0"></iframe>
-    </section>
+    <section class="rounded-5 p-5 mt-5"><h2>Listen to your own audio</h2><p>Open an audiobook stored on your device. Files are not uploaded.</p><a class="btn btn-success" href="./player.html">Open local player</a></section>
 
     <!-- Book Navigation Buttons -->
     <section class="d-flex justify-content-evenly align-items-stretch rounded-5 p-4 my-5 gx-5 text-center">
@@ -177,43 +171,16 @@
     crossorigin="anonymous"></script>
   
 
-  <!-- Language sync in iframe -->
-  <script>
-    function changeLanguage() {
-      const language = document.getElementById('language').value;
-      const iframe = document.getElementById('gd-iframe');
-      if (iframe && iframe.contentWindow) {
-        iframe.contentWindow.postMessage({ type: 'changeLanguage', language: language }, '*');
-      }
-    }
-
-    document.getElementById('language').addEventListener('change', changeLanguage);
-  </script>
   <!-- Footer Placeholder -->
   <div id="footer-placeholder" class="mt-auto"></div>
 
-<!-- Chatbot Floating Button and Window -->
-  <div id="chatbot-button">
-    <i class="bi bi-chat-dots" style="font-size: 2rem; color: white;"></i>
-  </div>
-  <div id="chatbot-window">
-    <div id="chat-header">
-      <span style="font-weight: bold; font-size: 1.2rem;">Assistant <i class="bi bi-robot"
-          style="font-size: 1.2rem; color: white;"></i></span>
-      <button id="chatbot-close">&times;</button>
-    </div>
-    <div id="chatbot-messages"></div>
-    <form id="chatbot-form">
-      <input id="chatbot-input" type="text" placeholder="Ask about audiobooks..." autocomplete="off">
-      <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
-    integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
-    crossorigin="anonymous"></script>
+<p class="text-center">AI assistant temporarily disabled for security.</p>
   <script src="script.js"></script>
-  <script src="app.js"></script>
-  <script src="explore.js"></script>
+  
+  
   <script src="translation.js"></script>
-  <script src="marked.min.js"></script>
-  <script src="share.js"></script>
+  
+  
   <script src="dynamic-components.js"></script>
 
   <!-- Hero Section Typing Animation -->
@@ -225,7 +192,7 @@
       let index = 0;
       function typeWriter() {
         if (index < text.length) {
-          typedTextElement.innerHTML += text.charAt(index);
+          typedTextElement.textContent += text.charAt(index);
           index++;
           setTimeout(typeWriter, 50);
         }

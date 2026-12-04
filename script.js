@@ -33,10 +33,11 @@ function showErrorPopup(message) {
 
     errorPopup.innerHTML = `
         <h2 style="color: var(--color-primary); font-weight: 700; margin-bottom: 15px; font-size: 1.5rem;">Heads Up!</h2>
-        <p style="margin-bottom: 20px;">${message}</p>
+        <p style="margin-bottom: 20px;" class="popup-message"></p>
         <button class="close-btn" style="padding: 10px 20px; background-color: var(--color-primary); color: #121212; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; transition: background-color 0.2s;">Got It</button>
     `;
 
+    errorPopup.querySelector(".popup-message").textContent = String(message);
     document.body.appendChild(errorPopup);
 
     // Attach event listener to the close button
@@ -131,7 +132,7 @@ function setTheme(newTheme) {
     try {
         const iframe = document.getElementById('gd-iframe');
         if (iframe && iframe.contentWindow) {
-            iframe.contentWindow.postMessage({ type: 'theme', theme: newTheme }, '*');
+            iframe.contentWindow.postMessage({ type: 'theme', theme: newTheme }, window.location.origin);
         }
     } catch (e) {
         // ignore cross-origin or other errors
@@ -166,39 +167,9 @@ async function fetchContributors(repoOwner, repoName) {
 }
 
 function generateContributorsHTML(contributors) {
-    // Check if the response is an array before mapping
-    if (!Array.isArray(contributors)) {
-        return `<p class="text-center text-danger col-span-full">Contributor data format is invalid.</p>`;
-    }
-
-    return contributors
-        .map(
-            (contributor) => `
-            <div class="col">
-                <div class="features-card rounded-xl p-4 shadow-md hover:shadow-xl transition duration-300">
-                    <div class="card-body text-center">
-                        <img
-                            src="${contributor.avatar_url}"
-                            class="rounded-full mx-auto mb-3 object-cover"
-                            style="width: 100px; height: 100px"
-                            alt="${contributor.login}"
-                        />
-                        <div class="card-body">
-                            <h5 class="font-bold text-lg">${contributor.login}</h5>
-                            <p class="text-sm opacity-70 mb-3">${contributor.contributions} Contributions</p>
-                            <a href="${contributor.html_url}" target="_blank" 
-                                class="inline-block px-4 py-2 bg-primary-color text-black font-semibold rounded-lg text-sm transition duration-200 hover:bg-opacity-80" 
-                                style="background-color: var(--color-primary); color: var(--color-background);"
-                            >
-                                GitHub Profile
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        `
-        )
-        .join("");
+    if (!Array.isArray(contributors)) return "";
+    return contributors.filter(c => /^[A-Za-z0-9-]{1,39}$/.test(c.login) && Number.isInteger(c.contributions))
+        .map(c => '<div class="col"><div class="features-card p-4"><h5>' + c.login + '</h5><p>' + c.contributions + ' contributions</p><a href="https://github.com/' + c.login + '" target="_blank" rel="noopener noreferrer">GitHub Profile</a></div></div>').join("");
 }
 
 async function loadContributors() {
@@ -237,7 +208,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const currentTheme = document.documentElement.getAttribute('data-theme') || localStorage.getItem('theme') || 'dark';
         const iframe = document.getElementById('gd-iframe');
         if (iframe && iframe.contentWindow) {
-            iframe.contentWindow.postMessage({ type: 'theme', theme: currentTheme }, '*');
+            iframe.contentWindow.postMessage({ type: 'theme', theme: currentTheme }, window.location.origin);
         }
     } catch (e) {
         console.warn('Could not post initial theme to iframe', e);
@@ -303,43 +274,6 @@ document.addEventListener("DOMContentLoaded", function () {
     });
     console.log("✓ Scroll button attached");
     // --- End Scroll to Top Button Setup ---
-
-    // --- URL Parameters for Audio Playback ---
-    const urlParams = new URLSearchParams(window.location.search);
-    const audioFile = urlParams.get("file");
-    const startTime = urlParams.get("t");
-
-    if (audioPlayer && audioFile && startTime) {
-        audioPlayer.src = `audio/${audioFile}`;
-        audioPlayer.currentTime = startTime;
-        audioPlayer.play().catch((error) => {
-            console.error("Auto-play failed:", error);
-        });
-    }
-
-    // --- Share Button ---
-    const shareBtn = document.getElementById("share-link");
-    if (shareBtn && audioPlayer) {
-        shareBtn.addEventListener("click", () => {
-            const currentAudioFile = audioPlayer.src.split("/").pop();
-            const currentTime = audioPlayer.currentTime;
-
-            const currentUrl = `${
-                window.location.origin + window.location.pathname
-            }?file=${currentAudioFile}&t=${Math.floor(currentTime)}`; // Fixed URL construction
-            
-            // Use custom popup instead of alert
-            navigator.clipboard
-                .writeText(currentUrl)
-                .then(() => {
-                    showErrorPopup("Share link copied to clipboard!");
-                })
-                .catch((err) => {
-                    console.error("Failed to copy: ", err);
-                    showErrorPopup("Failed to copy link to clipboard.");
-                });
-        });
-    }
 
     // --- Speed Controls ---
     const speedButton = document.getElementById("speedButton");
@@ -688,12 +622,14 @@ document.addEventListener("DOMContentLoaded", function () {
             const commentsList = document.getElementById("comments-list");
 
             if (username && comment && commentsList) {
-                const commentHTML = `<div class="bg-gray-700 text-white p-4 rounded-lg">
-                    <strong>${username}:</strong>
-                    <p>${comment}</p>
-                </div>`;
-
-                commentsList.insertAdjacentHTML("beforeend", commentHTML);
+                const item = document.createElement("div");
+                item.className = "bg-gray-700 text-white p-4 rounded-lg";
+                const name = document.createElement("strong");
+                name.textContent = username + ":";
+                const body = document.createElement("p");
+                body.textContent = comment;
+                item.append(name, body);
+                commentsList.append(item);
 
                 document.getElementById("comment-form")?.reset();
             }
@@ -797,7 +733,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             typeAnswer(
                 answerElement,
-                answerElement.dataset.fulltext || answerElement.innerHTML
+                answerElement.dataset.fulltext || answerElement.textContent
             );
         });
     });
@@ -810,7 +746,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         function type() {
             if (i < answer.length) {
-                element.innerHTML += answer.charAt(i);
+                element.textContent += answer.charAt(i);
                 i++;
                 setTimeout(type, 50);
             }
@@ -982,91 +918,7 @@ document.addEventListener("DOMContentLoaded", function () {
         loadContributors();
     }
 
-    let booksData = null;
-    const chatbotButton = document.getElementById("chatbot-button");
-    const chatbotWindow = document.getElementById("chatbot-window");
-    const chatbotClose = document.getElementById("chatbot-close");
-    const chatbotForm = document.getElementById("chatbot-form");
-    const chatbotInput = document.getElementById("chatbot-input");
-    const chatbotMessages = document.getElementById("chatbot-messages");
-  
-    // Show/hide chatbot window
-    chatbotButton.onclick = () => {
-      chatbotWindow.style.display = "flex";
-      chatbotButton.style.display = "none";
-    };
-    chatbotClose.onclick = () => {
-      chatbotWindow.style.display = "none";
-      chatbotButton.style.display = "flex";
-    };
-  
-    // Fetch books data when chat opens (only once)
-    chatbotButton.addEventListener("click", async () => {
-      console.log("ChatbotButton Clicked");
-      if (!booksData) {
-        try {
-          const res = await fetch("https://raw.githubusercontent.com/Ctoic/Lisbook/refs/heads/main/data/books.json");
-          booksData = await res.json();
-        } catch (e) {
-          booksData = null;
-          addChatbotMessage("assistant", "Sorry, I couldn't load the book data. Please try again later.");
-        }
-      }
-    });
-  
-    // Add message to chat window
-    function addChatbotMessage(sender, text) {
-      const msgDiv = document.createElement("div");
-      msgDiv.className = sender;
-      const bubble = document.createElement("div");
-      bubble.className = "bubble";
-      if (sender === "assistant") {
-        bubble.innerHTML = marked.parse(text);
-      } else {
-        bubble.textContent = text;
-      }
-      msgDiv.appendChild(bubble);
-      chatbotMessages.appendChild(msgDiv);
-      chatbotMessages.scrollTop = chatbotMessages.scrollHeight;
-    }
-  
-    // Handle chat form submit
-    chatbotForm.onsubmit = async (e) => {
-      e.preventDefault();
-      const userMsg = chatbotInput.value.trim();
-      if (!userMsg) return;
-      addChatbotMessage("user", userMsg);
-      chatbotInput.value = "";
-      addChatbotMessage("assistant", "Thinking...");
-  
-      // Prepare prompt for Gemini
-      let context = "You are Lisbook Assistant, a friendly and knowledgeable chatbot for the Lisbook audiobook web app. Use the following audiobook data to answer user questions:\n";
-      context += JSON.stringify(booksData, null, 2);
-      context += "\nUser: " + userMsg + "\nAssistant:";
-  
-      // Call Gemini API (replace YOUR_GEMINI_API_KEY with your actual key)
-      try {
-        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyBD_Ah7sLgnHKgUZHFqoWjpwMEdFoAznoI", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: context }] }]
-          })
-        });
-        const data = await response.json();
-        // Remove "Thinking..." message
-        chatbotMessages.removeChild(chatbotMessages.lastChild);
-        if (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts[0].text) {
-          addChatbotMessage("assistant", data.candidates[0].content.parts[0].text);
-        } else {
-          addChatbotMessage("assistant", "Sorry, I couldn't get a response. Please try again.");
-        }
-      } catch (err) {
-        chatbotMessages.removeChild(chatbotMessages.lastChild);
-        addChatbotMessage("assistant", "Sorry, there was an error connecting to the assistant.");
-      }
-    };
-  
+
 });
 
 // Hide the loader when the page is fully loaded
