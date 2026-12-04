@@ -45,17 +45,17 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
         LinearLayout body=ui.column();ui.pad(body,20,22,20,24);scroll.addView(body);
         LinearLayout brand=ui.row();brand.addView(ui.tileIcon("book",MobileUi.ACCENT,36));TextView name=ui.heading("lisbook.",25);ui.pad(name,10,0,0,0);brand.addView(name,new LinearLayout.LayoutParams(0,-2,1));TextView offline=ui.text("●  LOCAL",10,MobileUi.ACCENT,true);brand.addView(offline);body.addView(brand);
-        ui.gap(body,26);body.addView(ui.text("YOUR KNOWLEDGE SPACE",11,MobileUi.ACCENT,true));ui.add(body,ui.heading("Make time\nto learn.",36),8);
-        TextView intro=ui.text("Books, audio and ideas. All in one private library.",15,MobileUi.MUTED,false);intro.setLineSpacing(ui.dp(3),1f);ui.add(body,intro,10);
-        LinearLayout feature=ui.column();feature.setBackground(ui.shape(MobileUi.SOFT,22,0));ui.pad(feature,18,18,18,18);
-        feature.addView(ui.tileIcon("audio",MobileUi.ACCENT,46));ui.add(feature,ui.heading("Your next listening session",22),15);
-        ui.add(feature,ui.text("Listen to your own audiobooks, even with the screen off.",14,MobileUi.MUTED,false),8);
-        ui.add(feature,ui.button("Open audio",true,()->startActivity(new Intent(this,LibraryActivity.class).putExtra("tab","Listen").putExtra("pick_audio",true))),16);ui.add(body,feature,24);
-        ui.add(body,ui.heading("Explore your space",22),26);
-        LinearLayout row=ui.row();row.setGravity(Gravity.TOP);ui.weight(row,ui.card("My library","Find your local files","library",()->library("Library")),0);ui.weight(row,ui.card("Read","PDF, EPUB and video","book",()->route("Read")),10);ui.add(body,row,12);
-        LinearLayout row2=ui.row();row2.setGravity(Gravity.TOP);ui.weight(row2,ui.card("Discover","Free LibriVox audiobooks","folder",()->route("Discover")),0);ui.weight(row2,ui.card("Downloads","Listen offline","audio",()->startActivity(new Intent(this,DiscoverActivity.class).putExtra("downloads",true))),10);ui.add(body,row2,10);
-        ui.add(body,ui.button("Saved browser audio",false,()->showWeb("library.html")),12);
-        ui.add(body,ui.text("Your files stay on your device. No account required.",12,MobileUi.MUTED,false),24);
+        ui.gap(body,20);body.addView(ui.text("YOUR KNOWLEDGE SPACE",10,MobileUi.ACCENT,true));ui.add(body,ui.heading("Find your next listen.",28),8);
+        ui.add(body,ui.text("Read, listen and learn at your pace.",14,MobileUi.MUTED,false),8);
+        LinearLayout feature=ui.column();feature.setBackground(ui.shape(MobileUi.SOFT,20,0));ui.pad(feature,16,16,16,16);
+        LinearLayout featureTop=ui.row();featureTop.addView(ui.tileIcon("book",MobileUi.ACCENT,44));LinearLayout words=ui.column();ui.pad(words,12,0,0,0);words.addView(ui.text("FREE AUDIOBOOKS",10,MobileUi.ACCENT,true));ui.add(words,ui.heading("Discover LibriVox",20),6);featureTop.addView(words,new LinearLayout.LayoutParams(0,-2,1));feature.addView(featureTop);
+        ui.add(feature,ui.text("Free recordings in French, English and more. Download a chapter and listen offline.",13,MobileUi.MUTED,false),10);
+        ui.add(feature,ui.button("Discover audiobooks",true,()->route("Discover")),12);ui.add(body,feature,18);
+        ui.add(body,ui.heading("Your space",20),20);
+        LinearLayout row=ui.row();row.setGravity(Gravity.TOP);ui.weight(row,ui.card("My library","Your saved files","library",()->library("Library")),0);ui.weight(row,ui.card("Read & watch","PDF, EPUB, video","book",()->route("Read")),8);ui.add(body,row,10);
+        LinearLayout row2=ui.row();row2.setGravity(Gravity.TOP);ui.weight(row2,ui.card("Open audio","From your device","audio",()->startActivity(new Intent(this,LibraryActivity.class).putExtra("tab","Listen").putExtra("pick_audio",true))),0);ui.weight(row2,ui.card("Downloads","Listen offline","folder",()->startActivity(new Intent(this,DiscoverActivity.class).putExtra("downloads",true))),8);ui.add(body,row2,8);
+        ui.add(body,ui.button("Saved browser audio",false,()->showWeb("library.html")),10);
+        ui.add(body,ui.text("ANDROID RC5 · LOCAL-FIRST",10,MobileUi.MUTED,true),16);
         return scroll;
     }
     private static boolean local(Uri u){

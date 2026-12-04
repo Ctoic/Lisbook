@@ -98,6 +98,7 @@ try:
             page.unroute("**/data/books.json")
             page.goto(base + "/library.html")
             expect(page.locator("#library-count")).to_have_text("0 of 0 books")
+            page.locator("#toggle-import").click()
             expect(page.locator("#add-book")).to_be_disabled()
             page.locator("#book-title").fill("Test audiobook")
             page.locator("#book-author").fill("Test author")
@@ -206,9 +207,11 @@ try:
             wait_until(lambda: page.locator("audio").evaluate("(a) => a.paused"))
             if page.locator("#media-controls").is_enabled():
                 assert page.evaluate("() => navigator.mediaSession.metadata.title") == "comfort.wav"
+                page.locator(".player-options summary").click()
                 page.locator("#media-controls").uncheck()
                 assert page.evaluate("() => navigator.mediaSession.metadata") is None
             page.clock.install()
+            page.locator(".sleep-panel summary").click()
             page.locator("#sleep-minutes").select_option("5")
             page.locator("#sleep-start").click()
             expect(page.locator("#sleep-status")).to_have_text("Sleep timer active")

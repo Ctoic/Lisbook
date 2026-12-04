@@ -33,13 +33,13 @@ final class MobileUi {
     View icon(String name,int color,int size){Icon v=new Icon(c,name,color);v.setLayoutParams(new LinearLayout.LayoutParams(dp(size),dp(size)));v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);return v;}
     View tileIcon(String name,int tint,int size){FrameLayout wrap=new FrameLayout(c);wrap.setBackground(shape(SOFT,14,0));FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(size-16),dp(size-16),Gravity.CENTER);wrap.addView(new Icon(c,name,tint),p);wrap.setLayoutParams(new LinearLayout.LayoutParams(dp(size),dp(size)));wrap.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);return wrap;}
     LinearLayout card(String title,String description,String icon,Runnable click){
-        LinearLayout box=column();pad(box,16,16,16,16);box.setBackground(ripple(SURFACE,20,LINE));box.setMinimumHeight(dp(132));box.addView(tileIcon(icon,ACCENT,40));
-        TextView label=heading(title,17);add(box,label,14);TextView sub=text(description,13,MUTED,false);sub.setLineSpacing(dp(2),1f);add(box,sub,6);
+        LinearLayout box=column();pad(box,12,12,12,12);box.setBackground(ripple(SURFACE,16,LINE));box.setMinimumHeight(dp(100));box.addView(tileIcon(icon,ACCENT,40));
+        TextView label=heading(title,17);add(box,label,8);TextView sub=text(description,13,MUTED,false);sub.setLineSpacing(dp(2),1f);add(box,sub,6);
         box.setFocusable(true);box.setContentDescription(title+". "+description);box.setOnClickListener(v->click.run());return box;
     }
     LinearLayout nav(String active,Consumer<String> select){
         LinearLayout bar=row();bar.setBackgroundColor(BG);pad(bar,10,7,10,6);
-        String[] labels={"Home","Library","Discover","Read"},icons={"home","library","folder","book"};
+        String[] labels={"Home","Library","Discover","Read"},icons={"home","library","discover","book"};
         for(int i=0;i<labels.length;i++){
             String label=labels[i];boolean selected=label.equals(active);
             LinearLayout tab=column();tab.setGravity(Gravity.CENTER);pad(tab,3,5,3,4);tab.setMinimumHeight(dp(56));
@@ -83,6 +83,7 @@ final class MobileUi {
                 case "library":c.drawRoundRect(3,4,8,21,1,1,p);c.drawRoundRect(10,3,15,21,1,1,p);path(c,17,5,20,4,23,20,19,21,17,5);break;
                 case "audio":c.drawArc(3,3,21,21,180,180,false,p);c.drawRoundRect(3,11,7,20,2,2,p);c.drawRoundRect(17,11,21,20,2,2,p);break;
                 case "book":path(c,12,6,8,4,3,4,3,20,8,20,12,22,16,20,21,20,21,4,16,4,12,6,12,22);break;
+                case "discover":c.drawCircle(12,12,9,p);path(c,16,8,13,13,8,16,11,11,16,8);break;
                 case "folder":path(c,3,7,10,7,12,10,21,10,21,20,3,20,3,7);break;
                 case "video":c.drawRoundRect(3,5,21,19,3,3,p);path(c,10,9,15,12,10,15,10,9);break;
                 case "pdf":path(c,6,3,15,3,20,8,20,21,6,21,6,3,15,3,15,8,20,8);line(c,9,12,17,12);line(c,9,16,17,16);break;

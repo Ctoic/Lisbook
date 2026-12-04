@@ -3,6 +3,8 @@ document.addEventListener("DOMContentLoaded",()=>{
   const el=id=>document.getElementById(id), store=window.LisbookLibrary;
   const title=el("book-title"),author=el("book-author"),collection=el("book-collection"),files=el("book-files"),add=el("add-book"),message=el("library-message"),search=el("library-search"),filter=el("library-filter"),grid=el("library-books"),empty=el("library-empty"),count=el("library-count"),usage=el("library-storage");
   let books=[],busy=false,available=true,refreshGeneration=0;
+  const toggle=el("toggle-import"),panel=el("import-panel");
+  toggle.addEventListener("click",()=>{panel.hidden=!panel.hidden;toggle.setAttribute("aria-expanded",String(!panel.hidden));toggle.textContent=panel.hidden?"+ Add audiobook":"Close import";if(!panel.hidden)title.focus();});
   function sync(){add.disabled=busy||!available||!title.value.trim()||!files.files.length;}
   function say(text){message.textContent=text;}
   function node(tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;}

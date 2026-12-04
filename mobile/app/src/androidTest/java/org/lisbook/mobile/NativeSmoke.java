@@ -56,7 +56,7 @@ public final class NativeSmoke extends Instrumentation {
             IntentFilter filter=new IntentFilter(AudioService.STATE);
             if(Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null);registered=true;
             activity=startActivitySync(new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(activity,"Make time");visibleText(activity,"Home, selected");Thread.sleep(500);capture(c,"mobile-home");
+            visibleText(activity,"Find your next listen.");visibleText(activity,"Discover audiobooks");visibleText(activity,"Home, selected");Thread.sleep(500);capture(c,"mobile-home");
             Activity lib=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("tab","Library").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
             visibleText(lib,"My library");visibleText(lib,"Library, selected");Thread.sleep(1200);capture(c,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
             Uri source=Uri.parse("content://org.lisbook.mobile.fixture/sample.wav");
