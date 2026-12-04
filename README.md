@@ -45,3 +45,6 @@ cargo build --release
 .\target\release\lisbook.exe
 ```
 This is a development foundation, not a signed release. The first CI build resolves and records Cargo.lock for review; subsequent builds must use the checked-in lock. No general filesystem or shell access is granted. Persistent managed and referenced libraries will be implemented in 04.02+; temporary playback still works via the existing file selector subject to WebView codec support. The browser library work remains in PR #4.
+
+## Local-first workspace (Phase 4)
+The desktop workspace provides managed or referenced folders, explicit verified import to Inbox, SQLite indexing and local metadata. Browser storage remains optional and stores local audio copies subject to quota. The web workspace offers opt-in offline application caching on supported secure origins. PDF/EPUB use the operating system's default viewer for now; built-in readers are still planned. See [phase 4 workspace](docs/phase-4-library-workspace.md) for limits and release gates.

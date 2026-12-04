@@ -10,3 +10,5 @@ Source browser library is adapted from draft PR #4, not merged. This branch is s
 
 ## Second increment
 Managed Inbox import uses explicit native file selection, streaming copy and SHA-256 verification before no-overwrite publication. Requires hard-link-capable filesystem (e.g. NTFS); FAT/exFAT fallback remains pending. Original retained. Snapshot reconciliation now updates changed or missing rows only; opt-in 30-second visible-workspace polling, not a native watcher. Backup v2 includes a SHA-256 integrity checksum (not authentication). PDF/EPUB can be opened explicitly in the system default viewer; no embedded reader yet. Native commands remain ID-scoped. All added code requires CI and device verification.
+
+Browser offline shell is opt-in through a service worker on a secure origin; only allowlisted application resources are cached, never user media. Browser tests now include offline navigation, catalogue loading and mock native setup/metadata UI. Mock boundary tests do not validate Tauri IPC. Desktop has its own embedded resources and does not register the service worker.

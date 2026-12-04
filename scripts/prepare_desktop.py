@@ -13,7 +13,7 @@ ASSETS = (
     "contact.html", "profile.html", "scan.html", "gd.html", "pbd.html", "fs.html",
     "adventures.html", "rdpd.html", "pages/login.html", "pages/signup.html",
     "data/books.json", "phase1.css", "explore.js", "player.js",
-    "library.html", "library.js", "library-store.js", "workspace.html", "workspace.js",
+    "library.html", "library.js", "library-store.js", "workspace.html", "workspace.js", "offline.js",
 )
 
 def chunk(kind, data):
