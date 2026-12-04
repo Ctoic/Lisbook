@@ -31,7 +31,7 @@ document.addEventListener("DOMContentLoaded",()=>{
       const controls=node("div","","actions");
       if(["audio","video"].includes(item.kind)){
         const play=btn("Open player",()=>open(item));play.disabled=busy||!online(item);controls.append(play);
-      }else{const openDoc=btn("Open in default app",()=>action(async()=>{await invoke("open_document",{id:item.id});say("Opened with the system viewer.");}));openDoc.disabled=busy||!online(item);controls.append(openDoc,node("span","External viewer · integrated reader pending","micro"));}
+      }else{const openDoc=btn("Open in default app",()=>action(async()=>{await invoke("open_document",{id:item.id});say("Opened with the system viewer.");}));openDoc.disabled=busy||!online(item);const read=node("a","Read in Lisbook","action");read.href="reader.html?id="+encodeURIComponent(item.id);if(online(item))controls.append(read);controls.append(openDoc);}
       controls.append(btn(item.favorite?"★ Edit metadata":"☆ Edit metadata",()=>edit(item)));
       card.append(controls);itemsNode.append(card);
     }
@@ -74,7 +74,8 @@ document.addEventListener("DOMContentLoaded",()=>{
     if(!active||!media||restoring||media.error||!Number.isFinite(media.duration)||!Number.isFinite(media.currentTime))return;
     if(!force&&Date.now()-lastSaved<3000)return;lastSaved=Date.now();
     const position=finished?0:Math.max(0,media.currentTime);
-    invoke("save_progress",{id:active.id,position}).catch(()=>{el("media-state").textContent="Unable to save position.";});
+    const saving=active;saving.position=position;
+    invoke("save_progress",{id:saving.id,position}).catch(()=>{el("media-state").textContent="Unable to save position.";});
   }
   function close(){
     save(true);mediaEpoch++;active=null;media=null;restoring=false;

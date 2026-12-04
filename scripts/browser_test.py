@@ -246,7 +246,7 @@ try:
         offline_context.close()
         # Exercise workspace UI with mocked native boundary, not a native integration test.
         mocked=browser.new_context(viewport={"width":360,"height":800})
-        mocked.add_init_script("""() => {
+        mocked.add_init_script("""(() => {
           const data=[{id:7,root_id:1,relative:'Audiobooks/Chapter 2.wav',kind:'audio',bytes:16000,available:true,favorite:false,collection:'',note:'',position:0},{id:8,root_id:1,relative:'Audiobooks/Chapter 10.wav',kind:'audio',bytes:16000,available:true,favorite:false,collection:'',note:'',position:0}];
           let roots=[];
           window.__TAURI__={core:{convertFileSrc:()=>'',invoke:async(cmd,args={})=>{
@@ -257,7 +257,7 @@ try:
             if(cmd==='save_annotation'){Object.assign(data.find(x=>x.id===args.id),args);return null;}
             throw Error('Unexpected command '+cmd);
           }}};
-        }""")
+        })()""")
         mp=mocked.new_page()
         mp.goto(base+"/workspace.html")
         expect(mp.locator("#native-mode")).to_be_visible()

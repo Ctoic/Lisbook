@@ -14,6 +14,9 @@
     "allow-export-metadata",
     "allow-restore-metadata",
     "allow-import-media",
-    "allow-open-document"
+    "allow-open-document",
+    "allow-read-pdf",
+    "allow-epub-count",
+    "allow-epub-chapter"
   ]
 }

@@ -37,3 +37,19 @@ pub async fn choose_root(app:AppHandle,mode:String)->Cmd<Option<i64>>{
     let path=lib.document_path(id).map_err(err)?;
     open::that(path).map_err(err)
 }).await}
+
+#[tauri::command] pub async fn read_pdf(app:AppHandle,id:i64)->Cmd<tauri::ipc::Response>{work(app,move|lib|{
+    let p=lib.document_path(id).map_err(err)?;
+    if !p.extension().and_then(|x|x.to_str()).is_some_and(|e|e.eq_ignore_ascii_case("pdf")){return Err("Not a PDF".into());}
+    crate::reader::pdf(&p).map(tauri::ipc::Response::new).map_err(err)
+}).await}
+#[tauri::command] pub async fn epub_count(app:AppHandle,id:i64)->Cmd<usize>{work(app,move|lib|{
+    let p=lib.document_path(id).map_err(err)?;
+    if !p.extension().and_then(|x|x.to_str()).is_some_and(|e|e.eq_ignore_ascii_case("epub")){return Err("Not an EPUB".into());}
+    crate::reader::count(&p).map_err(err)
+}).await}
+#[tauri::command] pub async fn epub_chapter(app:AppHandle,id:i64,index:usize)->Cmd<crate::reader::Chapter>{work(app,move|lib|{
+    let p=lib.document_path(id).map_err(err)?;
+    if !p.extension().and_then(|x|x.to_str()).is_some_and(|e|e.eq_ignore_ascii_case("epub")){return Err("Not an EPUB".into());}
+    crate::reader::chapter(&p,index).map_err(err)
+}).await}

@@ -17,6 +17,9 @@ rfd = "=0.18.0"
 sha2 = "=0.11.3"
 open = "=5.4.5"
 
+zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
+roxmltree = "=0.21.1"
+
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]

@@ -13,6 +13,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Install pinned reader assets
+        working-directory: desktop
+        run: npm install --ignore-scripts --omit=optional --no-fund --no-audit
       - run: python3 scripts/desktop_audit.py
   windows-build:
     runs-on: windows-latest
@@ -21,8 +24,21 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Install pinned reader assets
+        working-directory: desktop
+        run: npm install --ignore-scripts --omit=optional --no-fund --no-audit
       - name: Prepare frontend
         run: python scripts/desktop_audit.py
+      - name: Audit reader dependency
+        working-directory: desktop
+        run: npm audit --omit=dev --audit-level=high
+      - name: Record npm dependency lock
+        working-directory: desktop
+        run: |
+          $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path package-lock.json)))
+          for ($i = 0; $i -lt $encoded.Length; $i += 2048) {
+            Write-Output ("NPM_LOCK_CHUNK " + $encoded.Substring($i, [Math]::Min(2048, $encoded.Length - $i)))
+          }
       - name: Resolve new dependency lock (workspace increment)
         working-directory: desktop/src-tauri
         run: cargo generate-lockfile
