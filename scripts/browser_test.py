@@ -7,17 +7,18 @@ from time import monotonic, sleep
 import wave
 import base64
 import os
+import tempfile
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
 
-def wav():
+def wav(seconds=2):
     data = BytesIO()
     with wave.open(data, "wb") as f:
         f.setnchannels(1)
         f.setsampwidth(2)
         f.setframerate(8000)
-        f.writeframes(b"\x00\x00" * 16000)
+        f.writeframes(b"\x00\x00" * (8000 * seconds))
     return data.getvalue()
 
 def wait_until(predicate, timeout=10):
@@ -97,6 +98,8 @@ try:
             capture("player")
             assert page.locator("nav a[aria-current=page]").count() == 1
             expect(page.locator("#next")).to_be_disabled()
+            expect(page.locator("#rewind")).to_be_disabled()
+            expect(page.locator("#forward")).to_be_disabled()
             data = wav()
             page.locator("#files").set_input_files([
                 {"name": "chapter-1.wav", "mimeType": "audio/wav", "buffer": data},
@@ -106,6 +109,11 @@ try:
             expect(page.locator("#player-status")).to_have_text("chapter-1.wav")
             wait_until(lambda: page.locator("audio").evaluate("(a) => a.readyState >= 1"))
             assert page.locator("audio").evaluate("(a) => a.duration") == 2
+            expect(page.locator("#playback-time")).to_have_text("0:00 / 0:02")
+            page.locator("#forward").click()
+            wait_until(lambda: page.locator("audio").evaluate("(a) => a.currentTime >= 1.99"))
+            page.locator("#rewind").click()
+            wait_until(lambda: page.locator("audio").evaluate("(a) => a.currentTime == 0"))
             page.locator("#speed").select_option("1.5")
             assert page.locator("audio").evaluate("(a) => a.playbackRate") == 1.5
             page.locator("#next").click()
@@ -117,8 +125,68 @@ try:
             page.locator("audio").evaluate("(a) => a.play()")
             wait_until(lambda: page.locator("audio").evaluate("(a) => a.currentTime > 0"))
             expect(page.locator("#player-status")).to_have_text("chapter-2.wav", timeout=10000)
-            page.locator("#files").set_input_files([])
+            page.locator("#queue-up").click()
+            expect(page.locator("#tracks option").first).to_have_text("1. chapter-2.wav")
+            expect(page.locator("#player-status")).to_have_text("chapter-2.wav")
+            page.locator("#queue-remove").click()
+            expect(page.locator("#tracks option")).to_have_count(1)
+            expect(page.locator("#player-status")).to_have_text("chapter-1.wav")
+            page.locator("#queue-clear").click()
             expect(page.locator("#tracks")).to_be_disabled()
+            # Stable local file metadata across reloads.
+            with tempfile.TemporaryDirectory() as folder:
+                fixture = Path(folder) / "resume.wav"
+                fixture.write_bytes(data)
+                page.locator("#files").set_input_files(str(fixture))
+                wait_until(lambda: page.locator("audio").evaluate("(a) => a.readyState >= 1"))
+                page.locator("#speed").select_option("1.25")
+                page.locator("audio").evaluate("(a) => { a.currentTime = 1; }")
+                wait_until(lambda: page.locator("audio").evaluate("(a) => !a.seeking && a.currentTime >= 0.99"))
+                page.reload()
+                expect(page.locator("#speed")).to_have_value("1.25")
+                expect(page.locator("#tracks")).to_be_disabled()
+                page.locator("#files").set_input_files(str(fixture))
+                wait_until(lambda: page.locator("audio").evaluate("(a) => a.currentTime >= 0.99"))
+                expect(page.locator("#resume-status")).to_contain_text("Resumed")
+                page.locator("#forget-progress").click()
+                expect(page.locator("#remember-position")).not_to_be_checked()
+                page.reload()
+                expect(page.locator("#remember-position")).not_to_be_checked()
+                page.locator("#files").set_input_files(str(fixture))
+                wait_until(lambda: page.locator("audio").evaluate("(a) => a.readyState >= 1"))
+                assert page.locator("audio").evaluate("(a) => a.currentTime") == 0
+                page.locator("#queue-clear").click()
+            # Comfort features: actual media, keyboard scoped to the panel, timer clock advanced.
+            page.locator("#files").set_input_files({"name":"comfort.wav","mimeType":"audio/wav","buffer":wav(60)})
+            wait_until(lambda: page.locator("audio").evaluate("(a) => a.readyState >= 1"))
+            page.locator("#keyboard-player").focus()
+            page.keyboard.press("l")
+            wait_until(lambda: page.locator("audio").evaluate("(a) => a.currentTime >= 29.9"))
+            page.keyboard.press("j")
+            wait_until(lambda: page.locator("audio").evaluate("(a) => 14.9 <= a.currentTime <= 15.1"))
+            page.keyboard.press("k")
+            wait_until(lambda: page.locator("audio").evaluate("(a) => !a.paused"))
+            page.keyboard.press("k")
+            wait_until(lambda: page.locator("audio").evaluate("(a) => a.paused"))
+            if page.locator("#media-controls").is_enabled():
+                assert page.evaluate("() => navigator.mediaSession.metadata.title") == "comfort.wav"
+                page.locator("#media-controls").uncheck()
+                assert page.evaluate("() => navigator.mediaSession.metadata") is None
+            page.clock.install()
+            page.locator("#sleep-minutes").select_option("5")
+            page.locator("#sleep-start").click()
+            expect(page.locator("#sleep-status")).to_have_text("Sleep timer active")
+            page.locator("#sleep-cancel").click()
+            expect(page.locator("#sleep-status")).to_have_text("Timer off")
+            page.locator("#audio").evaluate("(a) => a.play()")
+            page.locator("#sleep-start").click()
+            page.clock.fast_forward(301000)
+            expect(page.locator("#sleep-status")).to_contain_text("Playback paused")
+            assert page.locator("audio").evaluate("(a) => a.paused")
+            page.locator("#queue-clear").click()
+            expect(page.locator("#tracks")).to_be_disabled()
+            expect(page.locator("#rewind")).to_be_disabled()
+            expect(page.locator("#playback-state")).to_have_text("Idle")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not errors, errors
             assert not external, external

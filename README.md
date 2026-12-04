@@ -32,3 +32,6 @@ python3 scripts/browser_test.py
 Tests use synthetic WAV audio and desktop/tablet/mobile viewports; they do not use copyrighted recordings or credentials. Netlify-compatible response headers are supplied in `_headers`; other hosting providers require equivalent configuration. Verify headers on the actual deployment.
 
 See [SECURITY.md](SECURITY.md), [MEDIA_RIGHTS.md](MEDIA_RIGHTS.md), [DEPENDENCY_AUDIT.md](DEPENDENCY_AUDIT.md).
+
+### Audio engine (Phase 3)
+Local queue editing, optional local resume, playback speed, bounded seek, sleep timer, panel-focused J/K/L shortcuts and supported system media controls. No file bytes are saved or uploaded. Re-select files to resume. Timers and background media depend on browser/OS behavior.

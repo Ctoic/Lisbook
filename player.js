@@ -1,25 +1,204 @@
 "use strict";
 document.addEventListener("DOMContentLoaded", () => {
-  const files = document.getElementById("files"), tracks = document.getElementById("tracks"), audio = document.getElementById("audio"), speed = document.getElementById("speed"), previous = document.getElementById("previous"), next = document.getElementById("next"), status = document.getElementById("player-status");
-  let playlist = [], index = -1, url = null;
-  function release() { audio.pause(); audio.removeAttribute("src"); audio.load(); if (url) URL.revokeObjectURL(url); url = null; }
+  const byId = id => document.getElementById(id);
+  const files = byId("files"), tracks = byId("tracks"), audio = byId("audio"), speed = byId("speed"), previous = byId("previous"), next = byId("next"), status = byId("player-status");
+  const rewind = byId("rewind"), forward = byId("forward"), time = byId("playback-time"), state = byId("playback-state");
+  const up = byId("queue-up"), down = byId("queue-down"), remove = byId("queue-remove"), clear = byId("queue-clear"), count = byId("queue-count"), notice = byId("resume-status"), remember = byId("remember-position"), forget = byId("forget-progress");
+  const storageKey = "lisbook.audio.progress.v1", allowedSpeeds = [0.75, 1, 1.25, 1.5, 2];
+  let playlist = [], index = -1, url = null, generation = 0, restorePending = false, lastWrite = 0;
+  let storageAvailable = true;
+  let metadataController = null, deadline = 0, timer = null;
+  const sleepMinutes = byId("sleep-minutes"), sleepStart = byId("sleep-start"), sleepCancel = byId("sleep-cancel"), sleepStatus = byId("sleep-status"), countdown = byId("sleep-countdown"), mediaToggle = byId("media-controls");
+  const media = "mediaSession" in navigator ? navigator.mediaSession : null;
+  if (!media) { mediaToggle.checked = false; mediaToggle.disabled = true; }
+  const mediaActions = ["play","pause","seekbackward","seekforward","seekto","previoustrack","nexttrack","stop"];
+  function syncMedia() {
+    if (!media) return;
+    const active = mediaToggle.checked && !!url && !!playlist[index];
+    try {
+      media.metadata = active && typeof MediaMetadata !== "undefined" ? new MediaMetadata({title:playlist[index].name, artist:"Lisbook"}) : null;
+      media.playbackState = active ? (audio.paused ? "paused" : "playing") : "none";
+    } catch {}
+    const handlers = {play:()=>playCurrent(), pause:()=>audio.pause(), seekbackward:()=>seekBy(-15), seekforward:()=>seekBy(30),
+      seekto:d=>{if(Number.isFinite(d.seekTime)&&Number.isFinite(audio.duration)&&audio.duration>0) audio.currentTime=Math.max(0,Math.min(audio.duration,d.seekTime));},
+      previoustrack:()=>select(index-1,!audio.paused), nexttrack:()=>select(index+1,!audio.paused), stop:()=>{audio.pause(); if(Number.isFinite(audio.duration)) audio.currentTime=0;}};
+    for (const action of mediaActions) {
+      try { media.setActionHandler(action,active ? handlers[action] : null); } catch {}
+    }
+  }
+  function playCurrent() {
+    if (!url || audio.error) return;
+    const current = generation;
+    audio.play().catch(()=>{if(current===generation) notice.textContent="Press Play to continue.";});
+  }
+  function cancelSleep(message="Timer off") {
+    if(timer!==null) clearInterval(timer);
+    timer=null; deadline=0; sleepCancel.disabled=true; countdown.textContent=""; sleepStatus.textContent=message;
+  }
+  function tickSleep() {
+    if(!deadline) return;
+    const remaining=deadline-Date.now();
+    if(remaining<=0) { audio.pause(); savePosition(true); cancelSleep("Sleep timer ended. Playback paused."); return; }
+    countdown.textContent=formatTime(Math.ceil(remaining/1000))+" remaining";
+  }
+  sleepStart.addEventListener("click",()=>{
+    if(!url) return;
+    const minutes=Number(sleepMinutes.value);
+    if(![5,15,30,45,60].includes(minutes)) return;
+    cancelSleep(); deadline=Date.now()+minutes*60000; sleepCancel.disabled=false;
+    sleepStatus.textContent="Sleep timer active"; tickSleep(); timer=setInterval(tickSleep,1000);
+  });
+  sleepCancel.addEventListener("click",()=>cancelSleep());
+  mediaToggle.addEventListener("change",syncMedia);
+  byId("keyboard-player").addEventListener("keydown",event=>{
+    if(event.target!==event.currentTarget || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || !url) return;
+    const key=event.key.toLowerCase();
+    if(!["j","k","l"].includes(key)) return;
+    event.preventDefault();
+    if(key==="j") seekBy(-15); else if(key==="l") seekBy(30);
+    else if(!event.repeat) { if(audio.paused) playCurrent(); else audio.pause(); }
+  });
+  let history = { enabled: true, speed: 1, entries: [] };
+  try {
+    const stored = JSON.parse(localStorage.getItem(storageKey) || "null");
+    if (stored && Array.isArray(stored.entries)) {
+      history.enabled = stored.enabled !== false;
+      history.speed = allowedSpeeds.includes(stored.speed) ? stored.speed : 1;
+      history.entries = stored.entries.filter(e => e && typeof e.key === "string" && Number.isFinite(e.position) && e.position >= 0 && Number.isFinite(e.updated)).slice(0, 100);
+    }
+  } catch { storageAvailable = false; }
+  remember.checked = storageAvailable && history.enabled;
+  speed.value = String(remember.checked ? history.speed : 1);
+  function persist() {
+    if (!storageAvailable) return false;
+    try { localStorage.setItem(storageKey, JSON.stringify(history)); return true; }
+    catch { storageAvailable = false; remember.checked = false; notice.textContent = "Browser storage unavailable. Playback still works."; return false; }
+  }
+  function identity(file) { return JSON.stringify([file.name, file.size, file.lastModified]); }
+  function saved(file) { return history.entries.find(e => e.key === identity(file)); }
+  function savePosition(force = false, finished = false) {
+    if (!remember.checked || !storageAvailable || restorePending || !url || !playlist[index] || audio.error || !Number.isFinite(audio.duration) || audio.duration <= 0 || !Number.isFinite(audio.currentTime)) return;
+    const now = Date.now();
+    if (!force && now - lastWrite < 3000) return;
+    lastWrite = now;
+    const key = identity(playlist[index]);
+    const position = finished || audio.ended || audio.currentTime >= audio.duration ? 0 : Math.max(0, Math.min(audio.currentTime, audio.duration));
+    history.entries = [{key, position, updated: now}, ...history.entries.filter(e => e.key !== key)].slice(0,100);
+    history.speed = Number(speed.value);
+    persist();
+  }
+  function formatTime(seconds) {
+    const n = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
+    const h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, s = String(n % 60).padStart(2,"0");
+    return h ? h + ":" + String(m).padStart(2,"0") + ":" + s : m + ":" + s;
+  }
+  function refreshTime() {
+    const available = !!url && Number.isFinite(audio.duration) && audio.duration > 0 && !audio.error;
+    rewind.disabled = forward.disabled = !available;
+    time.textContent = formatTime(available ? audio.currentTime : 0) + " / " + formatTime(available ? audio.duration : 0);
+  }
+  function seekBy(delta) {
+    if (!url || audio.error || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+    audio.currentTime = Math.max(0, Math.min(audio.duration, audio.currentTime + delta)); refreshTime();
+  }
+  function setState(value) { if (state.textContent !== value) state.textContent = value; }
+  function refreshQueue() {
+    tracks.replaceChildren();
+    playlist.forEach((f,i) => {
+      const option = document.createElement("option"); option.value = String(i); option.textContent = (i + 1) + ". " + f.name; tracks.append(option);
+    });
+    tracks.disabled = !playlist.length; tracks.value = String(index);
+    previous.disabled = up.disabled = index <= 0;
+    next.disabled = down.disabled = index < 0 || index >= playlist.length - 1;
+    remove.disabled = index < 0; clear.disabled = !playlist.length;
+    count.textContent = playlist.length + (playlist.length === 1 ? " track" : " tracks");
+    sleepStart.disabled = !playlist.length;
+    if (!playlist.length && deadline) cancelSleep();
+  }
+  function release() {
+    generation++; restorePending = false;
+    if(metadataController) metadataController.abort(); metadataController=null;
+    const old = url; url = null;
+    audio.pause(); audio.removeAttribute("src"); audio.load(); if (old) URL.revokeObjectURL(old);
+    refreshTime(); setState("Idle"); syncMedia();
+  }
   function select(i, play = false) {
     if (i < 0 || i >= playlist.length) return;
-    release(); index = i; tracks.value = String(i);
-    url = URL.createObjectURL(playlist[i]); audio.src = url; audio.playbackRate = Number(speed.value);
-    previous.disabled = i === 0; next.disabled = i === playlist.length - 1; status.textContent = playlist[i].name;
-    if (play) audio.play().catch(() => { status.textContent = "Press Play to continue."; });
+    if (i === index && url) return;
+    savePosition(true); release(); index = i; refreshQueue();
+    const file = playlist[i], entry = remember.checked ? saved(file) : null;
+    const selectedGeneration = generation;
+    restorePending = true; url = URL.createObjectURL(file); audio.src = url;
+    setState("Loading"); audio.playbackRate = Number(speed.value); status.textContent = file.name;
+    notice.textContent = storageAvailable ? "" : "Browser storage unavailable. Playback still works.";
+    if (entry && entry.position > 0) notice.textContent = "Saved position found.";
+    // Metadata handler restores only the currently selected file.
+    const ready = () => {
+      if (selectedGeneration !== generation || !url) return;
+      if (remember.checked && entry && saved(file) && entry.position > 0 && Number.isFinite(audio.duration) && entry.position < audio.duration) {
+        audio.currentTime = entry.position; notice.textContent = "Resumed at " + formatTime(entry.position) + ".";
+      }
+      restorePending = false; refreshTime(); if (audio.paused) setState("Ready");
+      if (play) audio.play().catch(() => { if (selectedGeneration === generation) notice.textContent = "Press Play to continue."; });
+    };
+    metadataController = new AbortController();
+    audio.addEventListener("loadedmetadata", ready, {once:true,signal:metadataController.signal});
+    syncMedia();
+  }
+  function clearQueue(message) {
+    savePosition(true); release(); playlist = []; index = -1; files.value = ""; refreshQueue();
+    status.textContent = message; if (storageAvailable) notice.textContent = "";
   }
   files.addEventListener("change", () => {
-    release(); playlist = [...files.files].filter(f => f.type.startsWith("audio/") || /\.(mp3|m4a|m4b|ogg|wav|flac|aac|opus)$/i.test(f.name)); index = -1; tracks.replaceChildren();
-    playlist.forEach((f,i) => { const option = document.createElement("option"); option.value = String(i); option.textContent = f.name; tracks.append(option); });
-    tracks.disabled = !playlist.length; previous.disabled = next.disabled = true;
-    if (playlist.length) select(0); else status.textContent = "No supported audio selected.";
+    const selected = [...files.files], unique = new Set();
+    const valid = selected.filter(f => {
+      if (!f.type.startsWith("audio/") && !/\.(mp3|m4a|m4b|ogg|wav|flac|aac|opus)$/i.test(f.name)) return false;
+      const key = identity(f); if (unique.has(key)) return false; unique.add(key); return true;
+    });
+    savePosition(true); release(); playlist = valid; index = -1; refreshQueue();
+    if (!valid.length) { status.textContent = "No supported audio selected."; if (storageAvailable) notice.textContent = ""; return; }
+    select(0);
+    if (selected.length !== valid.length) notice.textContent = "Unsupported or duplicate files were skipped.";
   });
+  function move(delta) {
+    const target = index + delta;
+    if (index < 0 || target < 0 || target >= playlist.length) return;
+    [playlist[index], playlist[target]] = [playlist[target], playlist[index]]; index = target; refreshQueue();
+  }
+  up.addEventListener("click", () => move(-1)); down.addEventListener("click", () => move(1));
+  remove.addEventListener("click", () => {
+    if (index < 0) return;
+    const old = index; savePosition(true); release(); playlist.splice(old,1); index = -1;
+    if (playlist.length) select(Math.min(old,playlist.length-1)); else clearQueue("No audio selected.");
+  });
+  clear.addEventListener("click", () => clearQueue("No audio selected."));
   tracks.addEventListener("change", () => select(Number(tracks.value)));
   previous.addEventListener("click", () => select(index-1)); next.addEventListener("click", () => select(index+1));
-  speed.addEventListener("change", () => { audio.playbackRate = Number(speed.value); });
-  audio.addEventListener("ended", () => { if (index+1 < playlist.length) select(index+1,true); });
-  audio.addEventListener("error", () => { if (url) status.textContent = "This audio format may not be supported by your browser."; });
-  window.addEventListener("pagehide", (event) => { if (!event.persisted) release(); else audio.pause(); });
+  rewind.addEventListener("click", () => seekBy(-15)); forward.addEventListener("click", () => seekBy(30));
+  speed.addEventListener("change", () => {
+    audio.playbackRate = Number(speed.value);
+    if (remember.checked) { history.speed = audio.playbackRate; persist(); }
+  });
+  remember.addEventListener("change", () => {
+    if (!storageAvailable) { remember.checked = false; return; }
+    history.enabled = remember.checked;
+    if (!remember.checked) { history.entries = []; history.speed = 1; }
+    persist(); notice.textContent = remember.checked ? "Local progress saving enabled." : "Local progress saving disabled and saved positions cleared.";
+    if (remember.checked) savePosition(true);
+  });
+  forget.addEventListener("click", () => {
+    history.entries = []; history.speed = 1; history.enabled = false; remember.checked = false;
+    if (persist()) notice.textContent = "Saved progress cleared. Saving is off.";
+  });
+  for (const event of ["timeupdate","durationchange","loadedmetadata","emptied","seeked"]) audio.addEventListener(event, refreshTime);
+  audio.addEventListener("timeupdate", () => savePosition());
+  audio.addEventListener("seeked", () => savePosition(true));
+  audio.addEventListener("playing", () => { if (url) {setState("Playing"); syncMedia(); tickSleep();} });
+  audio.addEventListener("waiting", () => { if (url && !audio.paused) setState("Buffering"); });
+  audio.addEventListener("pause", () => { if (url && !audio.ended && audio.readyState >= 1 && !audio.error) { setState("Paused"); savePosition(true); syncMedia(); } });
+  audio.addEventListener("ended", () => { savePosition(true,true); if (index+1 < playlist.length) select(index+1,true); else if (url) {setState("Ended"); syncMedia();} });
+  audio.addEventListener("error", () => { if (url) { restorePending = false; status.textContent = "This audio format may not be supported by your browser."; setState("Error"); refreshTime(); } });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) savePosition(true); else tickSleep(); });
+  window.addEventListener("pagehide", event => { savePosition(true); cancelSleep(); if (!event.persisted) release(); else audio.pause(); });
+  refreshQueue();
 });
