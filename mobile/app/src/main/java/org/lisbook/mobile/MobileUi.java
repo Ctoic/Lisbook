@@ -79,6 +79,7 @@ final class MobileUi {
         void path(Canvas c,float... a){Path q=new Path();q.moveTo(a[0],a[1]);for(int i=2;i<a.length;i+=2)q.lineTo(a[i],a[i+1]);c.drawPath(q,p);}
         @Override protected void onDraw(Canvas c){super.onDraw(c);c.save();float s=Math.min(getWidth(),getHeight())/24f;c.translate((getWidth()-24*s)/2,(getHeight()-24*s)/2);c.scale(s,s);
             switch(name){
+                case "brand":c.save();c.rotate(-12,12,12);Path brand=new Path();brand.moveTo(6,3);brand.lineTo(12,3);brand.quadTo(21,3,21,12);brand.lineTo(21,18);brand.quadTo(21,21,18,21);brand.lineTo(6,21);brand.quadTo(3,21,3,18);brand.lineTo(3,6);brand.quadTo(3,3,6,3);brand.close();c.drawPath(brand,p);c.restore();break;
                 case "home":path(c,3,11,12,3,21,11,21,21,15,21,15,14,9,14,9,21,3,21,3,11);break;
                 case "library":c.drawRoundRect(3,4,8,21,1,1,p);c.drawRoundRect(10,3,15,21,1,1,p);path(c,17,5,20,4,23,20,19,21,17,5);break;
                 case "audio":c.drawArc(3,3,21,21,180,180,false,p);c.drawRoundRect(3,11,7,20,2,2,p);c.drawRoundRect(17,11,21,20,2,2,p);break;

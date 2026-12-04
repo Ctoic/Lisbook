@@ -44,7 +44,7 @@ public final class MainActivity extends Activity {
     private ScrollView createHome(){
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
         LinearLayout body=ui.column();ui.pad(body,20,22,20,24);scroll.addView(body);
-        LinearLayout brand=ui.row();brand.addView(ui.tileIcon("book",MobileUi.ACCENT,36));TextView name=ui.heading("lisbook.",25);ui.pad(name,10,0,0,0);brand.addView(name,new LinearLayout.LayoutParams(0,-2,1));TextView offline=ui.text("●  LOCAL",10,MobileUi.ACCENT,true);brand.addView(offline);body.addView(brand);
+        LinearLayout brand=ui.row();brand.addView(ui.icon("brand",MobileUi.ACCENT,32));TextView name=ui.heading("lisbook.",25);ui.pad(name,10,0,0,0);brand.addView(name,new LinearLayout.LayoutParams(0,-2,1));TextView offline=ui.text("●  LOCAL",10,MobileUi.ACCENT,true);brand.addView(offline);body.addView(brand);
         ui.gap(body,20);body.addView(ui.text("YOUR KNOWLEDGE SPACE",10,MobileUi.ACCENT,true));ui.add(body,ui.heading("Find your next listen.",28),8);
         ui.add(body,ui.text("Read, listen and learn at your pace.",14,MobileUi.MUTED,false),8);
         LinearLayout feature=ui.column();feature.setBackground(ui.shape(MobileUi.SOFT,20,0));ui.pad(feature,16,16,16,16);

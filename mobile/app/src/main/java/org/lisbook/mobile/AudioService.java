@@ -64,7 +64,7 @@ public final class AudioService extends Service {
                 MediaPlayer p=new MediaPlayer();player=p;
                 p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
                 p.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
-                if("https".equals(uri.getScheme()))p.setDataSource(LibriVox.audioUrl(uri.toString()).toString(),java.util.Collections.singletonMap("android-allow-cross-domain-redirect","0"));else p.setDataSource(this,uri);
+                if("https".equals(uri.getScheme()))p.setDataSource(this,Uri.parse(LibriVox.audioUrl(uri.toString()).toString()),java.util.Collections.singletonMap("android-allow-cross-domain-redirect","0"));else p.setDataSource(this,uri);
                 p.setOnPreparedListener(mp->{if(player!=mp)return;ready=true;int pos=getSharedPreferences("audio-progress",MODE_PRIVATE).getInt(source.toString(),0);if(pos>0&&pos<mp.getDuration())mp.seekTo(pos);play();});
                 p.setOnCompletionListener(mp->{if(player!=mp)return;getSharedPreferences("audio-progress",MODE_PRIVATE).edit().remove(source.toString()).apply();ready=false;stop();});
                 p.setOnErrorListener((mp,a,b)->{if(player==mp){state="Unable to play this file";publish(false);stop();}return true;});

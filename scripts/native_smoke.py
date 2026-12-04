@@ -50,7 +50,7 @@ def wait(predicate,seconds=40):
     raise AssertionError("Timed out waiting for native state")
 def main():
     if os.getenv("GITHUB_ACTIONS")!="true":raise RuntimeError("CI-only smoke")
-    with tempfile.TemporaryDirectory(prefix="lisbook-native-smoke-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="lisbook-native-smoke-",ignore_cleanup_errors=True) as tmp:
         folder=pathlib.Path(tmp);root=folder/"media";root.mkdir();fixtures(root)
         report=folder/"report.txt"
         env=os.environ.copy()
@@ -71,4 +71,8 @@ def main():
             raise AssertionError("Native WebView2 test timed out without report")
         finally:
             subprocess.run(["taskkill","/PID",str(process.pid),"/T","/F"],capture_output=True)
+            try:process.wait(timeout=20)
+            except subprocess.TimeoutExpired:process.kill();process.wait(timeout=10)
+            # WebView2 subprocesses can briefly retain profile locks after exit.
+            time.sleep(3)
 if __name__=="__main__":main()
