@@ -1,6 +1,6 @@
 # 04.01 — Desktop Foundation
 
-Status: implementation submitted, CI and lockfile validation pending.
+Status: initial build and tests passed; resolved Cargo.lock captured and locked-build revalidation pending.
 Decision: ADR-001. Research PR #5 is reference material, not production code.
 
 ## Layout
@@ -11,6 +11,6 @@ Decision: ADR-001. Research PR #5 is reference material, not production code.
 - Existing web root remains canonical UI; no duplicated UI or Node runtime in desktop.
 
 ## Security and release gates
-No native IPC commands, shell, filesystem plugin, global Tauri API or broad capabilities in this increment. Navigation restricted to the bundled origin; no account, external web content or tracking. CSP retained, no remote assets. Initial build captures dependency lock for review; lockfile must be committed, audited and enforced before foundation acceptance. Windows GUI, native media, popup/navigation behavior and offline launch must be tested on an actual machine before distribution. No installer/signing/release yet. Android scope remains separate.
+No native IPC commands, shell, filesystem plugin, global Tauri API or broad capabilities in this increment. Navigation restricted to the bundled origin; no account, external web content or tracking. CSP retained, no remote assets. Cargo.lock captured from successful PR build 47315398050. Locked builds enforced; independent advisory review remains required. Windows GUI, native media, popup/navigation behavior and offline launch must be tested on an actual machine before distribution. No installer/signing/release yet. Android scope remains separate.
  
 04.02 adds explicit root authorization and managed/reference choices; 04.03 adds SQLite and index. Do not enable general path operations or import user files before these controls exist.

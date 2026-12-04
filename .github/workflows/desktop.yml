@@ -23,16 +23,6 @@ jobs:
           persist-credentials: false
       - name: Prepare frontend
         run: python scripts/desktop_audit.py
-      - name: Resolve dependencies (initial lock capture)
-        working-directory: desktop/src-tauri
-        run: cargo generate-lockfile
-      - name: Record resolved lockfile for review
-        working-directory: desktop/src-tauri
-        run: |
-          $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path Cargo.lock)))
-          for ($i = 0; $i -lt $encoded.Length; $i += 2048) {
-            Write-Output ("LOCK_CHUNK " + $encoded.Substring($i, [Math]::Min(2048, $encoded.Length - $i)))
-          }
       - name: Native unit tests
         working-directory: desktop/src-tauri
         run: cargo test --locked
