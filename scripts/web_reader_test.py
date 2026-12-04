@@ -48,7 +48,7 @@ try:
         assert not errors,errors
         print("Offline PDF canvas, compressed EPUB chapters and WebM playback/seek passed on mobile viewport")
         context.set_offline(False)
-        page.route("**/api/librivox?*",lambda route:route.fulfill(json={"books":[{"id":"123","title":"Test book","author":"Test author","language":"French","duration":"01:00","sections":[{"number":1,"title":"Chapter one","url":"https://archive.org/download/test/a.mp3"},{"number":2,"title":"Rejected","url":"https://archive.org.evil.example/a.mp3"}]}]}))
+        page.route("**/api/librivox?*",lambda route:route.fulfill(json={"books":[{"id":"123","title":"Test book","author":"Test author","language":"French","duration":"01:00","sections":[{"number":1,"title":"Chapter one","url":"https://archive.org/download/test/a.mp3"},{"number":2,"title":"Chapter two","url":"https://archive.org/download/test/b.mp3"},{"number":3,"title":"Rejected","url":"https://archive.org.evil.example/a.mp3"}]}]}))
         page.goto(base+"/online.html")
         expect(page.locator("#online-results")).to_contain_text("Test book",timeout=20000)
         assert page.locator(".app-nav").evaluate("(e)=>getComputedStyle(e).position")=="fixed"
@@ -56,9 +56,32 @@ try:
         expect(page.locator("#online-results")).to_contain_text("Chapter one",timeout=15000)
         expect(page.locator("#online-search-panel")).to_be_hidden()
         expect(page.locator("#online-results")).not_to_contain_text("Rejected")
-        page.get_by_text("Source & manual import",exact=True).click()
-        expect(page.get_by_role("link",name="Open MP3 source")).to_have_attribute("href","https://archive.org/download/test/a.mp3")
+        page.get_by_text("Source & manual import",exact=True).first.click()
+        expect(page.get_by_role("link",name="Open MP3 source").first).to_have_attribute("href","https://archive.org/download/test/a.mp3")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         print("Mocked catalogue navigation and unsafe source rejection passed")
+        from synthetic_mp3 import mp3
+        content=mp3()
+        page.route("https://archive.org/download/test/*.mp3",lambda route:route.fulfill(status=200,body=content,headers={"Content-Type":"audio/mpeg","Access-Control-Allow-Origin":"*","Content-Length":str(len(content))}))
+        page.on("dialog",lambda dialog:dialog.accept())
+        page.locator(".online-chapter").filter(has_text="Chapter two").get_by_role("button",name="Download chapter").click()
+        expect(page.locator("#online-status")).to_contain_text("Saved 1 chapter(s)",timeout=30000)
+        page.get_by_role("button",name="Download book (1 remaining)").click()
+        expect(page.locator("#online-status")).to_contain_text("Saved 1 chapter(s)",timeout=30000)
+        expect(page.get_by_role("button",name="Download book (0 remaining)")).to_be_disabled()
+        record=page.evaluate("()=>window.LisbookLibrary.get('librivox-123').then(b=>({numbers:b.chapterNumbers,files:b.files.map(f=>f.name),bytes:b.bytes}))")
+        assert record["numbers"]==[1,2] and record["bytes"]==2*len(content),record
+        assert record["files"][0].startswith("0001") and record["files"][1].startswith("0002"),record
+        context.set_offline(True)
+        page.goto(base+"/library.html")
+        expect(page.locator("#library-books")).to_contain_text("Test book")
+        page.get_by_role("link",name="Open player ↗").click()
+        expect(page.locator("#tracks option")).to_have_count(2)
+        wait(lambda:page.locator("#audio").evaluate("(m)=>m.readyState>=2&&Number.isFinite(m.duration)"))
+        page.locator("#audio").evaluate("(m)=>m.play()")
+        wait(lambda:page.locator("#audio").evaluate("(m)=>m.currentTime>0.1"))
+        assert not errors,errors
+        print("Chapter download, whole-book missing chapters, numeric ordering, offline reload and MP3 playback passed (mock provider)")
+
         context.close();browser.close()
 finally:server.shutdown();server.server_close()

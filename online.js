@@ -39,10 +39,20 @@ document.addEventListener("DOMContentLoaded",()=>{
     if(!(header[0]===73&&header[1]===68&&header[2]===51)&&!(header[0]===255&&(header[1]&224)===224))throw Error("Invalid MP3");
     return new File([blob],String(chapter.number).padStart(4,"0")+" - "+String(chapter.title||"Chapter").replace(/[\\/:*?"<>|\u0000-\u001f]/g,"_").slice(0,140)+".mp3",{type:"audio/mpeg"});
   }
+  async function enableOffline(){
+    if(!navigator.serviceWorker||!window.isSecureContext)return false;
+    try{
+      await navigator.serviceWorker.register("service-worker.js");
+      const reg=await Promise.race([navigator.serviceWorker.ready,new Promise(resolve=>setTimeout(()=>resolve(null),30000))]);
+      if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
+      return !!reg?.active;
+    }catch{return false;}
+  }
   async function save(full,chapters){
     if(busy||downloadController)return;
     if(!confirm(chapters.length===1?"Download this chapter for offline listening?":"Download "+chapters.length+" missing chapters? Up to 500 MB per book. Use Wi-Fi when possible."))return;
     downloadController=new AbortController();busy=true;control();let done=0,message="";
+    const offlineReady=enableOffline();
     try{
       for(const chapter of chapters){
         if(saved.has(chapter.number))continue;
@@ -51,7 +61,8 @@ document.addEventListener("DOMContentLoaded",()=>{
         if(downloadController.signal.aborted)throw Error("Cancelled");
         await window.LisbookLibrary.saveChapter(full,chapter.number,file);saved.add(chapter.number);done++;
       }
-      message="Saved "+done+" chapter(s) in My library. Ready for offline listening.";
+      const ready=await offlineReady;
+      message="Saved "+done+" chapter(s) in My library. "+(ready?"Ready for offline listening.":"Enable the offline application cache in Settings before disconnecting.");
     }catch(error){
       message=downloadController.signal.aborted?"Cancelled. Completed chapters are saved.":error?.name==="QuotaExceededError"?"Storage full. Completed chapters are saved.":"Download interrupted or source blocked browser access. "+done+" chapter(s) saved. Use the MP3 source and manual import if needed.";
     }finally{downloadController=null;busy=false;showChapters(full);status.textContent=message;control();}
@@ -59,7 +70,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   async function importChapter(full,chapter,file){
     if(!file||busy)return;
     if(file.size===0||file.size>104857600||!window.LisbookLibrary.validAudio(file)){status.textContent="Choose an audio file under 100 MiB.";return;}
-    try{await window.LisbookLibrary.saveChapter(full,chapter.number,file);saved.add(chapter.number);showChapters(full);status.textContent="Chapter saved in My library.";}catch(e){status.textContent="Could not save this chapter. Check available storage.";}
+    busy=true;control();try{await window.LisbookLibrary.saveChapter(full,chapter.number,file);saved.add(chapter.number);const ready=await enableOffline();showChapters(full);status.textContent="Chapter saved in My library."+(ready?" Ready for offline listening.":" Enable offline cache in Settings.");}catch(e){status.textContent="Could not save this chapter. Check available storage.";}finally{busy=false;control();}
   }
   function showChapters(full){
     const back=btn("Back to results",()=>{if(!busy){render();window.scrollTo(0,0);}});
