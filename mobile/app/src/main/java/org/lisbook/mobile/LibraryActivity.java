@@ -19,9 +19,14 @@ public final class LibraryActivity extends Activity {
     private final int bg=Color.rgb(16,21,19),surface=Color.rgb(25,33,29),ink=Color.rgb(243,245,238),accent=Color.rgb(143,209,79);
     private LibraryStore store;
     private LinearLayout rootPanel,itemPanel;
-    private TextView status,now;
+    private TextView status, countLabel;
+    private MobileUi ui;
+    private MobileUi.MiniPlayer mini;
+    private LinearLayout locationSection, chips;
+    private String kindFilter="all",activeTab="Library";
+    private ScrollView scroll;
+    private boolean openedPicker=false;
     private EditText search;
-    private Spinner filter;
     private Button next,previous,refresh;
     private List<LibraryStore.Item> items=new ArrayList<>();
     private Map<String,Boolean> online=new HashMap<>();
@@ -29,39 +34,48 @@ public final class LibraryActivity extends Activity {
     private boolean busy=false,destroyed=false,visible=false;
     private final Runnable periodic=new Runnable(){public void run(){if(visible&&!busy)reload(true);if(visible)handler.postDelayed(this,30000);}};
     private final BroadcastReceiver updates=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
-        now.setText(i.getStringExtra("title")+" · "+i.getStringExtra("state")+" · "+clock(i.getIntExtra("position",0))+" / "+clock(i.getIntExtra("duration",0)));
+        mini.update(i);
     }};
-    private static String clock(int ms){int s=Math.max(0,ms/1000);return String.format(Locale.ROOT,"%d:%02d",s/60,s%60);}
-    private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
-    private TextView text(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextColor(ink);t.setTextSize(size);t.setPadding(0,dp(6),0,dp(6));return t;}
-    private Button button(String s,Runnable click){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(bg);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(accent));b.setMinHeight(dp(48));b.setOnClickListener(v->click.run());return b;}
-    private void pair(LinearLayout parent,Button a,Button b){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.addView(a,new LinearLayout.LayoutParams(0,-2,1));row.addView(b,new LinearLayout.LayoutParams(0,-2,1));parent.addView(row);}
-    @Override public void onCreate(Bundle b){
-        super.onCreate(b);store=new LibraryStore(this);
-        LinearLayout outer=column();outer.setBackgroundColor(bg);
-        outer.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
-        setContentView(outer);outer.requestApplyInsets();
-        LinearLayout heading=column();heading.setPadding(dp(16),dp(6),dp(16),dp(4));outer.addView(heading);
-        TextView brand=text("lisbook. / Library",24);brand.setTextColor(accent);heading.addView(brand);
-        ScrollView scroll=new ScrollView(this);outer.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout body=column();body.setPadding(dp(16),0,dp(16),dp(12));scroll.addView(body);
-        body.addView(text("Your folders. Your knowledge.",20));
-        body.addView(text("Choose a folder once. Lisbook keeps access with your permission, including supported SD-card locations. Originals stay in place.",14));
-        pair(body,button("Create library",()->pick(MANAGED)),button("Link folder",()->pick(REFERENCED)));
-        pair(body,button("Open audio",()->pick(AUDIO)),refresh=button("Refresh",()->reload(true)));
-        status=text("Ready",14);body.addView(status);rootPanel=column();body.addView(rootPanel);
-        body.addView(text("My media",20));
-        search=new EditText(this);search.setSingleLine(true);search.setHint("Search files");search.setTextColor(ink);search.setHintTextColor(Color.LTGRAY);body.addView(search);
-        filter=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"All","Audio","Video","PDF","EPUB"});filter.setAdapter(adapter);body.addView(filter);
-        itemPanel=column();body.addView(itemPanel);
+    private TextView text(String value,int size){return ui.text(value,size,MobileUi.MUTED,false);}
+    private Button button(String value,Runnable click){return ui.button(value,false,click);}
+    private void pair(LinearLayout parent,Button a,Button b){LinearLayout row=ui.row();ui.weight(row,a,0);ui.weight(row,b,8);ui.add(parent,row,10);}
+    private void switchTab(String tab){
+        if(tab.equals("Library")||tab.equals("Listen")){activeTab=tab;kindFilter=tab.equals("Listen")?"audio":"all";page=0;paintChips();render();rebuildNav();return;}
+        Intent intent=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("tab",tab);startActivity(intent);finish();
+    }
+    private LinearLayout outer,nav;
+    private void rebuildNav(){if(nav!=null)outer.removeView(nav);nav=ui.nav(activeTab,this::switchTab);outer.addView(nav);}
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);store=new LibraryStore(this);ui=new MobileUi(this);
+        activeTab=getIntent().getStringExtra("tab");if(!"Listen".equals(activeTab))activeTab="Library";kindFilter=activeTab.equals("Listen")?"audio":"all";
+        if(state!=null){activeTab=state.getString("tab",activeTab);kindFilter=state.getString("kind",kindFilter);openedPicker=state.getBoolean("openedPicker");}
+        outer=ui.column();outer.setBackgroundColor(MobileUi.BG);setContentView(outer);ui.systemInsets(outer);
+        scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);outer.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout body=ui.column();ui.pad(body,20,20,20,20);scroll.addView(body);
+        LinearLayout heading=ui.row();heading.addView(ui.tileIcon("library",MobileUi.ACCENT,40));LinearLayout labels=ui.column();ui.pad(labels,12,0,0,0);labels.addView(ui.text("YOUR KNOWLEDGE SPACE",10,MobileUi.ACCENT,true));ui.add(labels,ui.heading("My library",28),5);heading.addView(labels,new LinearLayout.LayoutParams(0,-2,1));body.addView(heading);
+        ui.add(body,ui.text("Your files, organized and ready whenever you are.",14,MobileUi.MUTED,false),12);
+        ui.add(body,ui.button("Open audio file",true,()->pick(AUDIO)),18);
+        locationSection=ui.column();locationSection.setBackground(ui.shape(MobileUi.SURFACE,18,MobileUi.LINE));ui.pad(locationSection,14,12,14,14);
+        LinearLayout storageHeader=ui.row();storageHeader.addView(ui.icon("folder",MobileUi.ACCENT,22));TextView storageTitle=ui.heading("Storage locations",15);ui.pad(storageTitle,10,0,0,0);storageHeader.addView(storageTitle,new LinearLayout.LayoutParams(0,-2,1));Button manage=button("Manage",()->{boolean show=rootPanel.getVisibility()!=View.VISIBLE;rootPanel.setVisibility(show?View.VISIBLE:View.GONE);});storageHeader.addView(manage,new LinearLayout.LayoutParams(-2,ui.dp(48)));locationSection.addView(storageHeader);
+        rootPanel=ui.column();rootPanel.setVisibility(View.GONE);locationSection.addView(rootPanel);
+        ui.add(body,locationSection,12);
+        LinearLayout browseHeader=ui.row();browseHeader.addView(ui.heading("Browse files",22),new LinearLayout.LayoutParams(0,-2,1));refresh=button("Refresh",()->reload(true));browseHeader.addView(refresh);ui.add(body,browseHeader,24);
+        search=new EditText(this);search.setSingleLine(true);search.setHint("Search your library");search.setTextColor(MobileUi.INK);search.setHintTextColor(MobileUi.MUTED);search.setTextSize(15);search.setBackground(ui.shape(MobileUi.ELEVATED,14,MobileUi.LINE));ui.pad(search,16,14,16,14);search.setMinHeight(ui.dp(52));search.setInputType(android.text.InputType.TYPE_CLASS_TEXT);ui.add(body,search,10);
+        HorizontalScrollView filterScroll=new HorizontalScrollView(this);filterScroll.setHorizontalScrollBarEnabled(false);chips=ui.row();filterScroll.addView(chips);ui.add(body,filterScroll,12);paintChips();
+        countLabel=ui.text("",12,MobileUi.MUTED,false);ui.add(body,countLabel,16);
+        status=ui.text("Loading your library…",12,MobileUi.MUTED,false);ui.add(body,status,6);
+        itemPanel=ui.column();ui.add(body,itemPanel,8);
         previous=button("Previous",()->{page--;render();});next=button("Next",()->{page++;render();});pair(body,previous,next);
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){page=0;render();}public void afterTextChanged(Editable e){}});
-        filter.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int i,long id){page=0;render();}public void onNothingSelected(AdapterView<?> p){}});
-        LinearLayout mini=column();mini.setBackgroundColor(surface);mini.setPadding(dp(12),dp(4),dp(12),dp(4));outer.addView(mini);
-        now=text("No native audio playing",14);mini.addView(now);
-        pair(mini,button("−15 sec",()->control(AudioService.BACK)),button("+30 sec",()->control(AudioService.FORWARD)));
-        pair(mini,button("Play / Pause",()->control(AudioService.TOGGLE)),button("Stop",()->control(AudioService.STOP)));
-        LinearLayout nav=new LinearLayout(this);nav.addView(button("Home / Readers",this::finish),new LinearLayout.LayoutParams(0,-2,1));nav.addView(button("Library",()->scroll.smoothScrollTo(0,0)),new LinearLayout.LayoutParams(0,-2,1));outer.addView(nav);
+        mini=ui.new MiniPlayer(this::control);outer.addView(mini);rebuildNav();
+        if(getIntent().getBooleanExtra("pick_audio",false)&&!openedPicker){openedPicker=true;handler.post(()->pick(AUDIO));}
+    }
+    @Override protected void onSaveInstanceState(Bundle state){state.putString("tab",activeTab);state.putString("kind",kindFilter);state.putBoolean("openedPicker",openedPicker);super.onSaveInstanceState(state);}
+    private void paintChips(){
+        if(chips==null)return;chips.removeAllViews();
+        for(String[] spec:new String[][]{{"All","all"},{"Audio","audio"},{"Video","video"},{"PDF","pdf"},{"EPUB","epub"}}){
+            boolean selected=spec[1].equals(kindFilter);TextView chip=ui.text(spec[0],13,selected?MobileUi.DARK:MobileUi.MUTED,true);chip.setGravity(Gravity.CENTER);ui.pad(chip,16,0,16,0);chip.setBackground(ui.ripple(selected?MobileUi.ACCENT:MobileUi.SURFACE,24,selected?0:MobileUi.LINE));chip.setSelected(selected);chip.setFocusable(true);chip.setContentDescription(spec[0]+(selected?", selected":""));chip.setOnClickListener(v->{kindFilter=spec[1];page=0;paintChips();render();});LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,ui.dp(48));lp.rightMargin=ui.dp(8);chips.addView(chip,lp);
+        }
     }
     private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception e){status.setText("Playback service unavailable");}}
     private void pick(int code){
@@ -107,23 +121,37 @@ public final class LibraryActivity extends Activity {
             }catch(Exception e){failed++;}
             final List<LibraryStore.Root> rr=roots;final List<LibraryStore.Item> ii=result;final Map<String,Boolean> aa=availability;final int errors=failed;
             runOnUiThread(()->{if(destroyed)return;items=ii;online=aa;rootPanel.removeAllViews();
-                for(LibraryStore.Root r:rr){TextView label=text(r.name+" · "+r.mode+" · "+(Boolean.TRUE.equals(aa.get(r.uri))?"Available":"Unavailable / permission required"),14);rootPanel.addView(label);
-                    rootPanel.addView(button("Unlink "+r.name,()->new AlertDialog.Builder(this).setTitle("Unlink library?").setMessage("Only this index and its permission are removed. Original files are not deleted.").setNegativeButton("Cancel",null).setPositiveButton("Unlink",(d,w)->{
-                        if(busy)return;busy=true;worker.execute(()->{try{store.unlink(r);}finally{runOnUiThread(()->{if(destroyed)return;busy=false;reload(false);});}});}).show()));
-                }busy=false;refresh.setEnabled(true);status.setText(items.size()+" indexed files"+(errors>0?" · "+errors+" scan errors; previous index retained":""));render();});
+                ui.add(rootPanel,ui.text("Manage folders without moving or deleting your original files.",13,MobileUi.MUTED,false),8);
+                pair(rootPanel,button("Create folder",()->pick(MANAGED)),button("Link folder",()->pick(REFERENCED)));
+                if(rr.isEmpty()){ui.add(rootPanel,text("No folders linked yet.",13),12);rootPanel.setVisibility(View.VISIBLE);}
+                for(LibraryStore.Root r:rr){
+                    LinearLayout line=ui.row();line.addView(ui.icon("folder",MobileUi.ACCENT,24));LinearLayout labels=ui.column();ui.pad(labels,10,0,8,0);TextView name=ui.heading(r.name,15);name.setMaxLines(2);labels.addView(name);ui.add(labels,text(r.mode+" · "+(Boolean.TRUE.equals(aa.get(r.uri))?"Available":"Unavailable"),12),4);line.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+                    Button unlink=button("Unlink",()->new AlertDialog.Builder(this).setTitle("Unlink library?").setMessage("Only the index and permission are removed. Original files are not deleted.").setNegativeButton("Cancel",null).setPositiveButton("Unlink",(d,w)->{
+                        if(busy)return;busy=true;worker.execute(()->{try{store.unlink(r);}finally{runOnUiThread(()->{if(destroyed)return;busy=false;reload(false);});}});}).show());
+                    line.addView(unlink);ui.add(rootPanel,line,12);
+                }
+                busy=false;refresh.setEnabled(true);status.setText(errors>0?errors+" scan errors · previous index retained":"Folders up to date");render();});
         });
     }
     private void render(){
-        if(itemPanel==null||search==null||filter==null||previous==null)return;
-        String q=search.getText().toString().toLowerCase(Locale.ROOT),k=String.valueOf(filter.getSelectedItem()).toLowerCase(Locale.ROOT);
+        if(itemPanel==null||search==null||previous==null)return;
+        String q=search.getText().toString().toLowerCase(Locale.ROOT).trim();
         List<LibraryStore.Item> shown=new ArrayList<>();
-        for(LibraryStore.Item item:items)if((k.equals("all")||k.equals(item.kind))&&item.name.toLowerCase(Locale.ROOT).contains(q))shown.add(item);
+        for(LibraryStore.Item item:items)if((kindFilter.equals("all")||kindFilter.equals(item.kind))&&item.name.toLowerCase(Locale.ROOT).contains(q))shown.add(item);
         page=Math.max(0,Math.min(page,Math.max(0,(shown.size()-1)/25)));itemPanel.removeAllViews();
-        itemPanel.addView(text(shown.size()+" files · page "+(page+1),14));
+        countLabel.setText(shown.size()+" "+(shown.size()==1?"file":"files")+(shown.size()>25?" · page "+(page+1):""));
+        if(shown.isEmpty()){
+            LinearLayout empty=ui.column();empty.setGravity(Gravity.CENTER_HORIZONTAL);ui.pad(empty,18,24,18,24);empty.setBackground(ui.shape(MobileUi.SURFACE,18,MobileUi.LINE));empty.addView(ui.tileIcon("library",MobileUi.ACCENT,52));TextView title=ui.heading(items.isEmpty()?"Make it yours":"No matching files",18);title.setGravity(Gravity.CENTER);ui.add(empty,title,16);TextView hint=text(items.isEmpty()?"Link a folder or open an audiobook to get started.":"Try another search or media type.",14);hint.setGravity(Gravity.CENTER);ui.add(empty,hint,8);if(items.isEmpty())ui.add(empty,ui.button("Link a folder",true,()->pick(REFERENCED)),16);ui.add(itemPanel,empty,8);
+        }
         for(int i=page*25;i<Math.min(shown.size(),(page+1)*25);i++){
             LibraryStore.Item item=shown.get(i);boolean available=item.available&&Boolean.TRUE.equals(online.get(item.root));
-            Button b=button(item.name+" · "+item.kind+(available?"":" · unavailable"),()->open(item));b.setEnabled(available);itemPanel.addView(b);
+            LinearLayout row=ui.row();ui.pad(row,12,12,12,12);row.setMinimumHeight(ui.dp(76));row.setBackground(ui.ripple(MobileUi.SURFACE,16,MobileUi.LINE));
+            row.addView(ui.tileIcon(item.kind.equals("epub")?"book":item.kind,available?MobileUi.ACCENT:MobileUi.MUTED,44));
+            LinearLayout labels=ui.column();ui.pad(labels,12,0,8,0);TextView name=ui.heading(item.name,15);name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);labels.addView(name);
+            ui.add(labels,text(item.kind.toUpperCase(Locale.ROOT)+(available?" · On device":" · Unavailable"),12),5);row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));row.addView(ui.icon("chevron",MobileUi.MUTED,20));
+            row.setContentDescription(item.name+", "+item.kind+(available?", open":", unavailable"));row.setEnabled(available);row.setFocusable(available);if(available)row.setOnClickListener(v->open(item));else row.setAlpha(.6f);ui.add(itemPanel,row,8);
         }
+        previous.setVisibility(shown.size()>25?View.VISIBLE:View.GONE);next.setVisibility(shown.size()>25?View.VISIBLE:View.GONE);
         previous.setEnabled(page>0);next.setEnabled((page+1)*25<shown.size());
     }
     @Override protected void onStart(){super.onStart();visible=true;IntentFilter f=new IntentFilter(AudioService.STATE);if(Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f,AudioService.STATE_PERMISSION,null);reload(true);control(AudioService.STATE);handler.postDelayed(periodic,30000);}

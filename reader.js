@@ -1,5 +1,6 @@
 "use strict";
 document.addEventListener("DOMContentLoaded",async()=>{
+  if(navigator.userAgent.includes("LisbookAndroid/"))document.documentElement.classList.add("android-shell");
   const core=window.__TAURI__?.core;
   const el=id=>document.getElementById(id),status=el("reader-status"),canvas=el("reader-canvas");
   const raw=new URLSearchParams(location.search).get("id");

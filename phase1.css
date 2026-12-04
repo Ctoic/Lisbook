@@ -25,3 +25,34 @@
 #reader-canvas{display:block;max-width:100%;height:auto;margin:24px auto;background:#fff}#reader-text{max-width:68ch;margin:24px auto;line-height:1.9}#chapter-text{white-space:pre-wrap;overflow-wrap:anywhere}#reader-page{font-variant-numeric:tabular-nums}
 
 #reader-video{width:100%;max-height:60vh;margin:16px 0}#reader-file{max-width:100%}.site-header nav a{min-height:44px;display:inline-flex;align-items:center}@media(max-width:480px){.site-header nav{column-gap:10px;row-gap:2px}}
+
+/* Mobile reading and browsing: smaller editorial headings, task-first layout,
+   quiet controls and no duplicated navigation inside the native Android shell. */
+@media(max-width:600px){
+  header,main,footer{padding-inline:20px}
+  main{padding-block:24px}
+  h1{font-size:2.1rem;letter-spacing:-.05em;line-height:1.08;margin-bottom:12px}
+  h2{font-size:1.35rem;line-height:1.2}
+  .page-heading{margin-bottom:20px}
+  .intro{font-size:.97rem}
+  .library-import{padding:18px;border-radius:18px;margin-bottom:16px}
+  .actions{gap:8px;margin:16px 0 8px}
+  .actions button,.actions a{min-height:48px}
+  #reader-panel .actions{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+  #reader-default{grid-column:1/-1}
+  #reader-panel .actions button{padding-inline:8px;font-size:.85rem}
+  #reader-canvas{margin:12px auto}
+  #reader-text{padding:16px 0;line-height:1.8;background:none;border:0}
+  #reader-text #chapter-title{font-size:1.45rem}
+  #reader-file{padding:10px;min-height:54px;background:var(--canvas);border-radius:12px}
+  #library-books,#book-container{grid-template-columns:minmax(0,1fr)}
+  .library-card{border-radius:16px}
+  .player-art{height:160px}
+  .hero h1{font-size:3.35rem}
+}
+.android-shell header,.android-shell footer,.android-shell .skip-link{display:none}
+.android-shell main{padding-top:24px}
+.android-shell #reader-panel{border:0;background:transparent;padding:0}
+.android-shell #reader-text{padding:8px 0}
+.android-shell #reader-panel .micro{font-size:.75rem}
+.android-shell #reader-local{border-radius:20px}

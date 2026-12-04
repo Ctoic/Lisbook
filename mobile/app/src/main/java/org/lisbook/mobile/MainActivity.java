@@ -140,6 +140,6 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state){state.putString("tab",selected);web.saveState(state);super.onSaveInstanceState(state);}
     @Override protected void onPause(){super.onPause();if(!choosing){web.evaluateJavascript("document.querySelectorAll('audio,video').forEach(m=>m.pause())",null);web.onPause();}}
     @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();}
-    @Override public void onBackPressed(){if(!"Home".equals(selected)){if(web.canGoBack())web.goBack();else route("Home");}else super.onBackPressed();}
+    @Override public void onBackPressed(){if(!"Home".equals(selected)){if(web.canGoBack()&&!web.getUrl().endsWith("/reader.html"))web.goBack();else route("Home");}else super.onBackPressed();}
     @Override protected void onDestroy(){if(pending!=null)pending.onReceiveValue(null);web.destroy();super.onDestroy();}
 }

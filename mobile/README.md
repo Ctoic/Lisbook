@@ -5,3 +5,6 @@ Android uses the common web frontend with a native Library activity and foregrou
 CI adds Android 15 emulator instrumentation: real native WAV decoding, pause/resume, background progress, saved position. It does not substitute for a physical SD-card/lock-screen test or SAF picker/provider compatibility testing. Release-signing workflow only runs by manual dispatch on main; configure protected environment secrets locally in GitHub, not in chat: LISBOOK_KEYSTORE_BASE64, LISBOOK_STORE_PASSWORD, LISBOOK_KEY_ALIAS, LISBOOK_KEY_PASSWORD. Keep the original keystore offline. Never use the debug signing key for public updates.
 
 The native mini-player is available on both the main screen and the native library. Playback-state broadcasts are app-scoped and protected by a signature permission. Native file selection remains independent of the temporary web player.
+
+## Mobile UI refresh
+Native Home dashboard, shared dark Quiet Knowledge theme, drawn vector navigation icons, compact media rows, collapsible storage management, filter chips and reusable now-playing card with progress. Android reader removes the duplicate website header/footer. This update preserves native SAF and audio service behavior, and does not introduce a JavaScript native bridge.
