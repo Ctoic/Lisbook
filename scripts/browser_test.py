@@ -53,6 +53,14 @@ try:
             page.locator("#genre").select_option("")
             expect(page.locator("#book-container article")).to_have_count(11)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            # Treat catalogue text as text, not executable markup.
+            payload = [{"id": "test", "title": "<img src=x onerror=alert(1)>", "author": "Test", "genre": "Test", "description": "<script>throw Error('injected')</script>"}]
+            page.route("**/data/books.json", lambda route: route.fulfill(json=payload))
+            page.reload()
+            expect(page.locator("#book-container article")).to_have_count(1)
+            expect(page.locator("#book-container h2")).to_have_text("<img src=x onerror=alert(1)>")
+            assert page.locator("#book-container img, #book-container script").count() == 0
+            page.unroute("**/data/books.json")
             page.goto(base + "/player.html")
             expect(page.locator("#next")).to_be_disabled()
             data = wav()
