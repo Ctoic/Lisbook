@@ -15,3 +15,5 @@ Browser offline shell is opt-in through a service worker on a secure origin; onl
 
 ## Reader increment
 Desktop integrated reader is implemented: PDF.js 6.5.438, locally packaged without external resources, page navigation and bounded canvas; 32 MiB PDF input limit. EPUB uses bounded Rust ZIP/XML parsing, no file extraction, no DTD, no markup rendering; plain-text chapters in OPF spine order, up to 64 MiB archive, 4 MiB individual XML entry, 1,000 chapters. Percent-encoded references, non-UTF8 or malformed XHTML, DRM, rich formatting, images, and some complex PDFs may require the system viewer. PDF parser dependencies and native IPC need full advisory audit and physical device validation. This increment is not a complete e-reader or a release.
+
+CI corrections: SHA-256 0.11 output is converted byte-by-byte to hex; mocked browser bridge initialization is executed as an IIFE. Final CI pending. Native code is not yet release-ready.

@@ -39,6 +39,7 @@ fn kind(p:&Path)->Option<(&'static str,&'static str)>{
         "pdf"=>Some(("pdf","application/pdf")),"epub"=>Some(("epub","application/epub+zip")),_=>None
     }
 }
+fn digest_hex(data:&[u8])->String{Sha256::digest(data).iter().map(|b|format!("{b:02x}")).collect()}
 fn modified(m:&fs::Metadata)->i64{m.modified().ok().and_then(|v|v.duration_since(UNIX_EPOCH).ok()).map(|v|v.as_millis().min(i64::MAX as u128) as i64).unwrap_or(0)}
 fn initialize(base:&Path)->Result<()>{
     for name in FOLDERS {let p=base.join(name);match fs::symlink_metadata(&p){Ok(m) if !m.is_dir()||linked(&m)=>return Err("Existing folder name conflicts with library layout".into()),Ok(_)=>{},Err(e) if e.kind()==std::io::ErrorKind::NotFound=>{},Err(e)=>return Err(e.into())}}
@@ -162,7 +163,7 @@ impl Library {
         let c=self.connect()?;let mut stmt=c.prepare("SELECT roots.path,items.relative,favorite,collection,note,position FROM items JOIN roots ON roots.id=items.root_id WHERE favorite=1 OR collection<>'' OR note<>'' OR position<>0")?;
         let rows=stmt.query_map([],|r|Ok(Annotation{root:r.get(0)?,relative:r.get(1)?,favorite:r.get(2)?,collection:r.get(3)?,note:r.get(4)?,position:r.get(5)?}))?;
         let items=rows.collect::<rusqlite::Result<Vec<_>>>()?;let count=items.len();
-        let sha256=format!("{:x}",Sha256::digest(serde_json::to_vec(&items)?));
+        let sha256=digest_hex(&serde_json::to_vec(&items)?);
         let bytes=serde_json::to_vec_pretty(&Backup{version:2,sha256,items})?;
         if bytes.len() as u64>MAX_BACKUP{return Err("Backup exceeds size limit".into());}
         let mut file=fs::OpenOptions::new().write(true).create_new(true).open(p)?;
@@ -171,7 +172,7 @@ impl Library {
     pub fn restore(&self,p:&Path)->Result<usize>{
         let mut bytes=Vec::new();fs::File::open(p)?.take(MAX_BACKUP+1).read_to_end(&mut bytes)?;
         if bytes.len() as u64>MAX_BACKUP{return Err("Backup exceeds size limit".into());}
-        let backup:Backup=serde_json::from_slice(&bytes)?;if backup.version!=2||backup.sha256!=format!("{:x}",Sha256::digest(serde_json::to_vec(&backup.items)?)){return Err("Unsupported or damaged backup".into());}
+        let backup:Backup=serde_json::from_slice(&bytes)?;if backup.version!=2||backup.sha256!=digest_hex(&serde_json::to_vec(&backup.items)?){return Err("Unsupported or damaged backup".into());}
         let mut c=self.connect()?;let tx=c.transaction()?;let mut count=0;
         for a in backup.items{
             if a.collection.chars().count()>80||a.note.chars().count()>8000||!a.position.is_finite()||!(0.0..=1e9).contains(&a.position){return Err("Invalid backup metadata".into());}
