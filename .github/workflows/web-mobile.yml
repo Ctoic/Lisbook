@@ -106,3 +106,14 @@ jobs:
             adb install -r mobile/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w org.lisbook.mobile.test/org.lisbook.mobile.NativeSmoke | tee native-smoke.txt
             grep -F 'PASS: classification, real WAV, pause/resume, background progress and persistence' native-smoke.txt
+            mkdir -p mobile-ui-review
+            for screen in mobile-home mobile-library mobile-now-playing; do
+              adb exec-out run-as org.lisbook.mobile cat "cache/$screen.png" > "mobile-ui-review/$screen.png"
+              python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); assert p.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")' "mobile-ui-review/$screen.png"
+            done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lisbook-mobile-ui-review
+          path: mobile-ui-review/
+          if-no-files-found: error
+          retention-days: 14

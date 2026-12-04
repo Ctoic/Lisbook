@@ -56,3 +56,26 @@
 .android-shell #reader-text{padding:8px 0}
 .android-shell #reader-panel .micro{font-size:.75rem}
 .android-shell #reader-local{border-radius:20px}
+
+@media(max-width:600px){
+  .site-header{display:flex;gap:8px;padding-top:10px;padding-bottom:10px}
+  .site-header nav{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none;gap:6px;padding-bottom:3px}
+  .site-header nav a{flex:0 0 auto;white-space:nowrap;background:var(--surface);border:1px solid var(--elevated);border-radius:22px;padding:9px 15px}
+  .site-header nav a[aria-current=page]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+  .hero{gap:18px}
+  .hero h1{font-size:clamp(2.9rem,12vw,3.8rem);line-height:1;margin:18px 0}
+  .hero-art{min-height:180px;max-height:200px;border-radius:18px}
+  .book-object{width:102px;height:145px}
+  .book-spine{width:9px}
+  .book-face{padding:10px 8px}
+  .book-face strong{font-size:1.13rem}
+  .book-face .wave-mark{height:35px;gap:4px}
+  .book-face .wave-mark i{width:3px}
+  .book-face span,.book-face small{font-size:.4rem}
+  .art-note{font-size:.5rem;bottom:10px}
+  .home-features{margin-top:28px}
+  .feature-number{margin-bottom:12px}
+  .features{gap:10px}
+  .features article{padding:18px;border-radius:18px}
+  .mobile-discover{display:none}
+}

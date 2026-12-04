@@ -22,6 +22,21 @@ public final class NativeSmoke extends Instrumentation {
         while(SystemClock.elapsedRealtime()<deadline){if(condition.getAsBoolean())return;Thread.sleep(200);}
         throw new AssertionError("Timed out: "+label);
     }
+    private void capture(Context c,String name)throws IOException{
+        android.graphics.Bitmap bitmap=getUiAutomation().takeScreenshot();
+        require(bitmap!=null,"Screenshot unavailable");
+        try(FileOutputStream out=new FileOutputStream(new File(c.getCacheDir(),name+".png"))){require(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out),"Screenshot encode failed");}
+        finally{bitmap.recycle();}
+    }
+    private boolean contains(android.view.View v,String expected){
+        if(v instanceof android.widget.TextView&&((android.widget.TextView)v).getText().toString().contains(expected))return true;
+        if(v.getContentDescription()!=null&&v.getContentDescription().toString().equals(expected))return true;
+        if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)if(contains(g.getChildAt(i),expected))return true;}
+        return false;
+    }
+    private void visibleText(Activity a,String expected){
+        runOnMainSync(()->require(contains(a.getWindow().getDecorView(),expected),"Missing UI element: "+expected));
+    }
     @Override public void onStart(){
         Bundle result=new Bundle();Context c=getTargetContext();AtomicReference<Intent> latest=new AtomicReference<>();
         BroadcastReceiver receiver=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){latest.set(i);}};
@@ -34,10 +49,14 @@ public final class NativeSmoke extends Instrumentation {
             IntentFilter filter=new IntentFilter(AudioService.STATE);
             if(Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null);registered=true;
             activity=startActivitySync(new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
+            visibleText(activity,"Make time");visibleText(activity,"Home, selected");Thread.sleep(500);capture(c,"mobile-home");
+            Activity lib=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("tab","Library").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
+            visibleText(lib,"My library");visibleText(lib,"Library, selected");Thread.sleep(1200);capture(c,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
             Uri source=Uri.parse("content://org.lisbook.mobile.fixture/sample.wav");
             c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).edit().remove(source.toString()).commit();
             runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(source).putExtra("title","Synthetic audio")));
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&latest.get().getIntExtra("position",0)>0,"native WAV playback");
+            Thread.sleep(400);capture(c,"mobile-now-playing");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.TOGGLE)));
             waitFor(()->latest.get()!=null&&"Paused".equals(latest.get().getStringExtra("state")),"pause");
             int paused=latest.get().getIntExtra("position",0);
