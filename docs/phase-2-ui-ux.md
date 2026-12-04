@@ -150,3 +150,7 @@ Thresholds: 4.5:1 normal text; 3:1 control boundaries and focus. These sampled p
 ## High-fidelity prototype
 
 Home, catalogue and local player use shared CSS tokens, original geometric book motifs and native audio controls. No cover art, remote fonts, inline styles, analytics or third-party runtime dependency. The catalogue shows only metadata. The player keeps session-local files, with no persistence yet. Mobile stacks the layout; desktop separates playback from the file queue. No mock features or ratings. Component states include active navigation, empty search, focus, hover, disabled and reduced motion.
+
+## Browser review evidence
+
+The browser suite captures actual Home, Catalogue and Player screenshots at 1280 and 360 CSS px, checks keyboard focus and active navigation, and retains JPEGs as CI artifacts. Synthetic test data only. Final visual review and physical-device testing are separate from automated pass status.
