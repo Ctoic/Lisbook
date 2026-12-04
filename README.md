@@ -48,3 +48,6 @@ This is a development foundation, not a signed release. The first CI build resol
 
 ## Local-first workspace (Phase 4)
 The desktop workspace provides managed or referenced folders, explicit verified import to Inbox, SQLite indexing and local metadata. Browser storage remains optional and stores local audio copies subject to quota. The web workspace offers opt-in offline application caching on supported secure origins. PDF and EPUB have initial integrated desktop readers (PDF page rendering and EPUB plain text, with size/format limits), plus an explicit system-viewer fallback. Native reader tests and dependency audits remain pending. See [phase 4 workspace](docs/phase-4-library-workspace.md) for limits and release gates.
+
+### Windows release candidate
+CI builds a per-user NSIS installer for Windows x64, requiring an installed Microsoft Edge WebView2 Runtime. The build is unsigned and experimental; do not bypass OS security. Uninstall removes only application files and shortcuts, never the library or app-data database. See the release checklist before distributing.

@@ -1,6 +1,6 @@
 {
   "name": "lisbook-desktop-reader",
-  "version": "0.1.0",
+  "version": "1.0.0-rc.1",
   "private": true,
   "dependencies": {
     "pdfjs-dist": "6.5.438"
