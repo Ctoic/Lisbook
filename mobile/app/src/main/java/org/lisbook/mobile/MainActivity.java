@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.*;
 import android.view.View;
+import android.widget.*;
 import java.io.*;
 import java.util.*;
 
@@ -36,10 +37,16 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(16,21,19));getWindow().setNavigationBarColor(Color.rgb(16,21,19));
-        web=new WebView(this);web.setBackgroundColor(Color.rgb(16,21,19));setContentView(web);
+        web=new WebView(this);web.setBackgroundColor(Color.rgb(16,21,19));
+        LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackgroundColor(Color.rgb(16,21,19));setContentView(shell);
+        shell.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout nav=new LinearLayout(this);
+        String[] labels={"Home","Library","Listen","Read"};
+        for(int i=0;i<labels.length;i++){final int index=i;Button b=new Button(this);b.setAllCaps(false);b.setText(labels[i]);b.setTextColor(Color.rgb(143,209,79));b.setBackgroundColor(Color.rgb(25,33,29));b.setMinHeight(Math.round(48*getResources().getDisplayMetrics().density));b.setOnClickListener(v->{if(index==1||index==2)startActivity(new Intent(this,LibraryActivity.class));else web.loadUrl(index==0?START:"https://"+HOST+"/reader.html");});nav.addView(b,new LinearLayout.LayoutParams(0,-2,1));}
+        shell.addView(nav);
         // Android 15 edge-to-edge: avoid system-bar overlap.
-        web.setOnApplyWindowInsetsListener((v,insets)->{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;});
-        web.requestApplyInsets();
+        shell.setOnApplyWindowInsetsListener((v,insets)->{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;});
+        shell.requestApplyInsets();
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags&ApplicationInfo.FLAG_DEBUGGABLE)!=0);
         WebSettings s=web.getSettings();
         s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
