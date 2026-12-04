@@ -154,3 +154,7 @@ Home, catalogue and local player use shared CSS tokens, original geometric book 
 ## Browser review evidence
 
 The browser suite captures actual Home, Catalogue and Player screenshots at 1280 and 360 CSS px, checks keyboard focus and active navigation, and retains JPEGs as CI artifacts. Synthetic test data only. Final visual review and physical-device testing are separate from automated pass status.
+
+## Visual review iteration
+
+Six rendered screenshots were inspected (desktop and mobile). The approved palette and editorial layout were retained. The mobile import control was moved before the playback panel in reading and tab order; desktop retains a two-column arrangement. Numeric title motifs now retain the complete numeric title. Regression assertions added for both changes. Physical device and full assistive technology testing remain outside this gate.

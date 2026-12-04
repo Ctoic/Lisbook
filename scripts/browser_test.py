@@ -68,6 +68,7 @@ try:
                     assert page.locator(".skip-link").evaluate("(e) => getComputedStyle(e).outlineStyle") != "none"
             page.goto(base + "/explore.html")
             expect(page.locator("#book-container article")).to_have_count(11)
+            expect(page.locator("#book-container article").filter(has_text="1984").locator(".book-motif")).to_have_text("1984")
             capture("catalogue")
             assert page.locator("nav a[aria-current=page]").count() == 1
             page.locator("#search").fill("Frankenstein")
@@ -91,6 +92,8 @@ try:
             assert page.locator("#book-container img, #book-container script").count() == 0
             page.unroute("**/data/books.json")
             page.goto(base + "/player.html")
+            if width <= 820:
+                assert page.locator("#files").bounding_box()["y"] < page.locator("#audio").bounding_box()["y"]
             capture("player")
             assert page.locator("nav a[aria-current=page]").count() == 1
             expect(page.locator("#next")).to_be_disabled()

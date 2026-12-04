@@ -24,7 +24,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const motif = document.createElement("div");
       motif.className = "book-motif";
       motif.setAttribute("aria-hidden", "true");
-      motif.textContent = b.title.trim().split(/\s+/).slice(0,2).map(word => word.charAt(0)).join("").toUpperCase();
+      motif.textContent = /^\d{1,4}$/.test(b.title.trim()) ? b.title.trim() : b.title.trim().split(/\s+/).slice(0,2).map(word => word.charAt(0)).join("").toUpperCase();
       card.append(motif);
       for (const [tag, value] of [["h2", b.title], ["p", b.author + " · " + b.genre], ["p", b.description || ""], ["p", "Audio unavailable — rights review pending"]]) {
         const node = document.createElement(tag); node.textContent = value; if (tag === "p" && value === b.description) node.className = "book-description"; if (value === "Audio unavailable — rights review pending") node.className = "book-availability"; card.append(node);
