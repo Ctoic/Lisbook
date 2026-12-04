@@ -3,3 +3,5 @@ Android uses the common web frontend with a native Library activity and foregrou
 
 ## Runtime and signing gates
 CI adds Android 15 emulator instrumentation: real native WAV decoding, pause/resume, background progress, saved position. It does not substitute for a physical SD-card/lock-screen test or SAF picker/provider compatibility testing. Release-signing workflow only runs by manual dispatch on main; configure protected environment secrets locally in GitHub, not in chat: LISBOOK_KEYSTORE_BASE64, LISBOOK_STORE_PASSWORD, LISBOOK_KEY_ALIAS, LISBOOK_KEY_PASSWORD. Keep the original keystore offline. Never use the debug signing key for public updates.
+
+The native mini-player is available on both the main screen and the native library. Playback-state broadcasts are app-scoped and protected by a signature permission. Native file selection remains independent of the temporary web player.

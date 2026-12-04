@@ -9,6 +9,7 @@ import android.os.*;
 
 public final class AudioService extends Service {
     static final String OPEN="org.lisbook.mobile.OPEN",TOGGLE="org.lisbook.mobile.TOGGLE",BACK="org.lisbook.mobile.BACK",FORWARD="org.lisbook.mobile.FORWARD",STOP="org.lisbook.mobile.STOP",STATE="org.lisbook.mobile.STATE";
+    static final String STATE_PERMISSION="org.lisbook.mobile.permission.PLAYBACK_STATE";
     private static final String CHANNEL="lisbook-playback";
     private static final int ID=42;
     private MediaPlayer player;
@@ -89,12 +90,12 @@ public final class AudioService extends Service {
         }catch(Exception e){state="Playback unavailable";publish(true);}
     }
     private void pause(boolean transientLoss){
-        if(playing())player.pause();save();
+        try{if(playing())player.pause();}catch(IllegalStateException ignored){}save();
         if(!transientLoss){resumeOnGain=false;abandon();}
         if(ready){state="Paused";publish(true);}
     }
     private void abandon(){if(focusHeld){audio.abandonAudioFocusRequest(focus);focusHeld=false;}}
-    private void seek(long target){if(ready&&player!=null){player.seekTo((int)Math.max(0,Math.min((long)duration(),target)));publish(true);}}
+    private void seek(long target){if(ready&&player!=null){try{player.seekTo((int)Math.max(0,Math.min((long)duration(),target)));publish(true);}catch(IllegalStateException ignored){}}}
     private void jump(int offset){seek((long)position()+offset);}
     private void save(){if(ready&&source!=null)getSharedPreferences("audio-progress",MODE_PRIVATE).edit().putInt(source.toString(),position()).apply();}
     private void releasePlayer(){ready=false;if(player!=null){player.release();player=null;}abandon();resumeOnGain=false;}
@@ -113,7 +114,7 @@ public final class AudioService extends Service {
         session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,title).putLong(MediaMetadata.METADATA_KEY_DURATION,duration()).build());
         int playback=playing()?PlaybackState.STATE_PLAYING:ready?PlaybackState.STATE_PAUSED:state.equals("Loading")?PlaybackState.STATE_BUFFERING:PlaybackState.STATE_STOPPED;
         session.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|PlaybackState.ACTION_STOP|PlaybackState.ACTION_SEEK_TO|PlaybackState.ACTION_SKIP_TO_PREVIOUS|PlaybackState.ACTION_SKIP_TO_NEXT|PlaybackState.ACTION_REWIND|PlaybackState.ACTION_FAST_FORWARD).setState(playback,position(),playing()?1f:0f).build());
-        sendBroadcast(new Intent(STATE).setPackage(getPackageName()).putExtra("title",title).putExtra("state",state).putExtra("position",position()).putExtra("duration",duration()));
+        sendBroadcast(new Intent(STATE).setPackage(getPackageName()).putExtra("title",title).putExtra("state",state).putExtra("position",position()).putExtra("duration",duration()),STATE_PERMISSION);
         if(notify&&foreground)getSystemService(NotificationManager.class).notify(ID,notification());
     }
     @Override public void onDestroy(){handler.removeCallbacksAndMessages(null);save();releasePlayer();unregisterReceiver(noisy);session.release();super.onDestroy();}

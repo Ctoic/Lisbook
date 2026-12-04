@@ -32,7 +32,7 @@ public final class NativeSmoke extends Instrumentation {
             require(LibraryStore.kind("unsafe.exe","application/octet-stream")==null,"unsupported extension");
             wav(new File(c.getCacheDir(),"smoke.wav"));
             IntentFilter filter=new IntentFilter(AudioService.STATE);
-            if(Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,Context.RECEIVER_NOT_EXPORTED);else c.registerReceiver(receiver,filter);registered=true;
+            if(Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null);registered=true;
             activity=startActivitySync(new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
             Uri source=Uri.parse("content://org.lisbook.mobile.fixture/sample.wav");
             c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).edit().remove(source.toString()).commit();

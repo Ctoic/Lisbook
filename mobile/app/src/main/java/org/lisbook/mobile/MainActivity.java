@@ -19,6 +19,18 @@ public final class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> pending;
     private boolean choosing=false;
+    private LinearLayout mini;
+    private TextView now;
+    private final BroadcastReceiver updates=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){
+        String state=i.getStringExtra("state"),title=i.getStringExtra("title");
+        mini.setVisibility("Stopped".equals(state)?View.GONE:View.VISIBLE);
+        int seconds=Math.max(0,i.getIntExtra("position",0)/1000);
+        now.setText((title==null?"Lisbook":title)+" · "+state+" · "+String.format(Locale.ROOT,"%d:%02d",seconds/60,seconds%60));
+    }};
+    private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception ignored){}}
+    private Button playbackButton(String text,String action){
+        Button b=new Button(this);b.setAllCaps(false);b.setText(text);b.setTextColor(Color.rgb(143,209,79));b.setBackgroundColor(Color.rgb(25,33,29));b.setMinHeight(Math.round(48*getResources().getDisplayMetrics().density));b.setOnClickListener(v->control(action));return b;
+    }
     private static boolean local(Uri u){
         return "https".equals(u.getScheme())&&HOST.equals(u.getHost())&&u.getPort()==-1&&u.getUserInfo()==null;
     }
@@ -40,6 +52,11 @@ public final class MainActivity extends Activity {
         web=new WebView(this);web.setBackgroundColor(Color.rgb(16,21,19));
         LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackgroundColor(Color.rgb(16,21,19));setContentView(shell);
         shell.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+        mini=new LinearLayout(this);mini.setOrientation(LinearLayout.VERTICAL);mini.setBackgroundColor(Color.rgb(25,33,29));mini.setVisibility(View.GONE);
+        now=new TextView(this);now.setTextColor(Color.rgb(243,245,238));now.setMaxLines(2);now.setPadding(12,8,12,0);mini.addView(now);
+        LinearLayout controls=new LinearLayout(this);
+        for(String[] item:new String[][]{{"−15s",AudioService.BACK},{"Play / Pause",AudioService.TOGGLE},{"+30s",AudioService.FORWARD},{"Stop",AudioService.STOP}})controls.addView(playbackButton(item[0],item[1]),new LinearLayout.LayoutParams(0,-2,1));
+        mini.addView(controls);shell.addView(mini);
         LinearLayout nav=new LinearLayout(this);
         String[] labels={"Home","Library","Listen","Read"};
         for(int i=0;i<labels.length;i++){final int index=i;Button b=new Button(this);b.setAllCaps(false);b.setText(labels[i]);b.setTextColor(Color.rgb(143,209,79));b.setBackgroundColor(Color.rgb(25,33,29));b.setMinHeight(Math.round(48*getResources().getDisplayMetrics().density));b.setOnClickListener(v->{if(index==1||index==2)startActivity(new Intent(this,LibraryActivity.class));else web.loadUrl(index==0?START:"https://"+HOST+"/reader.html");});nav.addView(b,new LinearLayout.LayoutParams(0,-2,1));}
@@ -100,6 +117,8 @@ public final class MainActivity extends Activity {
         }
         callback.onReceiveValue(uris.isEmpty()?null:uris.toArray(new Uri[0]));
     }
+    @Override protected void onStart(){super.onStart();IntentFilter f=new IntentFilter(AudioService.STATE);if(android.os.Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f,AudioService.STATE_PERMISSION,null);control(AudioService.STATE);}
+    @Override protected void onStop(){unregisterReceiver(updates);super.onStop();}
     @Override protected void onSaveInstanceState(Bundle state){web.saveState(state);super.onSaveInstanceState(state);}
     @Override protected void onPause(){super.onPause();if(!choosing){web.evaluateJavascript("document.querySelectorAll('audio,video').forEach(m=>m.pause())",null);web.onPause();}}
     @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();}

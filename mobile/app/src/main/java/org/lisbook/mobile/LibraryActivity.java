@@ -126,7 +126,7 @@ public final class LibraryActivity extends Activity {
         }
         previous.setEnabled(page>0);next.setEnabled((page+1)*25<shown.size());
     }
-    @Override protected void onStart(){super.onStart();visible=true;IntentFilter f=new IntentFilter(AudioService.STATE);if(Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f);reload(true);control(AudioService.STATE);handler.postDelayed(periodic,30000);}
+    @Override protected void onStart(){super.onStart();visible=true;IntentFilter f=new IntentFilter(AudioService.STATE);if(Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f,AudioService.STATE_PERMISSION,null);reload(true);control(AudioService.STATE);handler.postDelayed(periodic,30000);}
     @Override protected void onStop(){visible=false;handler.removeCallbacks(periodic);unregisterReceiver(updates);super.onStop();}
     @Override protected void onDestroy(){destroyed=true;worker.shutdown();super.onDestroy();}
 }
