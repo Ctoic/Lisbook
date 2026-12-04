@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>My library | Lisbook</title>
+  <link rel="stylesheet" href="phase1.css">
+  <script src="library-store.js" defer></script><script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header"><a class="brand" href="index.html" ><span class="brand-mark" aria-hidden="true"></span>lisbook<span class="brand-dot">.</span></a><nav aria-label="Main navigation"><a href="workspace.html">Workspace</a><a href="library.html" aria-current="page">My library</a><a href="explore.html">Discover</a><a href="player.html" >Player</a><a href="faq.html">Help</a></nav><span class="local-label"><span class="status-dot" aria-hidden="true"></span>Local first</span></header>
+  <main id="main">
+<div class="page-heading"><p class="eyebrow">03 / MY LIBRARY</p><h1>Your books. Your pace.</h1><p class="intro">Keep your authorized audiobooks in this browser and return whenever you like.</p></div>
+<section class="library-import" aria-labelledby="import-book"><h2 id="import-book">Add an audiobook</h2><p class="muted">Select the audio chapters of one book, in order. This creates a local copy, not a server upload.</p><div class="library-fields"><div><label for="book-title">Book title</label><input id="book-title" maxlength="160" placeholder="Book title"></div><div><label for="book-author">Author (optional)</label><input id="book-author" maxlength="120"></div><div><label for="book-collection">Collection (optional)</label><input id="book-collection" maxlength="80" placeholder="Science, history…"></div><div><label for="book-files">Audio chapters</label><input id="book-files" type="file" accept="audio/*,.m4a,.m4b" multiple></div></div><div class="actions"><button id="add-book" class="action" disabled>Add to library</button><a href="player.html" class="action secondary">Listen without saving</a></div><p id="library-message" role="status"></p><p class="micro">Up to 500 MB per book. Available space depends on your browser. Clearing site data or storage eviction can remove books; keep your original files.</p></section>
+<div class="section-heading library-heading"><h2>My collection</h2><p id="library-count" class="muted" role="status">Loading…</p></div><div class="filter-panel"><div><label for="library-search">Search library</label><input id="library-search" type="search" placeholder="Title, author or collection"></div><div><label for="library-filter">Show</label><select id="library-filter"><option value="all">All books</option><option value="favorites">Favorites</option></select></div></div>
+<p id="library-empty" class="empty-state" hidden>Your library is empty, or no books match this filter.</p><section id="library-books" aria-label="Saved books"></section><p id="library-storage" class="micro"></p>
+</main>
+  <footer><span>lisbook. <span class="muted">A space for curious minds.</span></span><a href="about.html">Credits &amp; license</a></footer>
+</body>
+</html>

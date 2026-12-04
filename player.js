@@ -201,4 +201,18 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("visibilitychange", () => { if (document.hidden) savePosition(true); else tickSleep(); });
   window.addEventListener("pagehide", event => { savePosition(true); cancelSleep(); if (!event.persisted) release(); else audio.pause(); });
   refreshQueue();
+  const bookId = new URLSearchParams(location.search).get("book");
+  if (bookId) {
+    const libraryStatus=byId("library-open-status"), initialGeneration=generation;
+    libraryStatus.textContent="Opening saved audiobook…";
+    window.LisbookLibrary.get(bookId).then(book=>{
+      if(generation!==initialGeneration)return;
+      if(!book || !Array.isArray(book.files) || !book.files.length){libraryStatus.textContent="Saved book not found. Choose files or return to My library.";return;}
+      playlist=book.files.filter(f=>f instanceof Blob && typeof f.name==="string" && window.LisbookLibrary.validAudio(f)); index=-1;refreshQueue();
+      if(!playlist.length){libraryStatus.textContent="No playable chapters in this saved book.";return;}
+      let start=0,latest=-1;
+      if(remember.checked) playlist.forEach((file,i)=>{const e=saved(file);if(e&&e.updated>latest){latest=e.updated;start=i;}});
+      libraryStatus.textContent="Opened from My library: "+book.title; select(start);
+    }).catch(()=>{libraryStatus.textContent="Unable to open saved book. Temporary playback remains available.";});
+  }
 });

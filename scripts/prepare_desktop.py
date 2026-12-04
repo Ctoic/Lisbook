@@ -13,6 +13,7 @@ ASSETS = (
     "contact.html", "profile.html", "scan.html", "gd.html", "pbd.html", "fs.html",
     "adventures.html", "rdpd.html", "pages/login.html", "pages/signup.html",
     "data/books.json", "phase1.css", "explore.js", "player.js",
+    "library.html", "library.js", "library-store.js", "workspace.html", "workspace.js",
 )
 
 def chunk(kind, data):
@@ -43,7 +44,11 @@ def prepare():
             raise RuntimeError("Missing or linked source: " + name)
         dst = DEST / name
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src, dst)
+        if name == "workspace.html":
+            content = src.read_text(encoding="utf-8").replace("media-src 'self' blob:", "media-src 'self' blob: lisbook-media: http://lisbook-media.localhost https://lisbook-media.localhost").replace("connect-src 'self'", "connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost")
+            dst.write_text(content, encoding="utf-8")
+        else:
+            shutil.copyfile(src, dst)
         manifest[name] = hashlib.sha256(dst.read_bytes()).hexdigest()
     (DEST / "asset-manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     icon()

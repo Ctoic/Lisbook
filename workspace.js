@@ -1,0 +1,106 @@
+"use strict";
+document.addEventListener("DOMContentLoaded",()=>{
+  const core=window.__TAURI__?.core;
+  if(!core||typeof core.invoke!=="function")return;
+  const el=id=>document.getElementById(id),invoke=(name,args={})=>core.invoke(name,args);
+  el("web-mode").hidden=true;el("native-mode").hidden=false;
+  const status=el("workspace-status"),rootsNode=el("roots"),itemsNode=el("workspace-items"),audio=el("native-audio"),video=el("native-video");
+  let roots=[],items=[],busy=false,page=0,selected=null,active=null,media=null,lastSaved=0,restoring=false,mediaEpoch=0;
+  const size=40;
+  const say=s=>{status.textContent=s;};
+  const node=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;};
+  const btn=(label,handler)=>{const b=node("button",label);b.type="button";b.disabled=busy;b.addEventListener("click",handler);return b;};
+  const ordered=(a,b)=>a.relative.localeCompare(b.relative,undefined,{numeric:true,sensitivity:"base"});
+  function online(item){return item.available&&roots.some(r=>r.id===item.root_id&&r.online);}
+  function render(){
+    rootsNode.replaceChildren();el("root-empty").hidden=!!roots.length;
+    for(const r of roots){
+      const card=node("article","","workspace-root");card.append(node("h3",r.mode==="managed"?"Managed library":"Linked folder"),node("p",r.path,"muted"),node("p",r.online?"Available":"Unavailable — index retained","micro"));
+      const scan=btn("Scan folder",()=>action(async()=>say((await invoke("library_scan",{id:r.id}))+" files indexed.")));scan.disabled=busy||!r.online;
+      card.append(scan);rootsNode.append(card);
+    }
+    const q=el("workspace-search").value.toLowerCase().trim(),filter=el("workspace-filter").value;
+    const shown=items.filter(x=>(filter==="all"||filter==="favorites"&&x.favorite||filter===x.kind)&&[x.relative,x.collection,x.note].join(" ").toLowerCase().includes(q)).sort(ordered);
+    page=Math.max(0,Math.min(page,Math.max(0,Math.ceil(shown.length/size)-1)));
+    el("workspace-count").textContent=shown.length+" files · page "+(page+1)+" of "+Math.max(1,Math.ceil(shown.length/size));
+    itemsNode.replaceChildren();
+    for(const item of shown.slice(page*size,(page+1)*size)){
+      const card=node("article","","workspace-item");card.append(node("h3",item.relative),node("p",item.kind.toUpperCase()+" · "+(item.bytes/1000000).toFixed(2)+" MB · "+(online(item)?"Available":"Unavailable")+" · "+(item.collection||"Uncategorized"),"micro"));
+      const controls=node("div","","actions");
+      if(["audio","video"].includes(item.kind)){
+        const play=btn("Open player",()=>open(item));play.disabled=busy||!online(item);controls.append(play);
+      }else{controls.append(node("span","Document indexed — integrated reader not yet available.","micro"));}
+      controls.append(btn(item.favorite?"★ Edit metadata":"☆ Edit metadata",()=>edit(item)));
+      card.append(controls);itemsNode.append(card);
+    }
+    el("page-back").disabled=page===0;el("page-next").disabled=(page+1)*size>=shown.length;
+  }
+  async function refresh(){roots=await invoke("library_roots");items=await invoke("library_items");render();}
+  async function action(fn){
+    if(busy)return;busy=true;
+    for(const id of ["managed","referenced","refresh-roots","export-meta","restore-meta","save-note"])el(id).disabled=true;
+    render();
+    try{await fn();await refresh();}catch(e){say("Unable to complete operation: "+String(e));}
+    finally{busy=false;for(const id of ["managed","referenced","refresh-roots","export-meta","restore-meta","save-note"])el(id).disabled=false;render();}
+  }
+  for(const mode of ["managed","referenced"])el(mode).addEventListener("click",()=>action(async()=>{
+    const id=await invoke("choose_root",{mode});
+    if(id===null){say("Folder selection cancelled.");return;}
+    say("Location saved. Scanning…");
+    const count=await invoke("library_scan",{id});say("Location ready. "+count+" files indexed.");
+  }));
+  el("refresh-roots").addEventListener("click",()=>action(async()=>say("Locations refreshed.")));
+  for(const id of ["workspace-search","workspace-filter"])el(id).addEventListener(id.endsWith("search")?"input":"change",()=>{page=0;render();});
+  el("page-back").addEventListener("click",()=>{page--;render();});el("page-next").addEventListener("click",()=>{page++;render();});
+  function edit(item){
+    selected=item;el("editor").hidden=false;el("editor-title").textContent=item.relative;
+    el("edit-favorite").checked=item.favorite;el("edit-collection").value=item.collection;el("edit-note").value=item.note;el("mark-position").disabled=active?.id!==item.id||!media;
+    el("edit-collection").focus();el("editor").scrollIntoView({block:"nearest"});
+  }
+  el("cancel-note").addEventListener("click",()=>{selected=null;el("editor").hidden=true;});
+  el("save-note").addEventListener("click",()=>action(async()=>{
+    if(!selected)return;
+    await invoke("save_annotation",{id:selected.id,favorite:el("edit-favorite").checked,collection:el("edit-collection").value,note:el("edit-note").value});
+    selected=null;el("editor").hidden=true;say("Metadata saved.");
+  }));
+  el("mark-position").addEventListener("click",()=>{
+    if(!selected||active?.id!==selected.id||!media)return;
+    const sec=Math.floor(media.currentTime);
+    el("edit-note").value=(el("edit-note").value+"\n["+Math.floor(sec/3600)+":"+String(Math.floor(sec/60)%60).padStart(2,"0")+":"+String(sec%60).padStart(2,"0")+"] ").slice(0,8000);
+  });
+  function save(force=false,finished=false){
+    if(!active||!media||restoring||media.error||!Number.isFinite(media.duration)||!Number.isFinite(media.currentTime))return;
+    if(!force&&Date.now()-lastSaved<3000)return;lastSaved=Date.now();
+    const position=finished?0:Math.max(0,media.currentTime);
+    invoke("save_progress",{id:active.id,position}).catch(()=>{el("media-state").textContent="Unable to save position.";});
+  }
+  function close(){
+    save(true);mediaEpoch++;active=null;media=null;restoring=false;
+    for(const m of [audio,video]){m.pause();m.removeAttribute("src");m.load();m.hidden=true;}
+    el("native-player").hidden=true;el("mark-position").disabled=true;
+  }
+  function open(item){
+    close();active=item;media=item.kind==="audio"?audio:video;const current=media,epoch=mediaEpoch;
+    el("native-player").hidden=false;current.hidden=false;el("media-title").textContent=item.relative;el("media-state").textContent="Loading…";restoring=true;lastSaved=0;
+    current.addEventListener("loadedmetadata",()=>{
+      if(epoch!==mediaEpoch||media!==current)return;
+      if(item.position>0&&item.position<current.duration)current.currentTime=item.position;
+      restoring=false;el("media-state").textContent="Ready. Press Play.";
+    },{once:true});
+    current.src=core.convertFileSrc(String(item.id),"lisbook-media");
+    el("native-player").scrollIntoView({block:"nearest"});
+    el("mark-position").disabled=selected?.id!==item.id;
+  }
+  for(const m of [audio,video]){
+    m.addEventListener("timeupdate",()=>{if(media===m)save();});
+    m.addEventListener("pause",()=>{if(media===m&&!m.ended)save(true);});
+    m.addEventListener("seeked",()=>{if(media===m)save(true);});
+    m.addEventListener("ended",()=>{if(media===m)save(true,true);});
+    m.addEventListener("error",()=>{if(media===m){restoring=false;el("media-state").textContent="File unavailable or codec unsupported.";}});
+  }
+  el("close-media").addEventListener("click",close);
+  el("export-meta").addEventListener("click",()=>action(async()=>{const n=await invoke("export_metadata");say(n===null?"Export cancelled.":n+" metadata records exported.");}));
+  el("restore-meta").addEventListener("click",()=>{if(confirm("Restore metadata for matching files? Existing notes and positions for those files will be replaced."))action(async()=>{const n=await invoke("restore_metadata");say(n===null?"Restore cancelled.":n+" metadata records restored.");});});
+  window.addEventListener("pagehide",()=>save(true));
+  refresh().catch(e=>say("Library unavailable: "+String(e)));
+});
