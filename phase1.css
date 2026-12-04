@@ -79,3 +79,5 @@
   .features article{padding:18px;border-radius:18px}
   .mobile-discover{display:none}
 }
+
+#online-results{display:grid;gap:12px;margin-top:18px}#online-results h2{font-size:1.4rem}#online-results h3{font-size:1.05rem}.online-book,.online-chapter{padding:18px}.online-chapter .actions{margin-bottom:0}#online-player{margin:18px 0}#online-results>button{justify-self:start}

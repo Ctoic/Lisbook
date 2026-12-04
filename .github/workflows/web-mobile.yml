@@ -16,6 +16,7 @@ jobs:
           persist-credentials: false
       - run: npm ci --prefix desktop --ignore-scripts --omit=optional --no-fund --no-audit
       - run: node scripts/build_web.cjs
+      - run: node scripts/test_catalogue.mjs
       - run: npm audit --prefix desktop --omit=dev --audit-level=high
       - run: python3 -m venv .venv && .venv/bin/python -m pip install -r requirements-test.txt
       - run: .venv/bin/python -m playwright install --with-deps chromium

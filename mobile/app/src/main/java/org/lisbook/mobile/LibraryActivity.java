@@ -40,14 +40,14 @@ public final class LibraryActivity extends Activity {
     private Button button(String value,Runnable click){return ui.button(value,false,click);}
     private void pair(LinearLayout parent,Button a,Button b){LinearLayout row=ui.row();ui.weight(row,a,0);ui.weight(row,b,8);ui.add(parent,row,10);}
     private void switchTab(String tab){
-        if(tab.equals("Library")||tab.equals("Listen")){activeTab=tab;kindFilter=tab.equals("Listen")?"audio":"all";page=0;paintChips();render();rebuildNav();return;}
+        if(tab.equals("Library")||tab.equals("Listen")){activeTab="Library";kindFilter=tab.equals("Listen")?"audio":"all";page=0;paintChips();render();rebuildNav();return;}
         Intent intent=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("tab",tab);startActivity(intent);finish();
     }
     private LinearLayout outer,nav;
     private void rebuildNav(){if(nav!=null)outer.removeView(nav);nav=ui.nav(activeTab,this::switchTab);outer.addView(nav);}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);store=new LibraryStore(this);ui=new MobileUi(this);
-        activeTab=getIntent().getStringExtra("tab");if(!"Listen".equals(activeTab))activeTab="Library";kindFilter=activeTab.equals("Listen")?"audio":"all";
+        activeTab=getIntent().getStringExtra("tab");kindFilter="Listen".equals(activeTab)?"audio":"all";activeTab="Library";
         if(state!=null){activeTab=state.getString("tab",activeTab);kindFilter=state.getString("kind",kindFilter);openedPicker=state.getBoolean("openedPicker");}
         outer=ui.column();outer.setBackgroundColor(MobileUi.BG);setContentView(outer);ui.systemInsets(outer);
         scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);outer.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));

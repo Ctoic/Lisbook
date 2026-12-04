@@ -8,3 +8,6 @@ The native mini-player is available on both the main screen and the native libra
 
 ## Mobile UI refresh
 Native Home dashboard, shared dark Quiet Knowledge theme, drawn vector navigation icons, compact media rows, collapsible storage management, filter chips and reusable now-playing card with progress. Android reader removes the duplicate website header/footer. This update preserves native SAF and audio service behavior, and does not introduce a JavaScript native bridge.
+
+## RC4: optional online catalogue
+Internet permission is now present for native LibriVox HTTPS catalogue requests and bounded MP3 downloads. No network access from the bundled WebView; no automatic online queries. Downloaded chapters appear in Discover → Downloads and are opened with the existing background audio service. See docs/content-discovery.md. Previous statements about absence of Internet permission apply only to RC1–RC3.
