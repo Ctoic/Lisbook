@@ -1,21 +1,9 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+Report security issues privately to the maintainer. Do not post credentials in public issues.
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+The client-side Gemini integration was removed. The credential owner must revoke the exposed key: old commits and upstream copies still contain it. Do not test or use that credential. No credential rotation or history rewriting was performed.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+The runtime has no external dependencies or forms collecting credentials. Only catalogue JSON is fetched from the same origin. The local player uses blob URLs. CSP is provided via HTML metadata and deployment-specific `_headers` (including frame protection, nosniff and permissions policy). Verify actual HTTP headers before public release. Use HTTPS when deployed. No production authentication exists.
 
-## Reporting a Vulnerability
-
-Use this section to tell people how to report a vulnerability.
-
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Static and browser checks cover the current tree, not the entire Git history, binary malware scanning or a full penetration test.

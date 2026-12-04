@@ -1,0 +1,105 @@
+from pathlib import Path
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from functools import partial
+from threading import Thread
+from io import BytesIO
+from time import monotonic, sleep
+import wave
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+
+def wav():
+    data = BytesIO()
+    with wave.open(data, "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(8000)
+        f.writeframes(b"\x00\x00" * 16000)
+    return data.getvalue()
+
+def wait_until(predicate, timeout=10):
+    deadline = monotonic() + timeout
+    while monotonic() < deadline:
+        if predicate():
+            return
+        sleep(0.05)
+    raise AssertionError("Timed out waiting for browser media state")
+
+server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(ROOT)))
+thread = Thread(target=server.serve_forever, daemon=True)
+thread.start()
+base = f"http://127.0.0.1:{server.server_port}"
+try:
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        for width, height in [(1280, 800), (768, 1024), (360, 800)]:
+            context = browser.new_context(viewport={"width": width, "height": height})
+            errors, external = [], []
+            def route_request(route):
+                if route.request.url.startswith(base + "/") or route.request.url.startswith("blob:"):
+                    route.continue_()
+                else:
+                    external.append(route.request.url)
+                    route.abort()
+            context.route("**/*", route_request)
+            page = context.new_page()
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            for path in ("index.html", "about.html", "faq.html", "contact.html", "profile.html", "scan.html", "pages/login.html", "pages/signup.html", "gd.html", "pbd.html", "fs.html", "adventures.html", "rdpd.html"):
+                assert page.goto(base + "/" + path).ok, path
+                expect(page.locator("h1")).to_be_visible()
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), path
+                assert page.locator("form").count() == 0
+            page.goto(base + "/explore.html")
+            expect(page.locator("#book-container article")).to_have_count(11)
+            page.locator("#search").fill("Frankenstein")
+            expect(page.locator("#book-container article")).to_have_count(1)
+            page.locator("#search").fill("no-such-book")
+            expect(page.locator("#book-container article")).to_have_count(0)
+            page.locator("#search").fill("")
+            page.locator("#genre").select_option("Fiction")
+            expect(page.locator("#book-container article")).not_to_have_count(0)
+            page.locator("#genre").select_option("")
+            expect(page.locator("#book-container article")).to_have_count(11)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            # Treat catalogue text as text, not executable markup.
+            payload = [{"id": "test", "title": "<img src=x onerror=alert(1)>", "author": "Test", "genre": "Test", "description": "<script>throw Error('injected')</script>"}]
+            page.route("**/data/books.json", lambda route: route.fulfill(json=payload))
+            page.reload()
+            expect(page.locator("#book-container article")).to_have_count(1)
+            expect(page.locator("#book-container h2")).to_have_text("<img src=x onerror=alert(1)>")
+            assert page.locator("#book-container img, #book-container script").count() == 0
+            page.unroute("**/data/books.json")
+            page.goto(base + "/player.html")
+            expect(page.locator("#next")).to_be_disabled()
+            data = wav()
+            page.locator("#files").set_input_files([
+                {"name": "chapter-1.wav", "mimeType": "audio/wav", "buffer": data},
+                {"name": "chapter-2.wav", "mimeType": "audio/wav", "buffer": data},
+            ])
+            expect(page.locator("#tracks option")).to_have_count(2)
+            expect(page.locator("#player-status")).to_have_text("chapter-1.wav")
+            wait_until(lambda: page.locator("audio").evaluate("(a) => a.readyState >= 1"))
+            assert page.locator("audio").evaluate("(a) => a.duration") == 2
+            page.locator("#speed").select_option("1.5")
+            assert page.locator("audio").evaluate("(a) => a.playbackRate") == 1.5
+            page.locator("#next").click()
+            expect(page.locator("#player-status")).to_have_text("chapter-2.wav")
+            expect(page.locator("#next")).to_be_disabled()
+            page.locator("#previous").click()
+            expect(page.locator("#player-status")).to_have_text("chapter-1.wav")
+            wait_until(lambda: page.locator("audio").evaluate("(a) => a.readyState >= 1"))
+            page.locator("audio").evaluate("(a) => a.play()")
+            wait_until(lambda: page.locator("audio").evaluate("(a) => a.currentTime > 0"))
+            expect(page.locator("#player-status")).to_have_text("chapter-2.wav", timeout=10000)
+            page.locator("#files").set_input_files([])
+            expect(page.locator("#tracks")).to_be_disabled()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert not errors, errors
+            assert not external, external
+            print(f"Browser scenarios passed: {width}x{height}")
+            context.close()
+        browser.close()
+finally:
+    server.shutdown()
+    server.server_close()
