@@ -1,5 +1,23 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-use tauri::{WebviewUrl, WebviewWindowBuilder};
+mod library;
+mod commands;
+use tauri::{WebviewUrl, WebviewWindowBuilder, Manager};
+use tauri::http::{Request,Response,StatusCode};
+fn media_response(lib:&library::Library,request:Request<Vec<u8>>)->Response<Vec<u8>>{
+    let failure=||Response::builder().status(StatusCode::NOT_FOUND).body(Vec::new()).unwrap();
+    if request.method()!=tauri::http::Method::GET && request.method()!=tauri::http::Method::HEAD{return failure();}
+    let Ok(id)=request.uri().path().trim_start_matches('/').parse::<i64>()else{return failure();};
+    if id<=0{return failure();}
+    let range=request.headers().get("range").and_then(|r|r.to_str().ok());
+    let head=request.method()==tauri::http::Method::HEAD;
+    match lib.media(id,range,head){
+        Ok(m)=>{
+            let mut response=Response::builder().status(if m.partial{206}else{200}).header("Content-Type",m.mime).header("Accept-Ranges","bytes").header("Content-Length",m.end-m.start+1).header("Cache-Control","no-store").header("X-Content-Type-Options","nosniff");
+            if m.partial{response=response.header("Content-Range",format!("bytes {}-{}/{}",m.start,m.end,m.total));}
+            response.body(m.data).unwrap_or_else(|_|failure())
+        },Err(_)=>failure()
+    }
+}
 
 /// Only the bundled application origin is allowed to navigate.
 fn allowed_navigation(url: &tauri::Url) -> bool {
@@ -14,7 +32,14 @@ fn allowed_navigation(url: &tauri::Url) -> bool {
 
 fn main() {
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![commands::choose_root,commands::library_roots,commands::library_scan,commands::library_items,commands::save_annotation,commands::save_progress,commands::export_metadata,commands::restore_metadata])
+        .register_uri_scheme_protocol("lisbook-media",|ctx,request|{
+            if ctx.webview_label()!="main"{return Response::builder().status(403).body(Vec::new()).unwrap();}
+            media_response(ctx.app_handle().state::<library::Library>().inner(),request)
+        })
         .setup(|app| {
+            let db=app.path().app_data_dir()?.join("library.sqlite3");
+            app.manage(library::Library::new(db)?);
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Lisbook")
                 .inner_size(1280.0, 800.0)

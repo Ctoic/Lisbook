@@ -7,10 +7,12 @@
   },
   "app": {
     "windows": [],
-    "withGlobalTauri": false,
+    "withGlobalTauri": true,
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'",
-      "capabilities": []
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob: lisbook-media: http://lisbook-media.localhost https://lisbook-media.localhost; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'",
+      "capabilities": [
+        "library-main"
+      ]
     }
   },
   "bundle": {

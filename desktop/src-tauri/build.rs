@@ -1,1 +1,1 @@
-fn main() { tauri_build::build(); }
+fn main() { tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&["choose_root","library_roots","library_scan","library_items","save_annotation","save_progress","export_metadata","restore_metadata"]))).expect("Tauri build metadata"); }

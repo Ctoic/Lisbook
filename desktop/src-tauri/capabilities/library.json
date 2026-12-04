@@ -1,0 +1,17 @@
+{
+  "identifier": "library-main",
+  "description": "Only explicit library commands for bundled main window",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-choose-root",
+    "allow-library-roots",
+    "allow-library-scan",
+    "allow-library-items",
+    "allow-save-annotation",
+    "allow-save-progress",
+    "allow-export-metadata",
+    "allow-restore-metadata"
+  ]
+}
