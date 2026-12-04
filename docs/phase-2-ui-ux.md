@@ -94,7 +94,7 @@ Working concept: **Quiet Knowledge** — premium editorial dark theme, warm off-
 | Secondary text | #B8C5BC |
 | Accent | #B7E08B |
 | Accent ink | #14200F |
-| Border | #53665B |
+| Border | #75897B |
 | Error | #FFB4AB |
 | Focus | #D2F5AD |
 | Font | system-ui, sans-serif |
@@ -127,3 +127,7 @@ Navigation/header, primary and secondary buttons, labelled search, genre filter,
 - 02.05 High-fidelity screens and component states (pending)
 - 02.06 Responsive implementation and accessibility validation (pending)
 - 02.07 Review and handoff to Phase 3 (pending)
+
+## Preliminary contrast review
+
+Calculated WCAG contrast ratios (canvas / surface / elevated): primary text 16.78 / 14.97 / 12.97; secondary text 10.32 / 9.20 / 7.98; accent 12.34 / 11.00 / 9.54; revised border 4.94 / 4.40 / 3.82; focus 15.28 / 13.63 / 11.82. Accent button text 11.30:1. These pairs pass their proposed minimum thresholds; full screen and state validation remains pending. The original border was revised because its contrast was insufficient on elevated surfaces.
