@@ -59,6 +59,8 @@ public final class NativeSmoke extends Instrumentation {
             visibleText(activity,"Find your next listen.");visibleText(activity,"Discover audiobooks");visibleText(activity,"Home, selected");Thread.sleep(500);capture(c,"mobile-home");
             Activity lib=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("tab","Library").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
             visibleText(lib,"My library");visibleText(lib,"Library, selected");Thread.sleep(1200);capture(c,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
+            Activity discover=startActivitySync(new Intent(c,DiscoverActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
+            visibleText(discover,"Discover, selected");visibleText(discover,"Free audiobooks");Thread.sleep(300);capture(c,"mobile-discover");runOnMainSync(discover::finish);waitForIdleSync();Thread.sleep(400);
             Uri source=Uri.parse("content://org.lisbook.mobile.fixture/sample.wav");
             c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).edit().remove(source.toString()).commit();
             runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(source).putExtra("title","Synthetic audio")));

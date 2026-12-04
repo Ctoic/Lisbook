@@ -93,7 +93,7 @@ public final class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(false);
         web.setWebViewClient(new WebViewClient(){
             @Override public void onPageFinished(WebView v,String url){if(url!=null&&local(Uri.parse(url)))v.evaluateJavascript("document.documentElement.classList.add(\'android-shell\')",null);}
-            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){return !local(req.getUrl());}
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){if(!local(req.getUrl()))return true;if(req.isForMainFrame()&&("/online.html".equals(req.getUrl().getPath())||"/explore.html".equals(req.getUrl().getPath()))){route("Discover");return true;}return false;}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
                 Uri uri=req.getUrl();
                 if(!local(uri)||!"GET".equals(req.getMethod()))return blocked(403);

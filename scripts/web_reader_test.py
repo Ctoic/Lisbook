@@ -51,8 +51,10 @@ try:
         page.route("**/api/librivox?*",lambda route:route.fulfill(json={"books":[{"id":"123","title":"Test book","author":"Test author","language":"French","duration":"01:00","sections":[{"number":1,"title":"Chapter one","url":"https://archive.org/download/test/a.mp3"},{"number":2,"title":"Rejected","url":"https://archive.org.evil.example/a.mp3"}]}]}))
         page.goto(base+"/online.html")
         expect(page.locator("#online-results")).to_contain_text("Test book",timeout=20000)
+        assert page.locator(".app-nav").evaluate("(e)=>getComputedStyle(e).position")=="fixed"
         page.get_by_role("button",name="View chapters").click()
         expect(page.locator("#online-results")).to_contain_text("Chapter one",timeout=15000)
+        expect(page.locator("#online-search-panel")).to_be_hidden()
         expect(page.locator("#online-results")).not_to_contain_text("Rejected")
         expect(page.get_by_role("link",name="Open MP3 source")).to_have_attribute("href","https://archive.org/download/test/a.mp3")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")

@@ -124,7 +124,7 @@ public final class LibraryActivity extends Activity {
             runOnUiThread(()->{if(destroyed)return;items=ii;online=aa;rootPanel.removeAllViews();
                 ui.add(rootPanel,ui.text("Manage folders without moving or deleting your original files.",13,MobileUi.MUTED,false),8);
                 pair(rootPanel,button("Create folder",()->pick(MANAGED)),button("Link folder",()->pick(REFERENCED)));
-                if(rr.isEmpty()){ui.add(rootPanel,text("No folders linked yet.",13),12);rootPanel.setVisibility(View.VISIBLE);}
+                if(rr.isEmpty()){ui.add(rootPanel,text("No folders linked yet.",13),12);}
                 for(LibraryStore.Root r:rr){
                     LinearLayout line=ui.row();line.addView(ui.icon("folder",MobileUi.ACCENT,24));LinearLayout labels=ui.column();ui.pad(labels,10,0,8,0);TextView name=ui.heading(r.name,15);name.setMaxLines(2);labels.addView(name);ui.add(labels,text(r.mode+" · "+(Boolean.TRUE.equals(aa.get(r.uri))?"Available":"Unavailable"),12),4);line.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
                     Button unlink=button("Unlink",()->new AlertDialog.Builder(this).setTitle("Unlink library?").setMessage("Only the index and permission are removed. Original files are not deleted.").setNegativeButton("Cancel",null).setPositiveButton("Unlink",(d,w)->{
@@ -142,7 +142,7 @@ public final class LibraryActivity extends Activity {
         page=Math.max(0,Math.min(page,Math.max(0,(shown.size()-1)/25)));itemPanel.removeAllViews();
         countLabel.setText(shown.size()+" "+(shown.size()==1?"file":"files")+(shown.size()>25?" · page "+(page+1):""));
         if(shown.isEmpty()){
-            LinearLayout empty=ui.column();empty.setGravity(Gravity.CENTER_HORIZONTAL);ui.pad(empty,18,24,18,24);empty.setBackground(ui.shape(MobileUi.SURFACE,18,MobileUi.LINE));empty.addView(ui.tileIcon("library",MobileUi.ACCENT,52));TextView title=ui.heading(items.isEmpty()?"Make it yours":"No matching files",18);title.setGravity(Gravity.CENTER);ui.add(empty,title,16);TextView hint=text(items.isEmpty()?"Link a folder or open an audiobook to get started.":"Try another search or media type.",14);hint.setGravity(Gravity.CENTER);ui.add(empty,hint,8);if(items.isEmpty())ui.add(empty,ui.button("Link a folder",true,()->pick(REFERENCED)),16);ui.add(itemPanel,empty,8);
+            LinearLayout empty=ui.column();empty.setGravity(Gravity.CENTER_HORIZONTAL);ui.pad(empty,18,24,18,24);empty.setBackground(ui.shape(MobileUi.SURFACE,18,MobileUi.LINE));empty.addView(ui.tileIcon("library",MobileUi.ACCENT,52));TextView title=ui.heading(items.isEmpty()?"Make it yours":"No matching files",18);title.setGravity(Gravity.CENTER);ui.add(empty,title,16);TextView hint=text(items.isEmpty()?"Find free audiobooks, link a folder or open a local file.":"Try another search or media type.",14);hint.setGravity(Gravity.CENTER);ui.add(empty,hint,8);if(items.isEmpty()){ui.add(empty,ui.button("Find free audiobooks",true,()->startActivity(new Intent(this,DiscoverActivity.class))),16);ui.add(empty,ui.button("Link a folder",false,()->pick(REFERENCED)),8);}ui.add(itemPanel,empty,8);
         }
         for(int i=page*25;i<Math.min(shown.size(),(page+1)*25);i++){
             LibraryStore.Item item=shown.get(i);boolean available=item.available&&Boolean.TRUE.equals(online.get(item.root));

@@ -67,6 +67,11 @@ try:
                     page.keyboard.press("Tab")
                     expect(page.locator(".skip-link")).to_be_focused()
                     assert page.locator(".skip-link").evaluate("(e) => getComputedStyle(e).outlineStyle") != "none"
+            if width<=760:
+                page.goto(base+"/index.html")
+                expect(page.locator(".app-nav")).to_be_visible()
+                assert page.locator(".app-nav").evaluate("(e)=>getComputedStyle(e).position")== "fixed"
+                expect(page.get_by_role("link",name="Discover audiobooks")).to_have_attribute("href","online.html")
             page.goto(base + "/workspace.html")
             expect(page.locator("#web-mode")).to_be_visible()
             expect(page.locator("#native-mode")).to_be_hidden()
