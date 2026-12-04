@@ -12,13 +12,13 @@ from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
 
-def wav():
+def wav(seconds=2):
     data = BytesIO()
     with wave.open(data, "wb") as f:
         f.setnchannels(1)
         f.setsampwidth(2)
         f.setframerate(8000)
-        f.writeframes(b"\x00\x00" * 16000)
+        f.writeframes(b"\x00\x00" * (8000 * seconds))
     return data.getvalue()
 
 def wait_until(predicate, timeout=10):
@@ -156,6 +156,34 @@ try:
                 wait_until(lambda: page.locator("audio").evaluate("(a) => a.readyState >= 1"))
                 assert page.locator("audio").evaluate("(a) => a.currentTime") == 0
                 page.locator("#queue-clear").click()
+            # Comfort features: actual media, keyboard scoped to the panel, timer clock advanced.
+            page.locator("#files").set_input_files({"name":"comfort.wav","mimeType":"audio/wav","buffer":wav(60)})
+            wait_until(lambda: page.locator("audio").evaluate("(a) => a.readyState >= 1"))
+            page.locator("#keyboard-player").focus()
+            page.keyboard.press("l")
+            wait_until(lambda: page.locator("audio").evaluate("(a) => a.currentTime >= 29.9"))
+            page.keyboard.press("j")
+            wait_until(lambda: page.locator("audio").evaluate("(a) => 14.9 <= a.currentTime <= 15.1"))
+            page.keyboard.press("k")
+            wait_until(lambda: page.locator("audio").evaluate("(a) => !a.paused"))
+            page.keyboard.press("k")
+            wait_until(lambda: page.locator("audio").evaluate("(a) => a.paused"))
+            if page.locator("#media-controls").is_enabled():
+                assert page.evaluate("() => navigator.mediaSession.metadata.title") == "comfort.wav"
+                page.locator("#media-controls").uncheck()
+                assert page.evaluate("() => navigator.mediaSession.metadata") is None
+            page.clock.install()
+            page.locator("#sleep-minutes").select_option("5")
+            page.locator("#sleep-start").click()
+            expect(page.locator("#sleep-status")).to_have_text("Sleep timer active")
+            page.locator("#sleep-cancel").click()
+            expect(page.locator("#sleep-status")).to_have_text("Timer off")
+            page.locator("#audio").evaluate("(a) => a.play()")
+            page.locator("#sleep-start").click()
+            page.clock.fast_forward(301000)
+            expect(page.locator("#sleep-status")).to_contain_text("Playback paused")
+            assert page.locator("audio").evaluate("(a) => a.paused")
+            page.locator("#queue-clear").click()
             expect(page.locator("#tracks")).to_be_disabled()
             expect(page.locator("#rewind")).to_be_disabled()
             expect(page.locator("#playback-state")).to_have_text("Idle")

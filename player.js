@@ -7,6 +7,57 @@ document.addEventListener("DOMContentLoaded", () => {
   const storageKey = "lisbook.audio.progress.v1", allowedSpeeds = [0.75, 1, 1.25, 1.5, 2];
   let playlist = [], index = -1, url = null, generation = 0, restorePending = false, lastWrite = 0;
   let storageAvailable = true;
+  let metadataController = null, deadline = 0, timer = null;
+  const sleepMinutes = byId("sleep-minutes"), sleepStart = byId("sleep-start"), sleepCancel = byId("sleep-cancel"), sleepStatus = byId("sleep-status"), countdown = byId("sleep-countdown"), mediaToggle = byId("media-controls");
+  const media = "mediaSession" in navigator ? navigator.mediaSession : null;
+  if (!media) { mediaToggle.checked = false; mediaToggle.disabled = true; }
+  const mediaActions = ["play","pause","seekbackward","seekforward","seekto","previoustrack","nexttrack","stop"];
+  function syncMedia() {
+    if (!media) return;
+    const active = mediaToggle.checked && !!url && !!playlist[index];
+    try {
+      media.metadata = active && typeof MediaMetadata !== "undefined" ? new MediaMetadata({title:playlist[index].name, artist:"Lisbook"}) : null;
+      media.playbackState = active ? (audio.paused ? "paused" : "playing") : "none";
+    } catch {}
+    const handlers = {play:()=>playCurrent(), pause:()=>audio.pause(), seekbackward:()=>seekBy(-15), seekforward:()=>seekBy(30),
+      seekto:d=>{if(Number.isFinite(d.seekTime)&&Number.isFinite(audio.duration)&&audio.duration>0) audio.currentTime=Math.max(0,Math.min(audio.duration,d.seekTime));},
+      previoustrack:()=>select(index-1,!audio.paused), nexttrack:()=>select(index+1,!audio.paused), stop:()=>{audio.pause(); if(Number.isFinite(audio.duration)) audio.currentTime=0;}};
+    for (const action of mediaActions) {
+      try { media.setActionHandler(action,active ? handlers[action] : null); } catch {}
+    }
+  }
+  function playCurrent() {
+    if (!url || audio.error) return;
+    const current = generation;
+    audio.play().catch(()=>{if(current===generation) notice.textContent="Press Play to continue.";});
+  }
+  function cancelSleep(message="Timer off") {
+    if(timer!==null) clearInterval(timer);
+    timer=null; deadline=0; sleepCancel.disabled=true; countdown.textContent=""; sleepStatus.textContent=message;
+  }
+  function tickSleep() {
+    if(!deadline) return;
+    const remaining=deadline-Date.now();
+    if(remaining<=0) { audio.pause(); savePosition(true); cancelSleep("Sleep timer ended. Playback paused."); return; }
+    countdown.textContent=formatTime(Math.ceil(remaining/1000))+" remaining";
+  }
+  sleepStart.addEventListener("click",()=>{
+    if(!url) return;
+    const minutes=Number(sleepMinutes.value);
+    if(![5,15,30,45,60].includes(minutes)) return;
+    cancelSleep(); deadline=Date.now()+minutes*60000; sleepCancel.disabled=false;
+    sleepStatus.textContent="Sleep timer active"; tickSleep(); timer=setInterval(tickSleep,1000);
+  });
+  sleepCancel.addEventListener("click",()=>cancelSleep());
+  mediaToggle.addEventListener("change",syncMedia);
+  byId("keyboard-player").addEventListener("keydown",event=>{
+    if(event.target!==event.currentTarget || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || !url) return;
+    const key=event.key.toLowerCase();
+    if(!["j","k","l"].includes(key)) return;
+    event.preventDefault();
+    if(key==="j") seekBy(-15); else if(key==="l") seekBy(30);
+    else if(!event.repeat) { if(audio.paused) playCurrent(); else audio.pause(); }
+  });
   let history = { enabled: true, speed: 1, entries: [] };
   try {
     const stored = JSON.parse(localStorage.getItem(storageKey) || "null");
@@ -61,12 +112,15 @@ document.addEventListener("DOMContentLoaded", () => {
     next.disabled = down.disabled = index < 0 || index >= playlist.length - 1;
     remove.disabled = index < 0; clear.disabled = !playlist.length;
     count.textContent = playlist.length + (playlist.length === 1 ? " track" : " tracks");
+    sleepStart.disabled = !playlist.length;
+    if (!playlist.length && deadline) cancelSleep();
   }
   function release() {
     generation++; restorePending = false;
+    if(metadataController) metadataController.abort(); metadataController=null;
     const old = url; url = null;
     audio.pause(); audio.removeAttribute("src"); audio.load(); if (old) URL.revokeObjectURL(old);
-    refreshTime(); setState("Idle");
+    refreshTime(); setState("Idle"); syncMedia();
   }
   function select(i, play = false) {
     if (i < 0 || i >= playlist.length) return;
@@ -81,13 +135,15 @@ document.addEventListener("DOMContentLoaded", () => {
     // Metadata handler restores only the currently selected file.
     const ready = () => {
       if (selectedGeneration !== generation || !url) return;
-      if (entry && entry.position > 0 && Number.isFinite(audio.duration) && entry.position < audio.duration) {
+      if (remember.checked && entry && saved(file) && entry.position > 0 && Number.isFinite(audio.duration) && entry.position < audio.duration) {
         audio.currentTime = entry.position; notice.textContent = "Resumed at " + formatTime(entry.position) + ".";
       }
       restorePending = false; refreshTime(); if (audio.paused) setState("Ready");
       if (play) audio.play().catch(() => { if (selectedGeneration === generation) notice.textContent = "Press Play to continue."; });
     };
-    audio.addEventListener("loadedmetadata", ready, {once:true});
+    metadataController = new AbortController();
+    audio.addEventListener("loadedmetadata", ready, {once:true,signal:metadataController.signal});
+    syncMedia();
   }
   function clearQueue(message) {
     savePosition(true); release(); playlist = []; index = -1; files.value = ""; refreshQueue();
@@ -137,12 +193,12 @@ document.addEventListener("DOMContentLoaded", () => {
   for (const event of ["timeupdate","durationchange","loadedmetadata","emptied","seeked"]) audio.addEventListener(event, refreshTime);
   audio.addEventListener("timeupdate", () => savePosition());
   audio.addEventListener("seeked", () => savePosition(true));
-  audio.addEventListener("playing", () => { if (url) setState("Playing"); });
+  audio.addEventListener("playing", () => { if (url) {setState("Playing"); syncMedia(); tickSleep();} });
   audio.addEventListener("waiting", () => { if (url && !audio.paused) setState("Buffering"); });
-  audio.addEventListener("pause", () => { if (url && !audio.ended && audio.readyState >= 1 && !audio.error) { setState("Paused"); savePosition(true); } });
-  audio.addEventListener("ended", () => { savePosition(true,true); if (index+1 < playlist.length) select(index+1,true); else if (url) setState("Ended"); });
+  audio.addEventListener("pause", () => { if (url && !audio.ended && audio.readyState >= 1 && !audio.error) { setState("Paused"); savePosition(true); syncMedia(); } });
+  audio.addEventListener("ended", () => { savePosition(true,true); if (index+1 < playlist.length) select(index+1,true); else if (url) {setState("Ended"); syncMedia();} });
   audio.addEventListener("error", () => { if (url) { restorePending = false; status.textContent = "This audio format may not be supported by your browser."; setState("Error"); refreshTime(); } });
-  document.addEventListener("visibilitychange", () => { if (document.hidden) savePosition(true); });
-  window.addEventListener("pagehide", event => { savePosition(true); if (!event.persisted) release(); else audio.pause(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) savePosition(true); else tickSleep(); });
+  window.addEventListener("pagehide", event => { savePosition(true); cancelSleep(); if (!event.persisted) release(); else audio.pause(); });
   refreshQueue();
 });
