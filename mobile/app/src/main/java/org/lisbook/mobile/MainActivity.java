@@ -22,17 +22,38 @@ public final class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> pending;
     private boolean choosing=false;
-    private LinearLayout mini;
-    private TextView now;
-    private final BroadcastReceiver updates=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){
-        String state=i.getStringExtra("state"),title=i.getStringExtra("title");
-        mini.setVisibility("Stopped".equals(state)?View.GONE:View.VISIBLE);
-        int seconds=Math.max(0,i.getIntExtra("position",0)/1000);
-        now.setText((title==null?"Lisbook":title)+" · "+state+" · "+String.format(Locale.ROOT,"%d:%02d",seconds/60,seconds%60));
-    }};
+    private MobileUi ui;
+    private MobileUi.MiniPlayer mini;
+    private LinearLayout shell,nav;
+    private FrameLayout content;
+    private ScrollView home;
+    private String selected="Home";
+    private final BroadcastReceiver updates=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){mini.update(i);}};
     private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception ignored){}}
-    private Button playbackButton(String text,String action){
-        Button b=new Button(this);b.setAllCaps(false);b.setText(text);b.setTextColor(Color.rgb(143,209,79));b.setBackgroundColor(Color.rgb(25,33,29));b.setMinHeight(Math.round(48*getResources().getDisplayMetrics().density));b.setOnClickListener(v->control(action));return b;
+    private void library(String tab){startActivity(new Intent(this,LibraryActivity.class).putExtra("tab",tab));}
+    private void route(String tab){
+        if(tab.equals("Library")||tab.equals("Listen")){library(tab);return;}
+        selected=tab;home.setVisibility(tab.equals("Home")?View.VISIBLE:View.GONE);web.setVisibility(tab.equals("Home")?View.GONE:View.VISIBLE);
+        if(tab.equals("Read"))web.loadUrl("https://"+HOST+"/reader.html");
+        rebuildNav();
+    }
+    private void showWeb(String path){selected="Read";home.setVisibility(View.GONE);web.setVisibility(View.VISIBLE);web.loadUrl("https://"+HOST+"/"+path);rebuildNav();}
+    private void rebuildNav(){if(nav!=null)shell.removeView(nav);nav=ui.nav(selected,this::route);shell.addView(nav);}
+    private ScrollView createHome(){
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout body=ui.column();ui.pad(body,20,22,20,24);scroll.addView(body);
+        LinearLayout brand=ui.row();brand.addView(ui.tileIcon("book",MobileUi.ACCENT,36));TextView name=ui.heading("lisbook.",25);ui.pad(name,10,0,0,0);brand.addView(name,new LinearLayout.LayoutParams(0,-2,1));TextView offline=ui.text("●  LOCAL",10,MobileUi.ACCENT,true);brand.addView(offline);body.addView(brand);
+        ui.gap(body,26);body.addView(ui.text("YOUR KNOWLEDGE SPACE",11,MobileUi.ACCENT,true));ui.add(body,ui.heading("Make time\nto learn.",36),8);
+        TextView intro=ui.text("Books, audio and ideas. All in one private library.",15,MobileUi.MUTED,false);intro.setLineSpacing(ui.dp(3),1f);ui.add(body,intro,10);
+        LinearLayout feature=ui.column();feature.setBackground(ui.shape(MobileUi.SOFT,22,0));ui.pad(feature,18,18,18,18);
+        feature.addView(ui.tileIcon("audio",MobileUi.ACCENT,46));ui.add(feature,ui.heading("Your next listening session",22),15);
+        ui.add(feature,ui.text("Listen to your own audiobooks, even with the screen off.",14,MobileUi.MUTED,false),8);
+        ui.add(feature,ui.button("Open audio",true,()->startActivity(new Intent(this,LibraryActivity.class).putExtra("tab","Listen").putExtra("pick_audio",true))),16);ui.add(body,feature,24);
+        ui.add(body,ui.heading("Explore your space",22),26);
+        LinearLayout row=ui.row();row.setGravity(Gravity.TOP);ui.weight(row,ui.card("My library","Find your local files","library",()->library("Library")),0);ui.weight(row,ui.card("Read","PDF, EPUB and video","book",()->route("Read")),10);ui.add(body,row,12);
+        LinearLayout row2=ui.row();row2.setGravity(Gravity.TOP);ui.weight(row2,ui.card("Discover","Explore the catalogue","folder",()->showWeb("explore.html")),0);ui.weight(row2,ui.card("Saved audio","Browser-style library","audio",()->showWeb("library.html")),10);ui.add(body,row2,10);
+        ui.add(body,ui.text("Your files stay on your device. No account required.",12,MobileUi.MUTED,false),24);
+        return scroll;
     }
     private static boolean local(Uri u){
         return "https".equals(u.getScheme())&&HOST.equals(u.getHost())&&u.getPort()==-1&&u.getUserInfo()==null;
@@ -53,20 +74,10 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(16,21,19));getWindow().setNavigationBarColor(Color.rgb(16,21,19));
         web=new WebView(this);web.setBackgroundColor(Color.rgb(16,21,19));
-        LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackgroundColor(Color.rgb(16,21,19));setContentView(shell);
-        shell.addView(web,new LinearLayout.LayoutParams(-1,0,1));
-        mini=new LinearLayout(this);mini.setOrientation(LinearLayout.VERTICAL);mini.setBackgroundColor(Color.rgb(25,33,29));mini.setVisibility(View.GONE);
-        now=new TextView(this);now.setTextColor(Color.rgb(243,245,238));now.setMaxLines(2);now.setPadding(12,8,12,0);mini.addView(now);
-        LinearLayout controls=new LinearLayout(this);
-        for(String[] item:new String[][]{{"−15s",AudioService.BACK},{"Play / Pause",AudioService.TOGGLE},{"+30s",AudioService.FORWARD},{"Stop",AudioService.STOP}})controls.addView(playbackButton(item[0],item[1]),new LinearLayout.LayoutParams(0,-2,1));
-        mini.addView(controls);shell.addView(mini);
-        LinearLayout nav=new LinearLayout(this);
-        String[] labels={"Home","Library","Listen","Read"};
-        for(int i=0;i<labels.length;i++){final int index=i;Button b=new Button(this);b.setAllCaps(false);b.setText(labels[i]);b.setTextColor(Color.rgb(143,209,79));b.setBackgroundColor(Color.rgb(25,33,29));b.setMinHeight(Math.round(48*getResources().getDisplayMetrics().density));b.setOnClickListener(v->{if(index==1||index==2)startActivity(new Intent(this,LibraryActivity.class));else web.loadUrl(index==0?START:"https://"+HOST+"/reader.html");});nav.addView(b,new LinearLayout.LayoutParams(0,-2,1));}
-        shell.addView(nav);
-        // Android 15 edge-to-edge: avoid system-bar overlap.
-        shell.setOnApplyWindowInsetsListener((v,insets)->{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;});
-        shell.requestApplyInsets();
+        ui=new MobileUi(this);shell=ui.column();shell.setBackgroundColor(MobileUi.BG);setContentView(shell);
+        content=new FrameLayout(this);shell.addView(content,new LinearLayout.LayoutParams(-1,0,1));content.addView(web,new FrameLayout.LayoutParams(-1,-1));
+        home=createHome();content.addView(home,new FrameLayout.LayoutParams(-1,-1));web.setVisibility(View.GONE);
+        mini=ui.new MiniPlayer(this::control);shell.addView(mini);rebuildNav();ui.systemInsets(shell);
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags&ApplicationInfo.FLAG_DEBUGGABLE)!=0);
         WebSettings s=web.getSettings();
         s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
@@ -108,6 +119,8 @@ public final class MainActivity extends Activity {
             }
         });
         if(state==null||web.restoreState(state)==null)web.loadUrl(START);
+        if(state!=null&&"Read".equals(state.getString("tab"))){selected="Read";home.setVisibility(View.GONE);web.setVisibility(View.VISIBLE);rebuildNav();}
+        handleIntent(getIntent());
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
@@ -122,9 +135,11 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onStart(){super.onStart();IntentFilter f=new IntentFilter(AudioService.STATE);if(android.os.Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f,AudioService.STATE_PERMISSION,null);control(AudioService.STATE);}
     @Override protected void onStop(){unregisterReceiver(updates);super.onStop();}
-    @Override protected void onSaveInstanceState(Bundle state){web.saveState(state);super.onSaveInstanceState(state);}
+    private void handleIntent(Intent intent){if(intent!=null&&"Read".equals(intent.getStringExtra("tab")))route("Read");else if(intent!=null&&"Home".equals(intent.getStringExtra("tab")))route("Home");}
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);handleIntent(intent);}
+    @Override protected void onSaveInstanceState(Bundle state){state.putString("tab",selected);web.saveState(state);super.onSaveInstanceState(state);}
     @Override protected void onPause(){super.onPause();if(!choosing){web.evaluateJavascript("document.querySelectorAll('audio,video').forEach(m=>m.pause())",null);web.onPause();}}
     @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();}
-    @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
+    @Override public void onBackPressed(){if(!"Home".equals(selected)){if(web.canGoBack())web.goBack();else route("Home");}else super.onBackPressed();}
     @Override protected void onDestroy(){if(pending!=null)pending.onReceiveValue(null);web.destroy();super.onDestroy();}
 }
