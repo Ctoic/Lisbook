@@ -57,14 +57,14 @@ public final class AudioService extends Service {
         String action=intent.getAction();
         if(OPEN.equals(action)){
             Uri uri=intent.getData();
-            if(uri==null||!"content".equals(uri.getScheme())){stop();return START_NOT_STICKY;}
+            if(uri==null||(!"content".equals(uri.getScheme())&&!"https".equals(uri.getScheme()))){stop();return START_NOT_STICKY;}
             save();releasePlayer();source=uri;title=intent.getStringExtra("title");if(title==null||title.isEmpty())title="Audiobook";
             state="Loading";session.setActive(true);foreground=true;startForeground(ID,notification());publish(true);
             try{
                 MediaPlayer p=new MediaPlayer();player=p;
                 p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
                 p.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
-                p.setDataSource(this,uri);
+                if("https".equals(uri.getScheme()))p.setDataSource(LibriVox.audioUrl(uri.toString()).toString(),java.util.Collections.singletonMap("android-allow-cross-domain-redirect","0"));else p.setDataSource(this,uri);
                 p.setOnPreparedListener(mp->{if(player!=mp)return;ready=true;int pos=getSharedPreferences("audio-progress",MODE_PRIVATE).getInt(source.toString(),0);if(pos>0&&pos<mp.getDuration())mp.seekTo(pos);play();});
                 p.setOnCompletionListener(mp->{if(player!=mp)return;getSharedPreferences("audio-progress",MODE_PRIVATE).edit().remove(source.toString()).apply();ready=false;stop();});
                 p.setOnErrorListener((mp,a,b)->{if(player==mp){state="Unable to play this file";publish(false);stop();}return true;});

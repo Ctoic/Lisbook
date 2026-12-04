@@ -110,3 +110,5 @@
 .android-shell body{padding-bottom:0!important}.android-shell .app-nav{display:none!important}
 
 .chapter-source{margin-top:6px}.chapter-source label{display:block;margin-top:10px;font-size:.8rem}.chapter-source input{width:100%;margin-top:6px}.online-chapter .actions{flex-wrap:wrap}#online-cancel-download{margin-bottom:12px}
+
+.online-loading{display:flex;align-items:center;gap:12px;padding:15px 16px;background:#22341d;border-radius:14px;color:#f3f5ee;margin:12px 0}.online-loading[hidden]{display:none}.loading-ring{width:24px;height:24px;border:3px solid #43534a;border-top-color:#8fd14f;border-radius:50%;animation:lisbook-spin .8s linear infinite}@keyframes lisbook-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.loading-ring{animation:none;border-color:#8fd14f}}.online-empty{background:var(--surface);border:1px solid #43534a;border-radius:16px;padding:16px}.online-empty p{color:var(--muted);font-size:.9rem}.online-empty .action{margin-top:8px}

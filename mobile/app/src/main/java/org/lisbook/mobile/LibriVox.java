@@ -13,15 +13,15 @@ final class LibriVox {
     static final String API="https://librivox.org/api/feed/audiobooks/";
     static final int PAGE=20,MAX_JSON=4*1024*1024,MAX_AUDIO=100*1024*1024;
     static final class Book {
-        final String id,title,author,language,duration;
-        final JSONArray sections;
+        final String id,title,author,language,duration,archive;
+        JSONArray sections;
         Book(JSONObject b)throws JSONException{
             id=b.getString("id");if(!id.matches("[1-9][0-9]{0,9}"))throw new JSONException("Invalid book ID");
             title=clean(b.optString("title","Untitled"),300);
             language=clean(b.optString("language","Unknown"),60);duration=clean(b.optString("totaltime",""),30);
             JSONArray authors=b.optJSONArray("authors");List<String> names=new ArrayList<>();
             if(authors!=null)for(int i=0;i<Math.min(authors.length(),10);i++){JSONObject a=authors.optJSONObject(i);if(a!=null)names.add(clean(a.optString("first_name")+" "+a.optString("last_name"),120).trim());}
-            author=names.isEmpty()?"Unknown author":String.join(", ",names);sections=b.optJSONArray("sections");
+            archive=b.optString("url_iarchive");author=names.isEmpty()?"Unknown author":String.join(", ",names);sections=b.optJSONArray("sections");
         }
     }
     static final class Chapter {
@@ -52,7 +52,7 @@ final class LibriVox {
         long delay=3500-(android.os.SystemClock.elapsedRealtime()-lastRequest);if(lastRequest!=0&&delay>0)Thread.sleep(delay);
         Uri.Builder b=Uri.parse(API).buildUpon().appendQueryParameter("format","json").appendQueryParameter("limit",id==null?String.valueOf(PAGE):"1");
         if(id!=null){if(!id.matches("[1-9][0-9]{0,9}"))throw new IOException("Invalid ID");b.appendQueryParameter("id",id).appendQueryParameter("extended","1");}
-        else{b.appendQueryParameter("offset",String.valueOf(Math.max(0,Math.min(offset,10000)))).appendQueryParameter("sort_order","desc");if(!query.isEmpty()){if(!Arrays.asList("title","author","genre").contains(field)||query.length()>100)throw new IOException("Invalid search");b.appendQueryParameter(field,query);}}
+        else{b.appendQueryParameter("offset",String.valueOf(Math.max(0,Math.min(offset,10000)))).appendQueryParameter("sort_order","asc");if(!query.isEmpty()){if(!Arrays.asList("title","author","genre").contains(field)||query.length()>100)throw new IOException("Invalid search");b.appendQueryParameter(field,query);}}
         lastRequest=android.os.SystemClock.elapsedRealtime();
         HttpsURLConnection c=connect(new URI(b.build().toString()));
         try{
@@ -64,6 +64,46 @@ final class LibriVox {
             List<Book> list=new ArrayList<>();if(books!=null)for(int i=0;i<Math.min(books.length(),PAGE);i++)try{list.add(new Book(books.getJSONObject(i)));}catch(JSONException ignored){}
             return list;
         }finally{c.disconnect();}
+    }
+    static String archiveId(String raw){
+        try{URI u=new URI(raw);if(!Arrays.asList("http","https").contains(u.getScheme())||!Arrays.asList("archive.org","www.archive.org").contains(u.getHost())||u.getPort()!=-1||u.getUserInfo()!=null)return null;
+            java.util.regex.Matcher m=java.util.regex.Pattern.compile("^/(?:details|download)/([A-Za-z0-9_.-]{1,180})/?$").matcher(u.getPath());return m.matches()&&!m.group(1).equals(".")&&!m.group(1).equals("..")?m.group(1):null;
+        }catch(Exception e){return null;}
+    }
+    static List<Chapter> chapters(Book book)throws Exception{
+        List<Chapter> out=new ArrayList<>();
+        if(book.sections!=null)for(int i=0;i<Math.min(1000,book.sections.length());i++)try{out.add(new Chapter(book,book.sections.getJSONObject(i),i));}catch(Exception ignored){}
+        if(!out.isEmpty())return out;
+        String id=archiveId(book.archive);if(id==null)return out;
+        HttpsURLConnection c=connect(new URI("https://archive.org/metadata/"+id));
+        try{
+            if(c.getResponseCode()!=200)return out;
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            try(InputStream in=c.getInputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>MAX_JSON)throw new IOException("Archive metadata too large");bytes.write(buf,0,n);}}
+            JSONObject data=new JSONObject(new String(bytes.toByteArray(),StandardCharsets.UTF_8)),meta=data.optJSONObject("metadata");
+            if(meta==null||!id.equals(meta.optString("identifier"))||"true".equals(meta.optString("access_restricted_item")))return out;
+            JSONArray files=data.optJSONArray("files");if(files==null)return out;
+            List<JSONObject> low=new ArrayList<>(),original=new ArrayList<>(),other=new ArrayList<>();
+            for(int i=0;i<files.length();i++){JSONObject file=files.optJSONObject(i);if(file==null)continue;String name=file.optString("name");
+                if(!name.toLowerCase(Locale.ROOT).endsWith(".mp3")||name.contains("/")||name.contains("\\")||name.chars().anyMatch(x->x<32)||"true".equals(file.optString("private")))continue;
+                if(name.toLowerCase(Locale.ROOT).endsWith("64kb.mp3")||"64Kbps MP3".equals(file.optString("format")))low.add(file);
+                if("original".equals(file.optString("source")))original.add(file);
+                if(!name.toLowerCase(Locale.ROOT).endsWith("128kb.mp3")&&!name.toLowerCase(Locale.ROOT).endsWith("64kb.mp3"))other.add(file);
+            }
+            List<JSONObject> chosen=!low.isEmpty()?low:!original.isEmpty()?original:other;
+            chosen.sort(Comparator.comparing(x->x.optString("name").replaceAll("\\d+", "0000000000$0").replaceAll("0+(\\d{10})","$1"),String.CASE_INSENSITIVE_ORDER));
+            for(int i=0;i<Math.min(1000,chosen.size());i++){JSONObject file=chosen.get(i);String name=file.optString("name");
+                JSONObject section=new JSONObject().put("title",file.optString("title",name)).put("listen_url","https://archive.org/download/"+id+"/"+Uri.encode(name));out.add(new Chapter(book,section,i));}
+            return out;
+        }finally{c.disconnect();}
+    }
+    static String resolveStream(String raw)throws Exception{
+        URI u=audioUrl(raw);
+        for(int i=0;i<=5;i++){HttpsURLConnection c=connect(u);try{c.setRequestMethod("HEAD");int code=c.getResponseCode();
+            if(code>=300&&code<400){String location=c.getHeaderField("Location");if(location==null)throw new IOException("Missing redirect");u=audioUrl(u.resolve(location).toString());continue;}
+            if(code==200||code==206)return u.toString();throw new IOException("Audio unavailable");
+        }finally{c.disconnect();}}
+        throw new IOException("Too many redirects");
     }
     interface Progress{void update(long bytes,long total);}
     static void download(Chapter chapter,File stage,Progress progress,java.util.concurrent.atomic.AtomicBoolean cancelled)throws Exception{

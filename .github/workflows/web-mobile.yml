@@ -60,13 +60,13 @@ jobs:
           if grep -E 'android.permission.(MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' permissions.txt; then exit 1; fi
           python3 -c 'import zipfile; z=zipfile.ZipFile("mobile/app/build/outputs/apk/debug/app-debug.apk"); assert "assets/web/vendor/pdf.mjs" in z.namelist() and "assets/web/index.html" in z.namelist()'
           OUT=mobile/app/build/outputs/apk/debug
-          NAME="Lisbook-1.0.0-rc.6-${GITHUB_SHA:0:7}.apk"
+          NAME="Lisbook-1.0.0-rc.7-${GITHUB_SHA:0:7}.apk"
           mv "$APK" "$OUT/$NAME"
           (cd "$OUT" && sha256sum "$NAME" > SHA256SUMS.txt)
-          printf "Version: 1.0.0-rc.6\nCommit: %s\nRun: %s\nArtifact prepared (UTC): %s\n" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$(date -u +%FT%TZ)" > "$OUT/BUILD-INFO.txt"
+          printf "Version: 1.0.0-rc.7\nCommit: %s\nRun: %s\nArtifact prepared (UTC): %s\n" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$(date -u +%FT%TZ)" > "$OUT/BUILD-INFO.txt"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: lisbook-android-rc6-${{ github.run_id }}
+          name: lisbook-android-rc7-${{ github.run_id }}
           path: mobile/app/build/outputs/apk/debug/
           if-no-files-found: error
           retention-days: 14
