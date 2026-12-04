@@ -21,13 +21,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     container.replaceChildren();
     for (const b of results) {
       const card = document.createElement("article");
+      const motif = document.createElement("div");
+      motif.className = "book-motif";
+      motif.setAttribute("aria-hidden", "true");
+      motif.textContent = b.title.trim().split(/\s+/).slice(0,2).map(word => word.charAt(0)).join("").toUpperCase();
+      card.append(motif);
       for (const [tag, value] of [["h2", b.title], ["p", b.author + " · " + b.genre], ["p", b.description || ""], ["p", "Audio unavailable — rights review pending"]]) {
-        const node = document.createElement(tag); node.textContent = value; card.append(node);
+        const node = document.createElement(tag); node.textContent = value; if (tag === "p" && value === b.description) node.className = "book-description"; if (value === "Audio unavailable — rights review pending") node.className = "book-availability"; card.append(node);
       }
       const link = document.createElement("a"); link.href = "player.html"; link.textContent = "Play your own audio"; card.append(link);
       container.append(card);
     }
     status.textContent = results.length + " of " + books.length + " books";
+    document.getElementById("empty-state").hidden = results.length !== 0;
   }
   search.addEventListener("input",render); genre.addEventListener("change",render); render();
 });

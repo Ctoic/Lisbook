@@ -33,7 +33,7 @@ base = f"http://127.0.0.1:{server.server_port}"
 try:
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        for width, height in [(1280, 800), (768, 1024), (360, 800)]:
+        for width, height in [(1280, 800), (768, 1024), (360, 800), (320, 640)]:
             context = browser.new_context(viewport={"width": width, "height": height})
             errors, external = [], []
             def route_request(route):
@@ -56,11 +56,13 @@ try:
             expect(page.locator("#book-container article")).to_have_count(1)
             page.locator("#search").fill("no-such-book")
             expect(page.locator("#book-container article")).to_have_count(0)
+            expect(page.locator("#empty-state")).to_be_visible()
             page.locator("#search").fill("")
             page.locator("#genre").select_option("Fiction")
             expect(page.locator("#book-container article")).not_to_have_count(0)
             page.locator("#genre").select_option("")
             expect(page.locator("#book-container article")).to_have_count(11)
+            expect(page.locator("#empty-state")).to_be_hidden()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             # Treat catalogue text as text, not executable markup.
             payload = [{"id": "test", "title": "<img src=x onerror=alert(1)>", "author": "Test", "genre": "Test", "description": "<script>throw Error('injected')</script>"}]

@@ -1,6 +1,6 @@
 # 02 — UI/UX Design | Lisbook
 
-Status: proposed design direction; implementation and usability validation pending.
+Status: revised green palette accepted by the user; high-fidelity functional web prototypes implemented on the design branch. Browser and usability validation pending.
 Dependency: Phase 1 security baseline must pass CI and merge before this design is integrated.
 
 ## 02.01 Product definition
@@ -83,7 +83,7 @@ Mobile: simple header and compact navigation; player controls reachable by thumb
 
 ## 02.04 Design system direction
 
-Working concept: **Quiet Knowledge** — premium editorial dark theme, warm off-white text and a restrained sage accent. This is a proposal, not a finalized brand identity.
+Working concept: **Quiet Knowledge** — premium editorial dark theme, warm off-white text and a more saturated leaf-green accent. This is a proposal, not a finalized brand identity.
 
 | Token | Proposed value |
 | --- | --- |
@@ -92,11 +92,13 @@ Working concept: **Quiet Knowledge** — premium editorial dark theme, warm off-
 | Elevated | #222D27 |
 | Primary text | #F3F5EE |
 | Secondary text | #B8C5BC |
-| Accent | #B7E08B |
-| Accent ink | #14200F |
+| Accent | #8FD14F |
+| Accent strong | #7CC13D |
+| Accent soft | #22341D |
+| Accent ink | #10200C |
 | Border | #75897B |
 | Error | #FFB4AB |
-| Focus | #D2F5AD |
+| Focus | #B8EE7A |
 | Font | system-ui, sans-serif |
 | Type scale | 12 / 14 / 16 / 20 / 24 / 32 / 48 px |
 | Spacing | 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 px |
@@ -124,10 +126,27 @@ Navigation/header, primary and secondary buttons, labelled search, genre filter,
 - 02.02 Navigation and user journeys (drafted)
 - 02.03 Low-fidelity wireframes (drafted)
 - 02.04 Visual direction and design tokens (proposed)
-- 02.05 High-fidelity screens and component states (pending)
+- 02.05 High-fidelity screens and component states (implemented as functional prototypes)
 - 02.06 Responsive implementation and accessibility validation (pending)
 - 02.07 Review and handoff to Phase 3 (pending)
 
-## Preliminary contrast review
+## Revised palette contrast review
 
-Calculated WCAG contrast ratios (canvas / surface / elevated): primary text 16.78 / 14.97 / 12.97; secondary text 10.32 / 9.20 / 7.98; accent 12.34 / 11.00 / 9.54; revised border 4.94 / 4.40 / 3.82; focus 15.28 / 13.63 / 11.82. Accent button text 11.30:1. These pairs pass their proposed minimum thresholds; full screen and state validation remains pending. The original border was revised because its contrast was insufficient on elevated surfaces.
+| Foreground | Background | Contrast |
+| --- | --- | --- |
+| accent | canvas | 10.01:1 |
+| accent | surface | 8.93:1 |
+| accent | elevated | 7.74:1 |
+| accent | soft | 7.23:1 |
+| ink | accent | 9.24:1 |
+| ink | strong | 7.74:1 |
+| focus | elevated | 10.56:1 |
+| text | surface | 14.97:1 |
+| muted | elevated | 7.98:1 |
+| border | elevated | 3.82:1 |
+
+Thresholds: 4.5:1 normal text; 3:1 control boundaries and focus. These sampled pairs pass; full accessibility audit pending.
+
+## High-fidelity prototype
+
+Home, catalogue and local player use shared CSS tokens, original geometric book motifs and native audio controls. No cover art, remote fonts, inline styles, analytics or third-party runtime dependency. The catalogue shows only metadata. The player keeps session-local files, with no persistence yet. Mobile stacks the layout; desktop separates playback from the file queue. No mock features or ratings. Component states include active navigation, empty search, focus, hover, disabled and reduced motion.
