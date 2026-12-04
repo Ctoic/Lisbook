@@ -1,0 +1,121 @@
+package org.lisbook.mobile;
+
+import android.app.*;
+import android.content.*;
+import android.media.*;
+import android.media.session.*;
+import android.net.Uri;
+import android.os.*;
+
+public final class AudioService extends Service {
+    static final String OPEN="org.lisbook.mobile.OPEN",TOGGLE="org.lisbook.mobile.TOGGLE",BACK="org.lisbook.mobile.BACK",FORWARD="org.lisbook.mobile.FORWARD",STOP="org.lisbook.mobile.STOP",STATE="org.lisbook.mobile.STATE";
+    private static final String CHANNEL="lisbook-playback";
+    private static final int ID=42;
+    private MediaPlayer player;
+    private MediaSession session;
+    private AudioManager audio;
+    private AudioFocusRequest focus;
+    private final Handler handler=new Handler(Looper.getMainLooper());
+    private Uri source;
+    private String title="Lisbook";
+    private boolean ready=false,foreground=false,focusHeld=false,resumeOnGain=false;
+    private String state="Stopped";
+    private final Runnable tick=new Runnable(){public void run(){if(ready){save();publish(false);}handler.postDelayed(this,2000);}};
+    private final BroadcastReceiver noisy=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){pause(false);}};
+    @Override public void onCreate(){
+        super.onCreate();
+        NotificationManager nm=getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Audiobook playback",NotificationManager.IMPORTANCE_LOW));
+        session=new MediaSession(this,"Lisbook");
+        session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS|MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
+        session.setCallback(new MediaSession.Callback(){
+            @Override public void onPlay(){play();}
+            @Override public void onPause(){pause(false);}
+            @Override public void onStop(){stop();}
+            @Override public void onSeekTo(long pos){seek(pos);}
+            @Override public void onSkipToPrevious(){jump(-15000);}
+            @Override public void onSkipToNext(){jump(30000);}
+            @Override public void onRewind(){jump(-15000);}
+            @Override public void onFastForward(){jump(30000);}
+        });
+        audio=getSystemService(AudioManager.class);
+        focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+          .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+          .setWillPauseWhenDucked(true)
+          .setOnAudioFocusChangeListener(change->{
+              if(change==AudioManager.AUDIOFOCUS_GAIN){if(resumeOnGain){resumeOnGain=false;play();}}
+              else if(change==AudioManager.AUDIOFOCUS_LOSS){resumeOnGain=false;pause(false);}
+              else if(change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT||change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK){resumeOnGain=playing();pause(true);}
+          },handler).build();
+        IntentFilter filter=new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
+        if(Build.VERSION.SDK_INT>=33)registerReceiver(noisy,filter,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(noisy,filter);
+        handler.postDelayed(tick,2000);
+    }
+    @Override public int onStartCommand(Intent intent,int flags,int startId){
+        if(intent==null){stop();return START_NOT_STICKY;}
+        String action=intent.getAction();
+        if(OPEN.equals(action)){
+            Uri uri=intent.getData();
+            if(uri==null||!"content".equals(uri.getScheme())){stop();return START_NOT_STICKY;}
+            save();releasePlayer();source=uri;title=intent.getStringExtra("title");if(title==null||title.isEmpty())title="Audiobook";
+            state="Loading";session.setActive(true);foreground=true;startForeground(ID,notification());publish(true);
+            try{
+                MediaPlayer p=new MediaPlayer();player=p;
+                p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+                p.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
+                p.setDataSource(this,uri);
+                p.setOnPreparedListener(mp->{if(player!=mp)return;ready=true;int pos=getSharedPreferences("audio-progress",MODE_PRIVATE).getInt(source.toString(),0);if(pos>0&&pos<mp.getDuration())mp.seekTo(pos);play();});
+                p.setOnCompletionListener(mp->{if(player!=mp)return;getSharedPreferences("audio-progress",MODE_PRIVATE).edit().remove(source.toString()).apply();ready=false;stop();});
+                p.setOnErrorListener((mp,a,b)->{if(player==mp){state="Unable to play this file";publish(false);stop();}return true;});
+                p.prepareAsync();
+            }catch(Exception e){state="Unable to open audio";publish(false);stop();}
+        }else if(TOGGLE.equals(action)){if(playing())pause(false);else play();}
+        else if(BACK.equals(action))jump(-15000);
+        else if(FORWARD.equals(action))jump(30000);
+        else if(STOP.equals(action))stop();
+        else if(STATE.equals(action))publish(false);
+        if(player==null&&!foreground)stopSelf();
+        return START_NOT_STICKY;
+    }
+    private boolean playing(){try{return ready&&player!=null&&player.isPlaying();}catch(Exception e){return false;}}
+    private int position(){try{return ready?player.getCurrentPosition():0;}catch(Exception e){return 0;}}
+    private int duration(){try{return ready?player.getDuration():0;}catch(Exception e){return 0;}}
+    private void play(){
+        if(!ready||player==null)return;
+        try{
+            if(!focusHeld){focusHeld=audio.requestAudioFocus(focus)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED;}
+            if(!focusHeld){state="Audio focus unavailable";publish(true);return;}
+            player.start();state="Playing";publish(true);
+        }catch(Exception e){state="Playback unavailable";publish(true);}
+    }
+    private void pause(boolean transientLoss){
+        if(playing())player.pause();save();
+        if(!transientLoss){resumeOnGain=false;abandon();}
+        if(ready){state="Paused";publish(true);}
+    }
+    private void abandon(){if(focusHeld){audio.abandonAudioFocusRequest(focus);focusHeld=false;}}
+    private void seek(long target){if(ready&&player!=null){player.seekTo((int)Math.max(0,Math.min((long)duration(),target)));publish(true);}}
+    private void jump(int offset){seek((long)position()+offset);}
+    private void save(){if(ready&&source!=null)getSharedPreferences("audio-progress",MODE_PRIVATE).edit().putInt(source.toString(),position()).apply();}
+    private void releasePlayer(){ready=false;if(player!=null){player.release();player=null;}abandon();resumeOnGain=false;}
+    private void stop(){save();releasePlayer();state="Stopped";session.setActive(false);publish(false);if(foreground){stopForeground(STOP_FOREGROUND_REMOVE);foreground=false;}stopSelf();}
+    private PendingIntent action(String action,int request){return PendingIntent.getService(this,request,new Intent(this,AudioService.class).setAction(action),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
+    private Notification notification(){
+        PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(title).setContentText(state).setContentIntent(open).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(playing())
+          .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_rew,"−15s",action(BACK,1)).build())
+          .addAction(new Notification.Action.Builder(playing()?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,playing()?"Pause":"Play",action(TOGGLE,2)).build())
+          .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_ff,"+30s",action(FORWARD,3)).build())
+          .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Stop",action(STOP,4)).build())
+          .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0,1,2)).build();
+    }
+    private void publish(boolean notify){
+        session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,title).putLong(MediaMetadata.METADATA_KEY_DURATION,duration()).build());
+        int playback=playing()?PlaybackState.STATE_PLAYING:ready?PlaybackState.STATE_PAUSED:state.equals("Loading")?PlaybackState.STATE_BUFFERING:PlaybackState.STATE_STOPPED;
+        session.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|PlaybackState.ACTION_STOP|PlaybackState.ACTION_SEEK_TO|PlaybackState.ACTION_SKIP_TO_PREVIOUS|PlaybackState.ACTION_SKIP_TO_NEXT|PlaybackState.ACTION_REWIND|PlaybackState.ACTION_FAST_FORWARD).setState(playback,position(),playing()?1f:0f).build());
+        sendBroadcast(new Intent(STATE).setPackage(getPackageName()).putExtra("title",title).putExtra("state",state).putExtra("position",position()).putExtra("duration",duration()));
+        if(notify&&foreground)getSystemService(NotificationManager.class).notify(ID,notification());
+    }
+    @Override public void onDestroy(){handler.removeCallbacksAndMessages(null);save();releasePlayer();unregisterReceiver(noisy);session.release();super.onDestroy();}
+    @Override public IBinder onBind(Intent i){return null;}
+}
