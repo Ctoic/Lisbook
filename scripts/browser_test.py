@@ -5,6 +5,8 @@ from threading import Thread
 from io import BytesIO
 from time import monotonic, sleep
 import wave
+import base64
+import os
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,7 +35,7 @@ base = f"http://127.0.0.1:{server.server_port}"
 try:
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        for width, height in [(1280, 800), (768, 1024), (360, 800)]:
+        for width, height in [(1280, 800), (768, 1024), (360, 800), (320, 640)]:
             context = browser.new_context(viewport={"width": width, "height": height})
             errors, external = [], []
             def route_request(route):
@@ -44,23 +46,42 @@ try:
                     route.abort()
             context.route("**/*", route_request)
             page = context.new_page()
+            # Actual browser-rendered review screenshots; no user files or personal data.
+            def capture(name):
+                if width not in (1280, 360):
+                    return
+                folder = ROOT / "review-screenshots"
+                folder.mkdir(exist_ok=True)
+                shot = page.screenshot(path=str(folder / f"{name}-{width}.jpg"), type="jpeg", quality=45, animations="disabled")
+                if os.getenv("CI"):
+                    print(f"VISUAL_REVIEW {name}-{width} {base64.b64encode(shot).decode()}", flush=True)
             page.on("pageerror", lambda error: errors.append(str(error)))
             for path in ("index.html", "about.html", "faq.html", "contact.html", "profile.html", "scan.html", "pages/login.html", "pages/signup.html", "gd.html", "pbd.html", "fs.html", "adventures.html", "rdpd.html"):
                 assert page.goto(base + "/" + path).ok, path
                 expect(page.locator("h1")).to_be_visible()
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), path
                 assert page.locator("form").count() == 0
+                if path == "index.html":
+                    capture("home")
+                    page.keyboard.press("Tab")
+                    expect(page.locator(".skip-link")).to_be_focused()
+                    assert page.locator(".skip-link").evaluate("(e) => getComputedStyle(e).outlineStyle") != "none"
             page.goto(base + "/explore.html")
             expect(page.locator("#book-container article")).to_have_count(11)
+            expect(page.locator("#book-container article").filter(has_text="1984").locator(".book-motif")).to_have_text("1984")
+            capture("catalogue")
+            assert page.locator("nav a[aria-current=page]").count() == 1
             page.locator("#search").fill("Frankenstein")
             expect(page.locator("#book-container article")).to_have_count(1)
             page.locator("#search").fill("no-such-book")
             expect(page.locator("#book-container article")).to_have_count(0)
+            expect(page.locator("#empty-state")).to_be_visible()
             page.locator("#search").fill("")
             page.locator("#genre").select_option("Fiction")
             expect(page.locator("#book-container article")).not_to_have_count(0)
             page.locator("#genre").select_option("")
             expect(page.locator("#book-container article")).to_have_count(11)
+            expect(page.locator("#empty-state")).to_be_hidden()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             # Treat catalogue text as text, not executable markup.
             payload = [{"id": "test", "title": "<img src=x onerror=alert(1)>", "author": "Test", "genre": "Test", "description": "<script>throw Error('injected')</script>"}]
@@ -71,6 +92,10 @@ try:
             assert page.locator("#book-container img, #book-container script").count() == 0
             page.unroute("**/data/books.json")
             page.goto(base + "/player.html")
+            if width <= 820:
+                assert page.locator("#files").bounding_box()["y"] < page.locator("#audio").bounding_box()["y"]
+            capture("player")
+            assert page.locator("nav a[aria-current=page]").count() == 1
             expect(page.locator("#next")).to_be_disabled()
             data = wav()
             page.locator("#files").set_input_files([

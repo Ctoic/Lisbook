@@ -1,7 +1,7 @@
 name: Phase 1 checks
 on:
   push:
-    branches: [main, 'phase-1/**']
+    branches: [main, 'phase-1/**', 'phase-2/**']
   pull_request:
     branches: [main]
 permissions:
@@ -33,3 +33,11 @@ jobs:
         run: .venv/bin/python -m playwright install --with-deps chromium
       - name: Browser and responsive checks
         run: .venv/bin/python scripts/browser_test.py
+      - name: Save visual review screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lisbook-visual-review
+          path: review-screenshots/
+          if-no-files-found: warn
+          retention-days: 14
