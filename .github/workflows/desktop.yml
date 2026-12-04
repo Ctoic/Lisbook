@@ -15,7 +15,7 @@ jobs:
           persist-credentials: false
       - name: Install pinned reader assets
         working-directory: desktop
-        run: npm install --ignore-scripts --omit=optional --no-fund --no-audit
+        run: npm ci --ignore-scripts --omit=optional --no-fund --no-audit
       - run: python3 scripts/desktop_audit.py
   windows-build:
     runs-on: windows-latest
@@ -26,29 +26,12 @@ jobs:
           persist-credentials: false
       - name: Install pinned reader assets
         working-directory: desktop
-        run: npm install --ignore-scripts --omit=optional --no-fund --no-audit
+        run: npm ci --ignore-scripts --omit=optional --no-fund --no-audit
       - name: Prepare frontend
         run: python scripts/desktop_audit.py
       - name: Audit reader dependency
         working-directory: desktop
         run: npm audit --omit=dev --audit-level=high
-      - name: Record npm dependency lock
-        working-directory: desktop
-        run: |
-          $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path package-lock.json)))
-          for ($i = 0; $i -lt $encoded.Length; $i += 2048) {
-            Write-Output ("NPM_LOCK_CHUNK " + $encoded.Substring($i, [Math]::Min(2048, $encoded.Length - $i)))
-          }
-      - name: Resolve new dependency lock (workspace increment)
-        working-directory: desktop/src-tauri
-        run: cargo generate-lockfile
-      - name: Record resolved lockfile for review
-        working-directory: desktop/src-tauri
-        run: |
-          $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path Cargo.lock)))
-          for ($i = 0; $i -lt $encoded.Length; $i += 2048) {
-            Write-Output ("LOCK_CHUNK " + $encoded.Substring($i, [Math]::Min(2048, $encoded.Length - $i)))
-          }
       - name: Native unit tests
         working-directory: desktop/src-tauri
         run: cargo test --locked
@@ -79,9 +62,6 @@ jobs:
           persist-credentials: false
       - name: Install pinned RustSec audit tool
         run: cargo install cargo-audit --locked --version 0.23.0
-      - name: Resolve workspace dependency set for advisory review
-        working-directory: desktop/src-tauri
-        run: cargo generate-lockfile
       - name: Check advisories
         working-directory: desktop/src-tauri
         run: cargo audit
