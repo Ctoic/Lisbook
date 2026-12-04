@@ -17,7 +17,9 @@ final class DownloadStore {
     File audio(String book,String number){return new File(folder(book,number),"chapter.mp3");}
     Uri uri(String book,String number){if(!valid(book)||!valid(number))throw new IllegalArgumentException("Invalid ID");return Uri.parse("content://"+AUTHORITY+"/"+book+"/"+number);}
     boolean saved(String book,String number){return audio(book,number).isFile()&&new File(folder(book,number),"metadata.json").isFile();}
-    synchronized void save(LibriVox.Chapter chapter,LibriVox.Progress progress,java.util.concurrent.atomic.AtomicBoolean cancel)throws Exception{
+    private static final Object LOCK=new Object();
+    void save(LibriVox.Chapter chapter,LibriVox.Progress progress,java.util.concurrent.atomic.AtomicBoolean cancel)throws Exception{
+        synchronized(LOCK){
         if(saved(chapter.book,chapter.number))return;
         File folder=folder(chapter.book,chapter.number);if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException("Storage unavailable");
         if(folder.getUsableSpace()<1024*1024)throw new IOException("Not enough storage");
@@ -29,6 +31,16 @@ final class DownloadStore {
             AtomicFile meta=new AtomicFile(new File(folder,"metadata.json"));FileOutputStream out=meta.startWrite();
             try{out.write(chapter.json().toString().getBytes(StandardCharsets.UTF_8));meta.finishWrite(out);}catch(Exception e){meta.failWrite(out);dest.delete();throw e;}
         }finally{part.delete();}
+        }
+    }
+    void remove(String book,String number)throws IOException{
+        synchronized(LOCK){
+            File folder=folder(book,number);
+            File audio=audio(book,number);
+            if(audio.exists()&&!audio.delete())throw new IOException("Unable to remove audio");
+            new AtomicFile(new File(folder,"metadata.json")).delete();
+            new File(folder,"chapter.part").delete();folder.delete();
+        }
     }
     List<JSONObject> list(){
         List<JSONObject> items=new ArrayList<>();File[] books=root().listFiles();if(books==null)return items;

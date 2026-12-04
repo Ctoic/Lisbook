@@ -54,6 +54,7 @@ public final class MainActivity extends Activity {
         ui.add(body,ui.heading("Explore your space",22),26);
         LinearLayout row=ui.row();row.setGravity(Gravity.TOP);ui.weight(row,ui.card("My library","Find your local files","library",()->library("Library")),0);ui.weight(row,ui.card("Read","PDF, EPUB and video","book",()->route("Read")),10);ui.add(body,row,12);
         LinearLayout row2=ui.row();row2.setGravity(Gravity.TOP);ui.weight(row2,ui.card("Discover","Free LibriVox audiobooks","folder",()->route("Discover")),0);ui.weight(row2,ui.card("Downloads","Listen offline","audio",()->startActivity(new Intent(this,DiscoverActivity.class).putExtra("downloads",true))),10);ui.add(body,row2,10);
+        ui.add(body,ui.button("Saved browser audio",false,()->showWeb("library.html")),12);
         ui.add(body,ui.text("Your files stay on your device. No account required.",12,MobileUi.MUTED,false),24);
         return scroll;
     }

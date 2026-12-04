@@ -47,5 +47,16 @@ try:
         assert not external,external
         assert not errors,errors
         print("Offline PDF canvas, compressed EPUB chapters and WebM playback/seek passed on mobile viewport")
+        context.set_offline(False)
+        page.route("**/api/librivox?*",lambda route:route.fulfill(json={"books":[{"id":"123","title":"Test book","author":"Test author","language":"French","duration":"01:00","sections":[{"number":1,"title":"Chapter one","url":"https://archive.org/download/test/a.mp3"},{"number":2,"title":"Rejected","url":"https://archive.org.evil.example/a.mp3"}]}]}))
+        page.goto(base+"/online.html")
+        page.locator("#online-go").click()
+        expect(page.locator("#online-results")).to_contain_text("Test book")
+        page.get_by_role("button",name="View chapters").click()
+        expect(page.locator("#online-results")).to_contain_text("Chapter one",timeout=15000)
+        expect(page.locator("#online-results")).not_to_contain_text("Rejected")
+        expect(page.get_by_role("link",name="Open MP3 source")).to_have_attribute("href","https://archive.org/download/test/a.mp3")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        print("Mocked catalogue navigation and unsafe source rejection passed")
         context.close();browser.close()
 finally:server.shutdown();server.server_close()

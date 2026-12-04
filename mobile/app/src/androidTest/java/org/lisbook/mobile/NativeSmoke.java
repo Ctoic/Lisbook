@@ -45,6 +45,13 @@ public final class NativeSmoke extends Instrumentation {
             require("audio".equals(LibraryStore.kind("chapter.M4B","application/octet-stream")),"M4B classification");
             require("pdf".equals(LibraryStore.kind("notes.pdf","application/octet-stream")),"PDF classification");
             require(LibraryStore.kind("unsafe.exe","application/octet-stream")==null,"unsupported extension");
+            require("https".equals(LibriVox.audioUrl("http://archive.org/download/test/a.mp3").getScheme()),"HTTPS upgrade");
+            for(String invalid:new String[]{"https://archive.org.evil.example/a.mp3","https://archive.org:8443/a.mp3","https://archive.org/a.html","file:///secret.mp3"}){
+                boolean rejected=false;try{LibriVox.audioUrl(invalid);}catch(Exception e){rejected=true;}require(rejected,"reject unsafe source");
+            }
+            require(!DownloadStore.valid("../secret"),"reject traversal");
+            DownloadStore downloads=new DownloadStore(c);
+            require("content".equals(downloads.uri("123","1").getScheme()),"private content URI");
             wav(new File(c.getCacheDir(),"smoke.wav"));
             IntentFilter filter=new IntentFilter(AudioService.STATE);
             if(Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null);registered=true;
