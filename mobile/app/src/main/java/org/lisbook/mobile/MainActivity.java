@@ -55,7 +55,7 @@ public final class MainActivity extends Activity {
         LinearLayout row=ui.row();row.setGravity(Gravity.TOP);ui.weight(row,ui.card("My library","Your saved files","library",()->library("Library")),0);ui.weight(row,ui.card("Read & watch","PDF, EPUB, video","book",()->route("Read")),8);ui.add(body,row,10);
         LinearLayout row2=ui.row();row2.setGravity(Gravity.TOP);ui.weight(row2,ui.card("Open audio","From your device","audio",()->startActivity(new Intent(this,LibraryActivity.class).putExtra("tab","Listen").putExtra("pick_audio",true))),0);ui.weight(row2,ui.card("Downloads","Listen offline","folder",()->startActivity(new Intent(this,DiscoverActivity.class).putExtra("downloads",true))),8);ui.add(body,row2,8);
         ui.add(body,ui.button("Saved browser audio",false,()->showWeb("library.html")),10);
-        ui.add(body,ui.text("ANDROID RC5 · LOCAL-FIRST",10,MobileUi.MUTED,true),16);
+        ui.add(body,ui.text("ANDROID "+BuildConfig.VERSION_NAME+" · "+BuildConfig.REVISION+"\n"+BuildConfig.BUILT_AT,10,MobileUi.MUTED,true),16);
         return scroll;
     }
     private static boolean local(Uri u){

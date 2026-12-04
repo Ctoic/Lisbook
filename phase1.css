@@ -108,3 +108,5 @@
  #online-search-panel{padding:12px}.player-art{height:100px}.player-panel,.queue-panel,.import-panel{padding:14px}.player-panel .micro{font-size:.75rem}
 }
 .android-shell body{padding-bottom:0!important}.android-shell .app-nav{display:none!important}
+
+.chapter-source{margin-top:6px}.chapter-source label{display:block;margin-top:10px;font-size:.8rem}.chapter-source input{width:100%;margin-top:6px}.online-chapter .actions{flex-wrap:wrap}#online-cancel-download{margin-bottom:12px}

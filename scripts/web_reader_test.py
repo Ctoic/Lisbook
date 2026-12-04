@@ -56,6 +56,7 @@ try:
         expect(page.locator("#online-results")).to_contain_text("Chapter one",timeout=15000)
         expect(page.locator("#online-search-panel")).to_be_hidden()
         expect(page.locator("#online-results")).not_to_contain_text("Rejected")
+        page.get_by_text("Source & manual import",exact=True).click()
         expect(page.get_by_role("link",name="Open MP3 source")).to_have_attribute("href","https://archive.org/download/test/a.mp3")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         print("Mocked catalogue navigation and unsafe source rejection passed")

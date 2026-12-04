@@ -2,7 +2,16 @@ plugins { id 'com.android.application' }
 android {
     namespace 'org.lisbook.mobile'
     compileSdk 35
-    defaultConfig { applicationId 'org.lisbook.mobile'; minSdk 26; targetSdk 35; versionCode 5; versionName '1.0.0-rc.5'; testInstrumentationRunner 'org.lisbook.mobile.NativeSmoke' }
+    defaultConfig { applicationId 'org.lisbook.mobile'; minSdk 26; targetSdk 35; versionCode 6; versionName '1.0.0-rc.6'; testInstrumentationRunner 'org.lisbook.mobile.NativeSmoke' }
+    buildFeatures { buildConfig true }
+    defaultConfig {
+        def revision = (System.getenv("GITHUB_SHA") ?: "local").take(7)
+        if (!(revision ==~ /[a-f0-9]{7}|local/)) revision = "local"
+        def buildTime = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'", java.util.Locale.ROOT)
+        buildTime.setTimeZone(java.util.TimeZone.getTimeZone("UTC"))
+        buildConfigField "String", "REVISION", '"' + revision + '"'
+        buildConfigField "String", "BUILT_AT", '"' + buildTime.format(new Date()) + '"'
+    }
     signingConfigs {
         if (System.getenv("LISBOOK_KEYSTORE")) {
             production {
