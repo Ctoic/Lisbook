@@ -3,6 +3,7 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from functools import partial
 from threading import Thread
 from io import BytesIO
+from time import monotonic, sleep
 import wave
 from playwright.sync_api import sync_playwright, expect
 
@@ -16,6 +17,14 @@ def wav():
         f.setframerate(8000)
         f.writeframes(b"\x00\x00" * 16000)
     return data.getvalue()
+
+def wait_until(predicate, timeout=10):
+    deadline = monotonic() + timeout
+    while monotonic() < deadline:
+        if predicate():
+            return
+        sleep(0.05)
+    raise AssertionError("Timed out waiting for browser media state")
 
 server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(ROOT)))
 thread = Thread(target=server.serve_forever, daemon=True)
@@ -70,7 +79,7 @@ try:
             ])
             expect(page.locator("#tracks option")).to_have_count(2)
             expect(page.locator("#player-status")).to_have_text("chapter-1.wav")
-            page.wait_for_function("document.querySelector('audio').readyState >= 1")
+            wait_until(lambda: page.locator("audio").evaluate("(a) => a.readyState >= 1"))
             assert page.locator("audio").evaluate("(a) => a.duration") == 2
             page.locator("#speed").select_option("1.5")
             assert page.locator("audio").evaluate("(a) => a.playbackRate") == 1.5
@@ -79,9 +88,9 @@ try:
             expect(page.locator("#next")).to_be_disabled()
             page.locator("#previous").click()
             expect(page.locator("#player-status")).to_have_text("chapter-1.wav")
-            page.wait_for_function("document.querySelector('audio').readyState >= 1")
+            wait_until(lambda: page.locator("audio").evaluate("(a) => a.readyState >= 1"))
             page.locator("audio").evaluate("(a) => a.play()")
-            page.wait_for_function("document.querySelector('audio').currentTime > 0")
+            wait_until(lambda: page.locator("audio").evaluate("(a) => a.currentTime > 0"))
             expect(page.locator("#player-status")).to_have_text("chapter-2.wav", timeout=10000)
             page.locator("#files").set_input_files([])
             expect(page.locator("#tracks")).to_be_disabled()
