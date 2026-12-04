@@ -6,12 +6,13 @@ from threading import Thread
 import tempfile,zipfile,subprocess
 from playwright.sync_api import sync_playwright,expect
 from native_smoke import pdf
+from synthetic_video import video
 ROOT=Path(__file__).resolve().parents[1]
 server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(ROOT/"web-dist")))
 Thread(target=server.serve_forever,daemon=True).start()
 try:
     with tempfile.TemporaryDirectory() as t,sync_playwright() as p:
-        root=Path(t);pdf(root/"test.pdf")
+        root=Path(t);pdf(root/"test.pdf");video(root/"test.webm")
         with zipfile.ZipFile(root/"test.epub","w",compression=zipfile.ZIP_DEFLATED) as z:
             z.writestr("META-INF/container.xml","<container><rootfile full-path='OPS/book.opf'/></container>")
             z.writestr("OPS/book.opf","<package><manifest><item id='one' href='one.xhtml' media-type='application/xhtml+xml'/><item id='two' href='two.xhtml' media-type='application/xhtml+xml'/></manifest><spine><itemref idref='one'/><itemref idref='two'/></spine></package>")
@@ -34,9 +35,17 @@ try:
         expect(page.locator("#chapter-text")).to_contain_text("Local knowledge.")
         expect(page.locator("#chapter-text")).not_to_contain_text("active content")
         page.locator("#reader-next").click();expect(page.locator("#chapter-title")).to_have_text("Second chapter")
+        page.locator("#reader-file").set_input_files(str(root/"test.webm"))
+        media=page.locator("#reader-video")
+        expect(media).to_be_visible()
+        media.evaluate("(m)=>m.play()")
+        from native_smoke import wait
+        wait(lambda:media.evaluate("(m)=>m.currentTime>0.2"))
+        media.evaluate("(m)=>{m.pause();m.currentTime=1;}")
+        wait(lambda:media.evaluate("(m)=>!m.seeking&&m.currentTime>=0.9"))
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         assert not external,external
         assert not errors,errors
-        print("Offline PDF canvas and compressed EPUB chapter tests passed on mobile viewport")
+        print("Offline PDF canvas, compressed EPUB chapters and WebM playback/seek passed on mobile viewport")
         context.close();browser.close()
 finally:server.shutdown();server.server_close()

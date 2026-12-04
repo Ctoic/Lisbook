@@ -33,7 +33,8 @@ def pdf(path):
     data.extend(f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode());path.write_bytes(data)
 def fixtures(folder):
     with wave.open(str(folder/"audio.wav"),"wb") as w:w.setnchannels(1);w.setsampwidth(2);w.setframerate(8000);w.writeframes(b"\0\0"*8000*12)
-    subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=green:s=320x240:r=15:d=4","-c:v","libvpx","-pix_fmt","yuv420p","-an",str(folder/"video.webm")],check=True,timeout=60)
+    from synthetic_video import video
+    video(folder/"video.webm")
     pdf(folder/"sample.pdf")
     with zipfile.ZipFile(folder/"sample.epub","w",compression=zipfile.ZIP_DEFLATED) as z:
         z.writestr("mimetype","application/epub+zip",compress_type=zipfile.ZIP_STORED)
