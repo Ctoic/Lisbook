@@ -11,3 +11,5 @@
 
 /* Keep the first task (import) first in the reading and keyboard order. */
 .player-grid{grid-template-areas:"player import" "player queue";grid-template-rows:auto 1fr;align-items:start}.player-panel{grid-area:player}.import-panel{grid-area:import;min-width:0;background:var(--surface);border:1px solid var(--elevated);border-radius:var(--radius);padding:24px;overflow-wrap:anywhere}.queue-panel{grid-area:queue}.import-panel .file-panel{margin-bottom:0}.queue-panel .notice{margin-bottom:0}@media(max-width:820px){.player-grid{grid-template-areas:"import" "player" "queue";grid-template-rows:auto;grid-template-columns:minmax(0,1fr)}}@media(max-width:480px){.import-panel{padding:16px}.import-panel .file-panel{margin-top:16px}.player-art{height:140px}.page-heading{margin-bottom:24px}}
+
+.seek-tools{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:12px 0}.seek-tools button{flex-shrink:0}.seek-tools span{font-variant-numeric:tabular-nums;margin:0}#playback-state{margin:8px 0;color:var(--muted)}

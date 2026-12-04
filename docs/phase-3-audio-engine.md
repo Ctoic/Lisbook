@@ -17,3 +17,6 @@ No PDF/EPUB reader, permanent media library, transcription, AI, sync or Android 
 
 ## Acceptance
 Each feature needs regression coverage, clear empty/error states and accurate user-facing copy. CI on the exact reviewed head must pass before merging. No production release implied.
+
+## Initial implementation
+03.01 first slice: explicit playback state display, elapsed/total time, bounded rewind 15s and forward 30s, native controls preserved, regression checks on synthetic WAV. Validation pending. Queue editing, resume and comfort features remain pending.

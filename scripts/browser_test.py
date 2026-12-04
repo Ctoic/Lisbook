@@ -97,6 +97,8 @@ try:
             capture("player")
             assert page.locator("nav a[aria-current=page]").count() == 1
             expect(page.locator("#next")).to_be_disabled()
+            expect(page.locator("#rewind")).to_be_disabled()
+            expect(page.locator("#forward")).to_be_disabled()
             data = wav()
             page.locator("#files").set_input_files([
                 {"name": "chapter-1.wav", "mimeType": "audio/wav", "buffer": data},
@@ -106,6 +108,11 @@ try:
             expect(page.locator("#player-status")).to_have_text("chapter-1.wav")
             wait_until(lambda: page.locator("audio").evaluate("(a) => a.readyState >= 1"))
             assert page.locator("audio").evaluate("(a) => a.duration") == 2
+            expect(page.locator("#playback-time")).to_have_text("0:00 / 0:02")
+            page.locator("#forward").click()
+            wait_until(lambda: page.locator("audio").evaluate("(a) => a.currentTime >= 1.99"))
+            page.locator("#rewind").click()
+            wait_until(lambda: page.locator("audio").evaluate("(a) => a.currentTime == 0"))
             page.locator("#speed").select_option("1.5")
             assert page.locator("audio").evaluate("(a) => a.playbackRate") == 1.5
             page.locator("#next").click()
@@ -119,6 +126,8 @@ try:
             expect(page.locator("#player-status")).to_have_text("chapter-2.wav", timeout=10000)
             page.locator("#files").set_input_files([])
             expect(page.locator("#tracks")).to_be_disabled()
+            expect(page.locator("#rewind")).to_be_disabled()
+            expect(page.locator("#playback-state")).to_have_text("Idle")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not errors, errors
             assert not external, external

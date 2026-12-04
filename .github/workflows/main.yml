@@ -1,7 +1,7 @@
-name: Phase 1 checks
+name: Lisbook checks
 on:
   push:
-    branches: [main, 'phase-1/**', 'phase-2/**']
+    branches: [main, 'phase-1/**', 'phase-2/**', 'phase-3/**']
   pull_request:
     branches: [main]
 permissions:
