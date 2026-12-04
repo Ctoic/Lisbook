@@ -1,17 +1,22 @@
+name: Phase 1 checks
 on:
-    push:
-        branches:
-            - main
-
+  push:
+    branches: [main, 'phase-1/**']
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
 jobs:
-    contrib-readme-job:
-        runs-on: ubuntu-latest
-        name: A job to automate contrib in readme
-        permissions:
-          contents: write
-          pull-requests: write
-        steps:
-            - name: Contribute List
-              uses: akhilmhdh/contributors-readme-action@v2.3.10
-              env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  static-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check catalogue and security baseline
+        run: python3 scripts/audit.py
+      - name: Validate JavaScript syntax
+        run: |
+          for file in *.js; do
+            node --check "$file" || exit 1
+          done
