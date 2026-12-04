@@ -1,0 +1,55 @@
+name: Desktop foundation
+on:
+  push:
+    branches: [main, 'phase-4/**']
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  desktop-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 scripts/desktop_audit.py
+  windows-build:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare frontend
+        run: python scripts/desktop_audit.py
+      - name: Resolve dependencies (initial lock capture)
+        working-directory: desktop/src-tauri
+        run: cargo generate-lockfile
+      - name: Record resolved lockfile for review
+        working-directory: desktop/src-tauri
+        run: |
+          $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path Cargo.lock)))
+          for ($i = 0; $i -lt $encoded.Length; $i += 2048) {
+            Write-Output ("LOCK_CHUNK " + $encoded.Substring($i, [Math]::Min(2048, $encoded.Length - $i)))
+          }
+      - name: Native unit tests
+        working-directory: desktop/src-tauri
+        run: cargo test --locked
+      - name: Windows release-mode build
+        working-directory: desktop/src-tauri
+        run: cargo build --release --locked
+      - name: Prepare portable development artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path desktop-artifact | Out-Null
+          Copy-Item desktop/src-tauri/target/release/lisbook.exe desktop-artifact/
+          Copy-Item LICENSE desktop-artifact/
+          Get-FileHash desktop-artifact/lisbook.exe -Algorithm SHA256 | Format-List | Out-File desktop-artifact/SHA256.txt
+      - name: Store unsigned development build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lisbook-windows-development
+          path: desktop-artifact/
+          if-no-files-found: error
+          retention-days: 14

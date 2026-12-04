@@ -35,3 +35,13 @@ See [SECURITY.md](SECURITY.md), [MEDIA_RIGHTS.md](MEDIA_RIGHTS.md), [DEPENDENCY_
 
 ### Audio engine (Phase 3)
 Local queue editing, optional local resume, playback speed, bounded seek, sleep timer, panel-focused J/K/L shortcuts and supported system media controls. No file bytes are saved or uploaded. Re-select files to resume. Timers and background media depend on browser/OS behavior.
+
+## Desktop development (Windows, Phase 4.01)
+Tauri 2 / Rust is the accepted architecture (see [ADR-001](docs/adr/001-tauri-local-first.md)). The desktop app embeds exactly the existing web frontend; no Electron, server, account, or external runtime assets. Windows requires WebView2, Python, Rust and the MSVC build tools for source builds.
+```powershell
+python scripts/desktop_audit.py
+cd desktop/src-tauri
+cargo build --release
+.\target\release\lisbook.exe
+```
+This is a development foundation, not a signed release. The first CI build resolves and records Cargo.lock for review; subsequent builds must use the checked-in lock. No general filesystem or shell access is granted. Persistent managed and referenced libraries will be implemented in 04.02+; temporary playback still works via the existing file selector subject to WebView codec support. The browser library work remains in PR #4.
