@@ -33,6 +33,7 @@ public final class MainActivity extends Activity {
     private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception ignored){}}
     private void library(String tab){startActivity(new Intent(this,LibraryActivity.class).putExtra("tab",tab));}
     private void route(String tab){
+        if(tab.equals("Discover")){startActivity(new Intent(this,DiscoverActivity.class));return;}
         if(tab.equals("Library")||tab.equals("Listen")){library(tab);return;}
         selected=tab;home.setVisibility(tab.equals("Home")?View.VISIBLE:View.GONE);web.setVisibility(tab.equals("Home")?View.GONE:View.VISIBLE);
         if(tab.equals("Read"))web.loadUrl("https://"+HOST+"/reader.html");
@@ -52,7 +53,7 @@ public final class MainActivity extends Activity {
         ui.add(feature,ui.button("Open audio",true,()->startActivity(new Intent(this,LibraryActivity.class).putExtra("tab","Listen").putExtra("pick_audio",true))),16);ui.add(body,feature,24);
         ui.add(body,ui.heading("Explore your space",22),26);
         LinearLayout row=ui.row();row.setGravity(Gravity.TOP);ui.weight(row,ui.card("My library","Find your local files","library",()->library("Library")),0);ui.weight(row,ui.card("Read","PDF, EPUB and video","book",()->route("Read")),10);ui.add(body,row,12);
-        LinearLayout row2=ui.row();row2.setGravity(Gravity.TOP);ui.weight(row2,ui.card("Discover","Explore the catalogue","folder",()->showWeb("explore.html")),0);ui.weight(row2,ui.card("Saved audio","Browser-style library","audio",()->showWeb("library.html")),10);ui.add(body,row2,10);
+        LinearLayout row2=ui.row();row2.setGravity(Gravity.TOP);ui.weight(row2,ui.card("Discover","Free LibriVox audiobooks","folder",()->route("Discover")),0);ui.weight(row2,ui.card("Downloads","Listen offline","audio",()->startActivity(new Intent(this,DiscoverActivity.class).putExtra("downloads",true))),10);ui.add(body,row2,10);
         ui.add(body,ui.text("Your files stay on your device. No account required.",12,MobileUi.MUTED,false),24);
         return scroll;
     }
@@ -137,7 +138,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onStart(){super.onStart();IntentFilter f=new IntentFilter(AudioService.STATE);if(android.os.Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f,AudioService.STATE_PERMISSION,null);control(AudioService.STATE);}
     @Override protected void onStop(){unregisterReceiver(updates);super.onStop();}
-    private void handleIntent(Intent intent){if(intent!=null&&"Read".equals(intent.getStringExtra("tab")))route("Read");else if(intent!=null&&"Home".equals(intent.getStringExtra("tab")))route("Home");}
+    private void handleIntent(Intent intent){if(intent!=null&&java.util.Arrays.asList("Home","Read","Library","Listen","Discover").contains(intent.getStringExtra("tab")))route(intent.getStringExtra("tab"));}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);handleIntent(intent);}
     @Override protected void onSaveInstanceState(Bundle state){state.putString("tab",selected);web.saveState(state);super.onSaveInstanceState(state);}
     @Override protected void onPause(){super.onPause();if(!choosing){web.evaluateJavascript("document.querySelectorAll('audio,video').forEach(m=>m.pause())",null);web.onPause();}}

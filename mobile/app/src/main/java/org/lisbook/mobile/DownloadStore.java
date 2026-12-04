@@ -1,0 +1,40 @@
+package org.lisbook.mobile;
+import android.content.Context;
+import android.net.Uri;
+import android.util.AtomicFile;
+import org.json.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+final class DownloadStore {
+    static final String AUTHORITY="org.lisbook.mobile.downloads";
+    private final Context context;
+    DownloadStore(Context c){context=c.getApplicationContext();}
+    File root(){return new File(context.getFilesDir(),"librivox");}
+    static boolean valid(String s){return s!=null&&s.matches("[1-9][0-9]{0,9}");}
+    File folder(String book,String number){if(!valid(book)||!valid(number))throw new IllegalArgumentException("Invalid ID");return new File(new File(root(),book),number);}
+    File audio(String book,String number){return new File(folder(book,number),"chapter.mp3");}
+    Uri uri(String book,String number){if(!valid(book)||!valid(number))throw new IllegalArgumentException("Invalid ID");return Uri.parse("content://"+AUTHORITY+"/"+book+"/"+number);}
+    boolean saved(String book,String number){return audio(book,number).isFile()&&new File(folder(book,number),"metadata.json").isFile();}
+    synchronized void save(LibriVox.Chapter chapter,LibriVox.Progress progress,java.util.concurrent.atomic.AtomicBoolean cancel)throws Exception{
+        if(saved(chapter.book,chapter.number))return;
+        File folder=folder(chapter.book,chapter.number);if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException("Storage unavailable");
+        if(folder.getUsableSpace()<1024*1024)throw new IOException("Not enough storage");
+        File part=new File(folder,"chapter.part"),dest=audio(chapter.book,chapter.number);
+        try{
+            LibriVox.download(chapter,part,progress,cancel);
+            if(cancel.get())throw new InterruptedIOException("Download cancelled");
+            if(!part.renameTo(dest))throw new IOException("Unable to save chapter");
+            AtomicFile meta=new AtomicFile(new File(folder,"metadata.json"));FileOutputStream out=meta.startWrite();
+            try{out.write(chapter.json().toString().getBytes(StandardCharsets.UTF_8));meta.finishWrite(out);}catch(Exception e){meta.failWrite(out);dest.delete();throw e;}
+        }finally{part.delete();}
+    }
+    List<JSONObject> list(){
+        List<JSONObject> items=new ArrayList<>();File[] books=root().listFiles();if(books==null)return items;
+        for(File book:books){if(!valid(book.getName())||!book.isDirectory())continue;File[] chapters=book.listFiles();if(chapters==null)continue;
+            for(File ch:chapters){if(!valid(ch.getName())||!saved(book.getName(),ch.getName()))continue;try{AtomicFile meta=new AtomicFile(new File(ch,"metadata.json"));JSONObject obj=new JSONObject(new String(meta.readFully(),StandardCharsets.UTF_8));if(book.getName().equals(obj.optString("book"))&&ch.getName().equals(obj.optString("number")))items.add(obj);}catch(Exception ignored){}}
+        }
+        items.sort(Comparator.comparing((JSONObject o)->o.optString("bookTitle")).thenComparingInt(o->o.optInt("number")));return items;
+    }
+}

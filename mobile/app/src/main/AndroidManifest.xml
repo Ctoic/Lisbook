@@ -1,10 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <permission android:name="org.lisbook.mobile.permission.PLAYBACK_STATE" android:protectionLevel="signature"/>
     <uses-permission android:name="org.lisbook.mobile.permission.PLAYBACK_STATE"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <application android:label="Lisbook" android:allowBackup="false" android:usesCleartextTraffic="false" android:icon="@drawable/ic_lisbook" android:theme="@android:style/Theme.Material.NoActionBar">
+        <provider android:name=".DownloadProvider" android:authorities="org.lisbook.mobile.downloads" android:exported="false"/>
+        <activity android:name=".DiscoverActivity" android:exported="false"/>
         <activity android:name=".LibraryActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <service android:name=".AudioService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
         <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize" android:windowSoftInputMode="adjustResize">

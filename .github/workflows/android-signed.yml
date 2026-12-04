@@ -44,7 +44,7 @@ jobs:
           APK=mobile/app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" | tee permissions.txt
-          if grep -E 'android.permission.(INTERNET|MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' permissions.txt; then exit 1; fi
+          if grep -E 'android.permission.(MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' permissions.txt; then exit 1; fi
           python3 -c 'import zipfile; z=zipfile.ZipFile("mobile/app/build/outputs/apk/release/app-release.apk"); assert "assets/web/index.html" in z.namelist()'
           sha256sum "$APK" > mobile/app/build/outputs/apk/release/SHA256SUMS.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

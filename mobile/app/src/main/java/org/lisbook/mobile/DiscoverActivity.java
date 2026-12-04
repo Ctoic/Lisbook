@@ -1,0 +1,83 @@
+package org.lisbook.mobile;
+import android.app.*;
+import android.content.*;
+import android.net.Uri;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.json.*;
+
+public final class DiscoverActivity extends Activity{
+    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final AtomicBoolean cancel=new AtomicBoolean();
+    private MobileUi ui;private DownloadStore store;private LinearLayout results;private TextView status;private EditText search;private Spinner field,language;private Button go,next,previous,stop;
+    private int offset=0;private boolean busy=false,destroyed=false,savedMode=false;private String lastQuery="",lastField="title";private List<LibriVox.Book> books=new ArrayList<>();
+    private final BroadcastReceiver updates=new BroadcastReceiver(){public void onReceive(Context c,Intent i){mini.update(i);}};
+    private MobileUi.MiniPlayer mini;
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);ui=new MobileUi(this);store=new DownloadStore(this);
+        LinearLayout shell=ui.column();shell.setBackgroundColor(MobileUi.BG);setContentView(shell);ui.systemInsets(shell);
+        ScrollView scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout body=ui.column();ui.pad(body,20,20,20,20);scroll.addView(body);
+        body.addView(ui.text("OPEN AUDIOBOOKS / LIBRIVOX",11,MobileUi.ACCENT,true));ui.add(body,ui.heading("Discover",32),10);
+        ui.add(body,ui.text("Free recordings from LibriVox. Search online, save a chapter, then listen offline.",14,MobileUi.MUTED,false),12);
+        LinearLayout tabs=ui.row();ui.weight(tabs,ui.button("Online catalogue",true,()->{savedMode=false;offset=0;load();}),0);ui.weight(tabs,ui.button("Downloads",false,this::showSaved),8);ui.add(body,tabs,16);
+        search=new EditText(this);search.setSingleLine(true);search.setHint("Book title, author or subject");search.setTextColor(MobileUi.INK);search.setHintTextColor(MobileUi.MUTED);search.setBackground(ui.shape(MobileUi.ELEVATED,14,MobileUi.LINE));ui.pad(search,14,12,14,12);ui.add(body,search,12);
+        field=new Spinner(this);field.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Title","Author","Genre"}));ui.add(body,field,5);
+        language=new Spinner(this);language.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"All languages","English","French"}));ui.add(body,language,5);
+        language.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int i,long id){if(!busy&&!savedMode&&!books.isEmpty())renderBooks();}public void onNothingSelected(AdapterView<?> p){}});
+        go=ui.button("Search / browse online",true,()->{savedMode=false;offset=0;load();});ui.add(body,go,10);
+        status=ui.text("No network request until you choose Search.",13,MobileUi.MUTED,false);ui.add(body,status,12);
+        stop=ui.button("Cancel download",false,()->cancel.set(true));stop.setVisibility(View.GONE);ui.add(body,stop,6);
+        results=ui.column();ui.add(body,results,12);
+        LinearLayout pager=ui.row();previous=ui.button("Previous",false,()->{offset=Math.max(0,offset-LibriVox.PAGE);loadPage();});next=ui.button("Next",false,()->{offset+=LibriVox.PAGE;loadPage();});ui.weight(pager,previous,0);ui.weight(pager,next,8);ui.add(body,pager,12);previous.setEnabled(false);next.setEnabled(false);
+        ui.add(body,ui.text("Source: LibriVox / Internet Archive. Recordings are public domain in the USA. Check local copyright before downloading. Downloads use mobile data unless you are on Wi-Fi.",12,MobileUi.MUTED,false),20);
+        mini=ui.new MiniPlayer(this::control);shell.addView(mini);
+        shell.addView(ui.nav("Discover",tab->{if(tab.equals("Discover"))return;Intent i=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("tab",tab);startActivity(i);finish();}));
+        if(getIntent().getBooleanExtra("downloads",false))showSaved();
+    }
+    private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception ignored){}}
+    private void play(String book,String chapter,String title){
+        try{startForegroundService(new Intent(this,AudioService.class).setAction(AudioService.OPEN).setData(store.uri(book,chapter)).putExtra("title",title));status.setText("Playing downloaded audio");}
+        catch(Exception e){status.setText("Playback unavailable");}
+    }
+    private void setBusy(boolean value){busy=value;go.setEnabled(!value);previous.setEnabled(!value&&!savedMode&&offset>0);next.setEnabled(!value&&!savedMode&&books.size()==LibriVox.PAGE);}
+    private void load(){if(busy)return;lastQuery=search.getText().toString().trim();lastField=String.valueOf(field.getSelectedItem()).toLowerCase(Locale.ROOT);loadPage();}
+    private void loadPage(){if(busy)return;savedMode=false;setBusy(true);status.setText("Connecting to LibriVox…");final int from=offset;worker.execute(()->{
+        try{List<LibriVox.Book> list=LibriVox.catalogue(lastField,lastQuery,from,null);runOnUiThread(()->{if(destroyed)return;books=list;setBusy(false);renderBooks();});}
+        catch(Exception e){runOnUiThread(()->{if(destroyed)return;setBusy(false);status.setText("Catalogue unavailable. Try again later. Downloads still work offline.");});}
+    });}
+    private void renderBooks(){
+        results.removeAllViews();String lang=String.valueOf(language.getSelectedItem());int shown=0;
+        for(LibriVox.Book b:books){if(!lang.equals("All languages")&&!lang.equalsIgnoreCase(b.language))continue;shown++;
+            LinearLayout card=ui.column();ui.pad(card,16,14,16,14);card.setBackground(ui.shape(MobileUi.SURFACE,16,MobileUi.LINE));card.addView(ui.heading(b.title,18));ui.add(card,ui.text(b.author+" · "+b.language+" · "+b.duration,13,MobileUi.MUTED,false),8);ui.add(card,ui.button("View chapters",false,()->detail(b)),12);ui.add(results,card,10);
+        }status.setText(shown+" results on page "+(offset/LibriVox.PAGE+1)+(shown==0?" · Try another page or search.":""));
+    }
+    private void detail(LibriVox.Book b){if(busy)return;setBusy(true);status.setText("Loading chapters…");worker.execute(()->{
+        try{List<LibriVox.Book> list=LibriVox.catalogue("title","",0,b.id);if(list.isEmpty())throw new IllegalStateException();LibriVox.Book full=list.get(0);List<LibriVox.Chapter> chapters=new ArrayList<>();
+            if(full.sections!=null)for(int i=0;i<Math.min(1000,full.sections.length());i++)try{chapters.add(new LibriVox.Chapter(full,full.sections.getJSONObject(i),i));}catch(Exception ignored){}
+            runOnUiThread(()->{if(destroyed)return;setBusy(false);renderChapters(full,chapters);});
+        }catch(Exception e){runOnUiThread(()->{if(destroyed)return;setBusy(false);status.setText("Could not load chapters.");});}
+    });}
+    private void renderChapters(LibriVox.Book book,List<LibriVox.Chapter> chapters){
+        results.removeAllViews();ui.add(results,ui.button("Back to results",false,this::renderBooks),0);ui.add(results,ui.heading(book.title,22),16);status.setText(chapters.size()+" available MP3 chapters");
+        for(LibriVox.Chapter c:chapters){LinearLayout row=ui.column();ui.pad(row,14,12,14,12);row.setBackground(ui.shape(MobileUi.SURFACE,14,MobileUi.LINE));row.addView(ui.heading(c.number+". "+c.title,15));boolean saved=store.saved(c.book,c.number);
+            ui.add(row,ui.button(saved?"Play offline":"Download chapter",saved,()->{if(saved)play(c.book,c.number,c.bookTitle+" · "+c.title);else confirm(c,()->renderChapters(book,chapters));}),10);ui.add(results,row,8);}
+    }
+    private void confirm(LibriVox.Chapter c,Runnable after){if(busy)return;new AlertDialog.Builder(this).setTitle("Save chapter offline?").setMessage("Download from Internet Archive. Up to 100 MiB per chapter. Check copyright in your country.").setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->download(c,after)).show();}
+    private void download(LibriVox.Chapter c,Runnable after){
+        if(busy)return;setBusy(true);cancel.set(false);stop.setVisibility(View.VISIBLE);status.setText("Downloading…");
+        worker.execute(()->{String message;try{store.save(c,(bytes,total)->runOnUiThread(()->{if(!destroyed)status.setText(String.format(Locale.ROOT,"Downloading %.1f MiB%s",bytes/1048576.0,total>0?String.format(Locale.ROOT," / %.1f MiB",total/1048576.0):""));}),cancel);message="Chapter saved for offline listening";}
+            catch(Exception e){message=cancel.get()?"Download cancelled":"Download failed. Check connection or storage.";}final String m=message;
+            runOnUiThread(()->{if(destroyed)return;setBusy(false);stop.setVisibility(View.GONE);after.run();status.setText(m);});});
+    }
+    private void showSaved(){if(busy)return;savedMode=true;results.removeAllViews();setBusy(false);List<JSONObject> list=store.list();status.setText(list.size()+" downloaded chapters · no internet needed");
+        if(list.isEmpty())ui.add(results,ui.text("No downloads yet. Search online to add a chapter.",15,MobileUi.MUTED,false),8);
+        for(JSONObject item:list){LinearLayout row=ui.column();ui.pad(row,14,12,14,12);row.setBackground(ui.shape(MobileUi.SURFACE,14,MobileUi.LINE));row.addView(ui.heading(item.optString("bookTitle"),17));ui.add(row,ui.text(item.optString("title")+" · "+item.optString("author"),13,MobileUi.MUTED,false),6);ui.add(row,ui.button("Play offline",true,()->play(item.optString("book"),item.optString("number"),item.optString("bookTitle")+" · "+item.optString("title"))),10);ui.add(results,row,8);}
+    }
+    @Override protected void onStart(){super.onStart();IntentFilter f=new IntentFilter(AudioService.STATE);if(Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f,AudioService.STATE_PERMISSION,null);control(AudioService.STATE);}
+    @Override protected void onStop(){unregisterReceiver(updates);super.onStop();}
+    @Override protected void onDestroy(){destroyed=true;cancel.set(true);worker.shutdownNow();super.onDestroy();}
+}

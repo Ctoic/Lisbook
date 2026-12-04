@@ -55,6 +55,7 @@ public final class LibraryActivity extends Activity {
         LinearLayout heading=ui.row();heading.addView(ui.tileIcon("library",MobileUi.ACCENT,40));LinearLayout labels=ui.column();ui.pad(labels,12,0,0,0);labels.addView(ui.text("YOUR KNOWLEDGE SPACE",10,MobileUi.ACCENT,true));ui.add(labels,ui.heading("My library",28),5);heading.addView(labels,new LinearLayout.LayoutParams(0,-2,1));body.addView(heading);
         ui.add(body,ui.text("Your files, organized and ready whenever you are.",14,MobileUi.MUTED,false),12);
         ui.add(body,ui.button("Open audio file",true,()->pick(AUDIO)),18);
+        ui.add(body,ui.button("Downloaded audiobooks",false,()->startActivity(new Intent(this,DiscoverActivity.class).putExtra("downloads",true))),8);
         locationSection=ui.column();locationSection.setBackground(ui.shape(MobileUi.SURFACE,18,MobileUi.LINE));ui.pad(locationSection,14,12,14,14);
         LinearLayout storageHeader=ui.row();storageHeader.addView(ui.icon("folder",MobileUi.ACCENT,22));TextView storageTitle=ui.heading("Storage locations",15);ui.pad(storageTitle,10,0,0,0);storageHeader.addView(storageTitle,new LinearLayout.LayoutParams(0,-2,1));Button manage=button("Manage",()->{boolean show=rootPanel.getVisibility()!=View.VISIBLE;rootPanel.setVisibility(show?View.VISIBLE:View.GONE);});storageHeader.addView(manage,new LinearLayout.LayoutParams(-2,ui.dp(48)));locationSection.addView(storageHeader);
         rootPanel=ui.column();rootPanel.setVisibility(View.GONE);locationSection.addView(rootPanel);

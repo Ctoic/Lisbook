@@ -39,7 +39,7 @@ final class MobileUi {
     }
     LinearLayout nav(String active,Consumer<String> select){
         LinearLayout bar=row();bar.setBackgroundColor(BG);pad(bar,10,7,10,6);
-        String[] labels={"Home","Library","Listen","Read"},icons={"home","library","audio","book"};
+        String[] labels={"Home","Library","Discover","Read"},icons={"home","library","folder","book"};
         for(int i=0;i<labels.length;i++){
             String label=labels[i];boolean selected=label.equals(active);
             LinearLayout tab=column();tab.setGravity(Gravity.CENTER);pad(tab,3,5,3,4);tab.setMinimumHeight(dp(56));

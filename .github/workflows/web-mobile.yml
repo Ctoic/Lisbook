@@ -51,12 +51,12 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_17_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           gradle -p mobile --no-daemon assembleDebug
-      - name: Check APK signature, assets and absence of internet/storage permissions
+      - name: Check APK signature, assets and absence of broad storage permissions
         run: |
           APK=mobile/app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" | tee permissions.txt
-          if grep -E 'android.permission.(INTERNET|MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' permissions.txt; then exit 1; fi
+          if grep -E 'android.permission.(MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' permissions.txt; then exit 1; fi
           python3 -c 'import zipfile; z=zipfile.ZipFile("mobile/app/build/outputs/apk/debug/app-debug.apk"); assert "assets/web/vendor/pdf.mjs" in z.namelist() and "assets/web/index.html" in z.namelist()'
           sha256sum "$APK" > mobile/app/build/outputs/apk/debug/SHA256SUMS.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -107,10 +107,12 @@ jobs:
             adb shell am instrument -w org.lisbook.mobile.test/org.lisbook.mobile.NativeSmoke | tee native-smoke.txt
             grep -F 'PASS: classification, real WAV, pause/resume, background progress and persistence' native-smoke.txt
             mkdir -p mobile-ui-review
-            for screen in mobile-home mobile-library mobile-now-playing; do
-              adb exec-out run-as org.lisbook.mobile cat "cache/$screen.png" > "mobile-ui-review/$screen.png"
-              python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); assert p.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")' "mobile-ui-review/$screen.png"
-            done
+            adb exec-out run-as org.lisbook.mobile cat cache/mobile-home.png > mobile-ui-review/mobile-home.png
+            python3 -c 'import pathlib; assert pathlib.Path("mobile-ui-review/mobile-home.png").read_bytes().startswith(bytes([137,80,78,71]))'
+            adb exec-out run-as org.lisbook.mobile cat cache/mobile-library.png > mobile-ui-review/mobile-library.png
+            python3 -c 'import pathlib; assert pathlib.Path("mobile-ui-review/mobile-library.png").read_bytes().startswith(bytes([137,80,78,71]))'
+            adb exec-out run-as org.lisbook.mobile cat cache/mobile-now-playing.png > mobile-ui-review/mobile-now-playing.png
+            python3 -c 'import pathlib; assert pathlib.Path("mobile-ui-review/mobile-now-playing.png").read_bytes().startswith(bytes([137,80,78,71]))'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: lisbook-mobile-ui-review
