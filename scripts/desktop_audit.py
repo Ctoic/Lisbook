@@ -18,7 +18,7 @@ config = json.loads((ROOT / "desktop/src-tauri/tauri.conf.json").read_text())
 assert config["app"]["security"]["capabilities"] == ["library-main"]
 cap = json.loads((ROOT / "desktop/src-tauri/capabilities/library.json").read_text())
 assert cap["windows"] == ["main"]
-assert set(cap["permissions"]) == {"allow-choose-root","allow-library-roots","allow-library-scan","allow-library-items","allow-save-annotation","allow-save-progress","allow-export-metadata","allow-restore-metadata"}
+assert set(cap["permissions"]) == {"allow-choose-root","allow-library-roots","allow-library-scan","allow-library-items","allow-save-annotation","allow-save-progress","allow-export-metadata","allow-restore-metadata","allow-import-media","allow-open-document"}
 assert config["app"]["withGlobalTauri"] is True
 assert config["app"]["windows"] == []
 assert config["bundle"]["active"] is False

@@ -12,6 +12,8 @@
     "allow-save-annotation",
     "allow-save-progress",
     "allow-export-metadata",
-    "allow-restore-metadata"
+    "allow-restore-metadata",
+    "allow-import-media",
+    "allow-open-document"
   ]
 }

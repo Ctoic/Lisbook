@@ -17,7 +17,9 @@ document.addEventListener("DOMContentLoaded",()=>{
     for(const r of roots){
       const card=node("article","","workspace-root");card.append(node("h3",r.mode==="managed"?"Managed library":"Linked folder"),node("p",r.path,"muted"),node("p",r.online?"Available":"Unavailable — index retained","micro"));
       const scan=btn("Scan folder",()=>action(async()=>say((await invoke("library_scan",{id:r.id}))+" files indexed.")));scan.disabled=busy||!r.online;
-      card.append(scan);rootsNode.append(card);
+      card.append(scan);
+      if(r.mode==="managed"){const add=btn("Import into Inbox",()=>action(async()=>{const name=await invoke("import_media",{id:r.id});if(name===null){say("Import cancelled.");return;}say("Copy verified: "+name);await invoke("library_scan",{id:r.id});}));add.disabled=busy||!r.online;card.append(add);}
+      rootsNode.append(card);
     }
     const q=el("workspace-search").value.toLowerCase().trim(),filter=el("workspace-filter").value;
     const shown=items.filter(x=>(filter==="all"||filter==="favorites"&&x.favorite||filter===x.kind)&&[x.relative,x.collection,x.note].join(" ").toLowerCase().includes(q)).sort(ordered);
@@ -29,7 +31,7 @@ document.addEventListener("DOMContentLoaded",()=>{
       const controls=node("div","","actions");
       if(["audio","video"].includes(item.kind)){
         const play=btn("Open player",()=>open(item));play.disabled=busy||!online(item);controls.append(play);
-      }else{controls.append(node("span","Document indexed — integrated reader not yet available.","micro"));}
+      }else{const openDoc=btn("Open in default app",()=>action(async()=>{await invoke("open_document",{id:item.id});say("Opened with the system viewer.");}));openDoc.disabled=busy||!online(item);controls.append(openDoc,node("span","External viewer · integrated reader pending","micro"));}
       controls.append(btn(item.favorite?"★ Edit metadata":"☆ Edit metadata",()=>edit(item)));
       card.append(controls);itemsNode.append(card);
     }
@@ -101,6 +103,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   el("close-media").addEventListener("click",close);
   el("export-meta").addEventListener("click",()=>action(async()=>{const n=await invoke("export_metadata");say(n===null?"Export cancelled.":n+" metadata records exported.");}));
   el("restore-meta").addEventListener("click",()=>{if(confirm("Restore metadata for matching files? Existing notes and positions for those files will be replaced."))action(async()=>{const n=await invoke("restore_metadata");say(n===null?"Restore cancelled.":n+" metadata records restored.");});});
-  window.addEventListener("pagehide",()=>save(true));
+  const poll=setInterval(()=>{if(!busy&&!document.hidden&&el("auto-scan").checked)action(async()=>{const latest=await invoke("library_roots");for(const root of latest.filter(r=>r.online))await invoke("library_scan",{id:root.id});say("Library checked for changes.");});},30000);
+  window.addEventListener("pagehide",()=>{clearInterval(poll);save(true);});
   refresh().catch(e=>say("Library unavailable: "+String(e)));
 });

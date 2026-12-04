@@ -7,3 +7,6 @@ Status: implementation in progress; not release-ready.
 - 04.06: JSON metadata export/restore (matching existing root+path only), PDF/EPUB indexed but integrated readers not built; backup media separately. Native restore requires confirmation and is transactional. No checksum/authentication of backup file yet. Native frontend bundled for offline; web offline shell pending.
 - 04.07: existing browser regression tests, native library tests, security/asset audit and Windows build CI. Dependency lock refresh, advisory audit, GUI/device tests, security review and release gate remain mandatory.
 Source browser library is adapted from draft PR #4, not merged. This branch is stacked on PR #7.
+
+## Second increment
+Managed Inbox import uses explicit native file selection, streaming copy and SHA-256 verification before no-overwrite publication. Requires hard-link-capable filesystem (e.g. NTFS); FAT/exFAT fallback remains pending. Original retained. Snapshot reconciliation now updates changed or missing rows only; opt-in 30-second visible-workspace polling, not a native watcher. Backup v2 includes a SHA-256 integrity checksum (not authentication). PDF/EPUB can be opened explicitly in the system default viewer; no embedded reader yet. Native commands remain ID-scoped. All added code requires CI and device verification.

@@ -1,12 +1,13 @@
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest,Sha256};
 use std::{fs, io::{Read, Write, Seek, SeekFrom}, path::{Path, PathBuf}, time::UNIX_EPOCH};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const FOLDERS: &[&str] = &["Audiobooks","Ebooks","Courses","Videos","Documents","Inbox",".lisbook"];
 const MAX_ITEMS: usize = 100_000;
 const MAX_BACKUP: u64 = 16 * 1024 * 1024;
 #[derive(Clone)]
-pub struct Library { db: PathBuf }
+pub struct Library { db: PathBuf, writes:std::sync::Arc<std::sync::Mutex<()>> }
 #[derive(Serialize)]
 pub struct Root { pub id:i64, pub path:String, pub mode:String, pub online:bool }
 #[derive(Serialize)]
@@ -14,7 +15,7 @@ pub struct Item { pub id:i64, pub root_id:i64, pub relative:String, pub kind:Str
 #[derive(Serialize, Deserialize)]
 struct Annotation { root:String, relative:String, favorite:bool, collection:String, note:String, position:f64 }
 #[derive(Serialize, Deserialize)]
-struct Backup { version:u32, items:Vec<Annotation> }
+struct Backup { version:u32, sha256:String, items:Vec<Annotation> }
 fn linked(m:&fs::Metadata)->bool {
     if m.file_type().is_symlink(){return true;}
     #[cfg(windows)] { use std::os::windows::fs::MetadataExt; if m.file_attributes() & 0x400 != 0 {return true;} }
@@ -48,13 +49,14 @@ fn path_text(p:&Path)->Result<String>{Ok(p.to_str().ok_or("Non-Unicode path is n
 impl Library {
     pub fn new(db:PathBuf)->Result<Self>{
         fs::create_dir_all(db.parent().ok_or("Invalid database location")?)?;
-        let s=Self{db};let c=s.connect()?;
+        let s=Self{db,writes:std::sync::Arc::new(std::sync::Mutex::new(()))};let c=s.connect()?;
         c.execute_batch("CREATE TABLE IF NOT EXISTS roots(id INTEGER PRIMARY KEY,path TEXT UNIQUE NOT NULL,mode TEXT NOT NULL CHECK(mode IN ('managed','referenced')));
         CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY,root_id INTEGER NOT NULL REFERENCES roots(id),relative TEXT NOT NULL,kind TEXT NOT NULL,bytes INTEGER NOT NULL,mtime INTEGER NOT NULL,available INTEGER NOT NULL DEFAULT 1,favorite INTEGER NOT NULL DEFAULT 0,collection TEXT NOT NULL DEFAULT '',note TEXT NOT NULL DEFAULT '',position REAL NOT NULL DEFAULT 0, UNIQUE(root_id,relative)); PRAGMA user_version=1;")?;
         Ok(s)
     }
     fn connect(&self)->Result<Connection>{let c=Connection::open(&self.db)?;c.busy_timeout(std::time::Duration::from_secs(10))?;c.execute_batch("PRAGMA foreign_keys=ON;")?;Ok(c)}
     pub fn add_root(&self,p:&Path,mode:&str)->Result<i64>{
+        let _lock=self.writes.lock().map_err(|_|"Library busy")?;
         if !["managed","referenced"].contains(&mode){return Err("Invalid storage mode".into());}
         let base=root_path(p)?;let path=path_text(&base)?;let c=self.connect()?;
         let existing:Option<(i64,String)>=c.query_row("SELECT id,mode FROM roots WHERE path=?1",[&path],|r|Ok((r.get(0)?,r.get(1)?))).optional()?;
@@ -73,6 +75,7 @@ impl Library {
         let stored=PathBuf::from(path);let base=root_path(&stored)?;if base!=stored{return Err("Library path changed; no access granted".into());}Ok((base,mode))
     }
     pub fn scan(&self,id:i64)->Result<usize>{
+        let _lock=self.writes.lock().map_err(|_|"Library busy")?;
         let (base,_)=self.get_root(id)?;let mut dirs=vec![base.clone()];let mut records=Vec::new();let mut visited=0;
         while let Some(dir)=dirs.pop(){
             for entry in fs::read_dir(dir)?{
@@ -85,11 +88,47 @@ impl Library {
         }
         // No database mutation until a complete successful scan.
         let mut c=self.connect()?;let tx=c.transaction()?;
-        tx.execute("UPDATE items SET available=0 WHERE root_id=?1 AND available=1",[id])?;
+        tx.execute_batch("CREATE TEMP TABLE scanned_paths(relative TEXT PRIMARY KEY);")?;
         for (rel,k,bytes,mtime) in &records {
-            tx.execute("INSERT INTO items(root_id,relative,kind,bytes,mtime) VALUES(?1,?2,?3,?4,?5) ON CONFLICT(root_id,relative) DO UPDATE SET kind=excluded.kind,bytes=excluded.bytes,mtime=excluded.mtime,available=1",params![id,rel,k,bytes,mtime])?;
+            tx.execute("INSERT INTO scanned_paths VALUES(?1)",[rel])?;
+            tx.execute("INSERT INTO items(root_id,relative,kind,bytes,mtime) VALUES(?1,?2,?3,?4,?5) ON CONFLICT(root_id,relative) DO UPDATE SET kind=excluded.kind,bytes=excluded.bytes,mtime=excluded.mtime,available=1 WHERE items.available=0 OR items.kind<>excluded.kind OR items.bytes<>excluded.bytes OR items.mtime<>excluded.mtime",params![id,rel,k,bytes,mtime])?;
         }
+        tx.execute("UPDATE items SET available=0 WHERE root_id=?1 AND available=1 AND NOT EXISTS(SELECT 1 FROM scanned_paths WHERE relative=items.relative)",[id])?;
         tx.commit()?;Ok(records.len())
+    }
+    /// Copy a single explicitly selected file into the managed Inbox.
+    /// Stage, verify by streaming digest, then publish with no-overwrite hard link.
+    /// FAT/exFAT or other unsupported filesystems fail safely, preserving the source.
+    pub fn import_file(&self,id:i64,source:&Path)->Result<String>{
+        let _lock=self.writes.lock().map_err(|_|"Library busy")?;
+        let (base,mode)=self.get_root(id)?;
+        if mode!="managed"{return Err("Import requires a managed library".into());}
+        let inbox=inside(&base,"Inbox")?;
+        let m=fs::symlink_metadata(source)?;
+        if !m.is_file()||linked(&m)||kind(source).is_none(){return Err("Choose a supported regular media file".into());}
+        let name=source.file_name().ok_or("Invalid filename")?;
+        let destination=inbox.join(name);
+        if destination.exists(){return Err("A file with this name already exists in Inbox".into());}
+        let stage=inside(&base,".lisbook")?.join(format!("import-{}-{}.part",std::process::id(),std::time::SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos()));
+        let mut output=fs::OpenOptions::new().write(true).create_new(true).open(&stage)?;
+        let result=(||->Result<String>{
+            let mut input=fs::File::open(source)?;let mut buf=vec![0u8;1024*1024];let mut hash=Sha256::new();let mut copied=0u64;
+            loop{let n=input.read(&mut buf)?;if n==0{break;}output.write_all(&buf[..n])?;hash.update(&buf[..n]);copied+=n as u64;}
+            output.sync_all()?;let after=input.metadata()?;
+            if copied!=m.len()||after.len()!=m.len()||modified(&after)!=modified(&m){return Err("Source changed during import".into());}
+            let mut verify=fs::File::open(&stage)?;let mut verified=Sha256::new();
+            loop{let n=verify.read(&mut buf)?;if n==0{break;}verified.update(&buf[..n]);}
+            if hash.finalize()!=verified.finalize(){return Err("Copy checksum mismatch".into());}
+            fs::hard_link(&stage,&destination)?;
+            path_text(Path::new(name))
+        })();
+        drop(output);let _=fs::remove_file(&stage);result
+    }
+    pub fn document_path(&self,id:i64)->Result<PathBuf>{
+        let c=self.connect()?;let (root,rel):(i64,String)=c.query_row("SELECT root_id,relative FROM items WHERE id=?1 AND available=1 AND kind IN ('pdf','epub')",[id],|r|Ok((r.get(0)?,r.get(1)?)))?;
+        let (base,_)=self.get_root(root)?;let p=inside(&base,&rel)?;
+        if !p.is_file()||!matches!(kind(&p),Some(("pdf"|"epub",_))){return Err("Document unavailable".into());}
+        Ok(p)
     }
     pub fn items(&self)->Result<Vec<Item>>{
         let c=self.connect()?;let mut stmt=c.prepare("SELECT id,root_id,relative,kind,bytes,available,favorite,collection,note,position FROM items ORDER BY relative COLLATE NOCASE")?;
@@ -123,7 +162,8 @@ impl Library {
         let c=self.connect()?;let mut stmt=c.prepare("SELECT roots.path,items.relative,favorite,collection,note,position FROM items JOIN roots ON roots.id=items.root_id WHERE favorite=1 OR collection<>'' OR note<>'' OR position<>0")?;
         let rows=stmt.query_map([],|r|Ok(Annotation{root:r.get(0)?,relative:r.get(1)?,favorite:r.get(2)?,collection:r.get(3)?,note:r.get(4)?,position:r.get(5)?}))?;
         let items=rows.collect::<rusqlite::Result<Vec<_>>>()?;let count=items.len();
-        let bytes=serde_json::to_vec_pretty(&Backup{version:1,items})?;
+        let sha256=format!("{:x}",Sha256::digest(serde_json::to_vec(&items)?));
+        let bytes=serde_json::to_vec_pretty(&Backup{version:2,sha256,items})?;
         if bytes.len() as u64>MAX_BACKUP{return Err("Backup exceeds size limit".into());}
         let mut file=fs::OpenOptions::new().write(true).create_new(true).open(p)?;
         file.write_all(&bytes)?;file.sync_all()?;Ok(count)
@@ -131,7 +171,7 @@ impl Library {
     pub fn restore(&self,p:&Path)->Result<usize>{
         let mut bytes=Vec::new();fs::File::open(p)?.take(MAX_BACKUP+1).read_to_end(&mut bytes)?;
         if bytes.len() as u64>MAX_BACKUP{return Err("Backup exceeds size limit".into());}
-        let backup:Backup=serde_json::from_slice(&bytes)?;if backup.version!=1{return Err("Unsupported backup version".into());}
+        let backup:Backup=serde_json::from_slice(&bytes)?;if backup.version!=2||backup.sha256!=format!("{:x}",Sha256::digest(serde_json::to_vec(&backup.items)?)){return Err("Unsupported or damaged backup".into());}
         let mut c=self.connect()?;let tx=c.transaction()?;let mut count=0;
         for a in backup.items{
             if a.collection.chars().count()>80||a.note.chars().count()>8000||!a.position.is_finite()||!(0.0..=1e9).contains(&a.position){return Err("Invalid backup metadata".into());}
@@ -171,6 +211,7 @@ mod tests{
         assert!(lib.items().unwrap()[0].favorite);assert_eq!(lib.media(item.id,Some("bytes=0-2"),false).unwrap().data,b"fix");
         fs::remove_file(p).unwrap();lib.scan(id).unwrap();assert!(!lib.items().unwrap()[0].available);
         assert!(lib.items().unwrap()[0].favorite);assert!(lib.media(item.id,None,false).is_err());
+        let source=temp.join("import.pdf");fs::write(&source,b"synthetic").unwrap();assert_eq!(lib.import_file(id,&source).unwrap(),"import.pdf");assert!(lib.import_file(id,&source).is_err());assert_eq!(fs::read(&source).unwrap(),b"synthetic");assert_eq!(fs::read(base.join("Inbox/import.pdf")).unwrap(),b"synthetic");lib.scan(id).unwrap();let doc=lib.items().unwrap().into_iter().find(|i|i.kind=="pdf").unwrap();assert!(lib.document_path(doc.id).unwrap().ends_with("Inbox/import.pdf"));
         fs::remove_dir_all(temp).unwrap();
     }
 }

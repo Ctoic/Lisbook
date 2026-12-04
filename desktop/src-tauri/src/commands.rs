@@ -27,3 +27,13 @@ pub async fn choose_root(app:AppHandle,mode:String)->Cmd<Option<i64>>{
     let Some(p)=rfd::FileDialog::new().set_title("Restore metadata for existing indexed files").add_filter("JSON",&["json"]).pick_file()else{return Ok(None);};
     lib.restore(&p).map(Some).map_err(err)
 }).await}
+
+#[tauri::command] pub async fn import_media(app:AppHandle,id:i64)->Cmd<Option<String>>{work(app,move|lib|{
+    let Some(p)=rfd::FileDialog::new().set_title("Copy media into the managed Inbox").add_filter("Media",&["mp3","wav","m4a","m4b","ogg","flac","aac","opus","mp4","m4v","webm","mkv","pdf","epub"]).pick_file()else{return Ok(None);};
+    let name=lib.import_file(id,&p).map_err(err)?;
+    Ok(Some(name))
+}).await}
+#[tauri::command] pub async fn open_document(app:AppHandle,id:i64)->Cmd<()>{work(app,move|lib|{
+    let path=lib.document_path(id).map_err(err)?;
+    open::that(path).map_err(err)
+}).await}
