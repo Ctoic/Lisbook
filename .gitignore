@@ -12,3 +12,9 @@ desktop/frontend/
 desktop/src-tauri/target/
 desktop/src-tauri/icons/
 desktop-artifact/
+
+web-dist/
+mobile/app/src/main/assets/
+mobile/.gradle/
+mobile/app/build/
+mobile/local.properties/

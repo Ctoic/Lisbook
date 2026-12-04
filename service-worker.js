@@ -1,6 +1,6 @@
 "use strict";
-const CACHE="lisbook-shell-v1";
-const names=["index.html","workspace.html","library.html","explore.html","player.html","faq.html","about.html","contact.html","profile.html","scan.html","gd.html","pbd.html","fs.html","adventures.html","rdpd.html","pages/login.html","pages/signup.html","phase1.css","workspace.js","offline.js","library.js","library-store.js","explore.js","player.js","data/books.json"];
+const CACHE="lisbook-shell-v2";
+const names=["index.html","workspace.html","library.html","explore.html","player.html","faq.html","about.html","contact.html","profile.html","scan.html","gd.html","pbd.html","fs.html","adventures.html","rdpd.html","pages/login.html","pages/signup.html","phase1.css","workspace.js","offline.js","library.js","library-store.js","explore.js","player.js","data/books.json","reader.html","reader.js","web-reader.js","manifest.webmanifest","icons/icon-192.png","icons/icon-512.png","vendor/pdf.mjs","vendor/pdf.worker.mjs","vendor/PDFJS-LICENSE.txt"];
 const urls=new Set(names.map(p=>new URL(p,self.registration.scope).href));
 const home=new URL("index.html",self.registration.scope).href;
 self.addEventListener("install",event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll([...urls]);await self.skipWaiting();})()));

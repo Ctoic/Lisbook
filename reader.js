@@ -1,12 +1,10 @@
 "use strict";
 document.addEventListener("DOMContentLoaded",async()=>{
   const core=window.__TAURI__?.core;
-  if(!core)return;
   const el=id=>document.getElementById(id),status=el("reader-status"),canvas=el("reader-canvas");
   const raw=new URLSearchParams(location.search).get("id");
-  if(!raw||!/^[1-9]\d{0,14}$/.test(raw))return;
-  const id=Number(raw),invoke=(name,args={})=>core.invoke(name,args);
-  let count=0,index=0,pdf=null,book=null,busy=false;
+  const id=raw&&/^[1-9]\d{0,14}$/.test(raw)?Number(raw):null,invoke=(name,args={})=>core.invoke(name,args);
+  let count=0,index=0,pdf=null,epub=null,book=null,busy=false,videoUrl=null;
   const prev=el("reader-prev"),next=el("reader-next");
   function update(){prev.disabled=busy||index<=0;next.disabled=busy||index>=count-1;el("reader-page").textContent=count?(index+1)+" / "+count:"";}
   async function render(){
@@ -22,7 +20,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
         await page.render({canvas,canvasContext:canvas.getContext("2d"),viewport}).promise;
         canvas.hidden=false;
       }else{
-        const chapter=await invoke("epub_chapter",{id,index});
+        const chapter=epub?await epub.chapter(index):await invoke("epub_chapter",{id,index});
         el("chapter-title").textContent=chapter.title;el("chapter-text").textContent=chapter.text;
         el("reader-text").hidden=false;
       }
@@ -33,18 +31,19 @@ document.addEventListener("DOMContentLoaded",async()=>{
   prev.addEventListener("click",()=>{if(!busy&&index>0){index--;render();}});
   next.addEventListener("click",()=>{if(!busy&&index+1<count){index++;render();}});
   el("reader-default").addEventListener("click",()=>invoke("open_document",{id}).catch(e=>{status.textContent=String(e);}));
+  async function loadPdf(bytes){const lib=await import("./vendor/pdf.mjs");lib.GlobalWorkerOptions.workerSrc=new URL("./vendor/pdf.worker.mjs",location.href).href;const task=lib.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:true,enableXfa:false,useWasm:false,maxImageSize:16000000,canvasMaxAreaInBytes:64000000});pdf=await task.promise;count=pdf.numPages;}
+  el("reader-file").addEventListener("change",async()=>{const file=el("reader-file").files[0];if(!file||busy)return;busy=true;el("reader-file").disabled=true;const video=el("reader-video");try{if(pdf){await pdf.destroy();pdf=null;}epub=null;book=null;index=0;count=0;canvas.hidden=true;el("reader-text").hidden=true;el("reader-panel").hidden=true;video.pause();video.removeAttribute("src");video.load();video.hidden=true;if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=null;el("reader-title").textContent=file.name;status.textContent="Loading…";if(/\.pdf$/i.test(file.name)){if(file.size>32*1024*1024)throw Error("PDF exceeds 32 MiB.");await loadPdf(await file.arrayBuffer());}else if(/\.epub$/i.test(file.name)){epub=await window.LisbookWebReader.openEpub(file);count=epub.count;}else if(file.type.startsWith("video/")||/\.(mp4|mkv|webm|m4v)$/i.test(file.name)){videoUrl=URL.createObjectURL(file);video.src=videoUrl;video.hidden=false;status.textContent="Press Play. Codec support depends on the device.";return;}else throw Error("Unsupported file type.");book={relative:file.name};el("reader-default").hidden=true;el("reader-panel").hidden=false;busy=false;await render();}catch(e){status.textContent="Unable to open: "+String(e);}finally{busy=false;el("reader-file").disabled=false;}});
+  window.addEventListener("pagehide",()=>{if(pdf)pdf.destroy().catch(()=>{});if(videoUrl)URL.revokeObjectURL(videoUrl);});
+  if(!core||!id)return;
+  el("reader-local").hidden=true;
   try{
     book=(await invoke("library_items")).find(x=>x.id===id&&["pdf","epub"].includes(x.kind)&&x.available);
     if(!book)throw Error("Document not indexed or unavailable.");
     el("reader-title").textContent=book.relative;el("reader-panel").hidden=false;prev.disabled=next.disabled=true;
     if(book.kind==="pdf"){
-      const lib=await import("./vendor/pdf.mjs");
-      lib.GlobalWorkerOptions.workerSrc=new URL("./vendor/pdf.worker.mjs",location.href).href;
-      const bytes=await invoke("read_pdf",{id});
-      const task=lib.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:true,enableXfa:false,useWasm:false,maxImageSize:16000000,canvasMaxAreaInBytes:64000000});
-      pdf=await task.promise;count=pdf.numPages;
+      await loadPdf(await invoke("read_pdf",{id}));
     }else count=await invoke("epub_count",{id});
     await render();
   }catch(e){status.textContent="Integrated reader unavailable: "+String(e)+". Use the default viewer if available.";}
-  window.addEventListener("pagehide",()=>{if(pdf)pdf.destroy().catch(()=>{});});
+
 });
