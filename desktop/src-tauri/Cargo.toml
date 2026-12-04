@@ -26,3 +26,4 @@ windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Stor
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
+native-smoke = []

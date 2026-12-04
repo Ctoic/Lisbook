@@ -39,16 +39,40 @@ fn main() {
             media_response(ctx.app_handle().state::<library::Library>().inner(),request)
         })
         .setup(|app| {
+            #[cfg(feature="native-smoke")]
+            let smoke={
+                if std::env::var("GITHUB_ACTIONS").as_deref()!=Ok("true"){return Err("Smoke build is CI-only".into());}
+                let root=std::path::PathBuf::from(std::env::var("LISBOOK_SMOKE_ROOT")?);
+                let report=std::path::PathBuf::from(std::env::var("LISBOOK_SMOKE_REPORT")?);
+                (root,report)
+            };
+            #[cfg(not(feature="native-smoke"))]
             let db=app.path().app_data_dir()?.join("library.sqlite3");
+            #[cfg(feature="native-smoke")]
+            let db=smoke.1.with_extension("sqlite3");
             let library=library::Library::new(db)?;
+            #[cfg(feature="native-smoke")]
+            {let id=library.add_root(&smoke.0,"referenced")?;library.scan(id)?;}
             library.start_background();
             app.manage(library);
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+            #[cfg(not(feature="native-smoke"))]
+            let entry="index.html";
+            #[cfg(feature="native-smoke")]
+            let entry="workspace.html";
+            let builder=WebviewWindowBuilder::new(app, "main", WebviewUrl::App(entry.into()))
                 .title("Lisbook")
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(320.0, 480.0)
-                .on_navigation(allowed_navigation)
-                .build()?;
+                .on_navigation(allowed_navigation);
+            #[cfg(feature="native-smoke")]
+            let builder=builder.additional_browser_args("--autoplay-policy=no-user-gesture-required")
+                .initialization_script(include_str!("native_smoke.js"))
+                .on_document_title_changed(move |_window,title|{
+                    if title.starts_with("LISBOOK_SMOKE_PASS:")||title.starts_with("LISBOOK_SMOKE_FAIL:"){
+                        let _=std::fs::write(&smoke.1,title);
+                    }
+                });
+            builder.build()?;
             Ok(())
         })
         .run(tauri::generate_context!())

@@ -6,3 +6,5 @@ No stable tag or publication until all required evidence is recorded.
 - NSIS installer/uninstaller test with checksums; Microsoft WebView2 prerequisite documented. Code signing and SmartScreen review require an authorized signing identity/certificate; never bypass.
 - Confirm old exposed Gemini key revoked by owner, media rights, license notices and production hosting security headers.
 - Merge reviewed PRs only on exact green heads. Create stable release/tag only after these gates are satisfied. RC artifacts are not stable releases.
+
+CI-only native smoke uses a feature-gated test binary and temporary database, no CDP port. The production executable is rebuilt without the feature before packaging. Physical installed-binary playback remains a separate release gate.

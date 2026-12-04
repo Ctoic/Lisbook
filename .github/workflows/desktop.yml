@@ -35,13 +35,19 @@ jobs:
       - name: Native unit tests
         working-directory: desktop/src-tauri
         run: cargo test --locked
-      - name: Windows release-mode build
+      - name: Windows CI-only smoke build
         working-directory: desktop/src-tauri
-        run: cargo build --release --locked
+        run: cargo build --release --locked --features native-smoke
       - name: Install native smoke test dependency
         run: python -m pip install -r requirements-test.txt
       - name: Native Windows WebView2 playback and reader smoke
         run: python scripts/native_smoke.py
+      - name: Rebuild production binary without smoke feature
+        working-directory: desktop/src-tauri
+        run: |
+          Remove-Item target/release/lisbook.exe -Force
+          cargo build --release --locked
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path target/release/lisbook.exe)) { throw "Production build failed" }
       - name: Build unsigned NSIS release candidate installer
         shell: pwsh
         run: |

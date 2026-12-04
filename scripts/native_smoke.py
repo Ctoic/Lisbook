@@ -1,5 +1,5 @@
 """Exercise the compiled Windows app through its real WebView2 on an isolated CI runner.
-CDP is enabled only through the child process environment; no test bypass is shipped.
+The feature-gated smoke executable is never shipped; no remote debugging port is used.
 Do not run against a personal profile. The test creates only synthetic media.
 """
 import ctypes as C
@@ -49,64 +49,26 @@ def wait(predicate,seconds=40):
         time.sleep(.2)
     raise AssertionError("Timed out waiting for native state")
 def main():
-    if not os.getenv("GITHUB_ACTIONS"):raise RuntimeError("CI only; never seed a personal database")
-    db=pathlib.Path(os.environ["APPDATA"])/"org.lisbook.desktop"/"library.sqlite3"
-    if db.exists():raise RuntimeError("Existing database; refusing to modify it")
+    if os.getenv("GITHUB_ACTIONS")!="true":raise RuntimeError("CI-only smoke")
     with tempfile.TemporaryDirectory(prefix="lisbook-native-smoke-") as tmp:
-        root=pathlib.Path(tmp)/"media";root.mkdir();fixtures(root)
-        with socket.socket() as s:s.bind(("127.0.0.1",0));port=s.getsockname()[1]
-        env=os.environ.copy();env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"]=f"--remote-debugging-port={port} --remote-debugging-address=127.0.0.1"
+        folder=pathlib.Path(tmp);root=folder/"media";root.mkdir();fixtures(root)
+        report=folder/"report.txt"
+        env=os.environ.copy()
+        env["LISBOOK_SMOKE_ROOT"]=str(root)
+        env["LISBOOK_SMOKE_REPORT"]=str(report)
+        env["WEBVIEW2_USER_DATA_FOLDER"]=str(folder/"webview")
         process=subprocess.Popen([str(EXE)],env=env)
         try:
-            wait(db.exists)
-            # Seed only the isolated runner's database after schema initialization. Native picker still needs manual UX testing.
-            canonical="\\\\?\\"+str(root.resolve())
-            with sqlite3.connect(db,timeout=10) as conn:
-                conn.execute("INSERT INTO roots(path,mode,identity) VALUES(?,?,?)",(canonical,"referenced",identity(root)))
-                rootid=conn.execute("SELECT id FROM roots").fetchone()[0]
-            with sync_playwright() as p:
-                browser=None
-                end=time.monotonic()+45
-                while browser is None and time.monotonic()<end:
-                    try:browser=p.chromium.connect_over_cdp(f"http://127.0.0.1:{port}",timeout=2500)
-                    except Exception:time.sleep(.4)
-                assert browser is not None,"WebView2 CDP unavailable"
-                context=browser.contexts[0];wait(lambda:len(context.pages)>0)
-                page=context.pages[0];expect(page.locator("h1")).to_be_visible(timeout=20000)
-                external=[];errors=[]
-                page.on("request",lambda req:external.append(req.url) if req.url.startswith(("http:","https:")) and not any(req.url.startswith(s) for s in ("http://tauri.localhost/","https://tauri.localhost/","http://ipc.localhost/","https://ipc.localhost/","http://lisbook-media.localhost/","https://lisbook-media.localhost/")) else None)
-                page.on("pageerror",lambda e:errors.append(str(e)))
-                origin=page.url.rsplit("/",1)[0]
-                page.goto(origin+"/workspace.html")
-                expect(page.locator("#native-mode")).to_be_visible()
-                page.get_by_role("button",name="Scan folder").click()
-                expect(page.locator("#workspace-count")).to_contain_text("4 files",timeout=30000)
-                for name,selector in [("audio.wav","#native-audio"),("video.webm","#native-video")]:
-                    page.locator(".workspace-item").filter(has_text=name).get_by_role("button",name="Open player").click()
-                    media=page.locator(selector)
-                    wait(lambda:media.evaluate("(m)=>m.readyState>=2 && Number.isFinite(m.duration)"),40)
-                    media.evaluate("(m)=>m.play()")
-                    wait(lambda:media.evaluate("(m)=>m.currentTime>0.2"),15)
-                    media.evaluate("(m)=>{m.pause();m.currentTime=1;}")
-                    wait(lambda:media.evaluate("(m)=>!m.seeking && m.currentTime>=.9"))
-                    page.locator("#close-media").click()
-                    print("Native playback and seek passed:",name,flush=True)
-                for name in ["sample.pdf","sample.epub"]:
-                    page.locator(".workspace-item").filter(has_text=name).get_by_role("link",name="Read in Lisbook").click()
-                    expect(page.locator("#reader-status")).to_contain_text("Ready.",timeout=45000)
-                    if name.endswith(".pdf"):
-                        assert page.locator("#reader-canvas").evaluate("(c)=>c.width>0 && c.height>0 && c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4!==3 && v<100)")
-                    else:
-                        expect(page.locator("#chapter-text")).to_contain_text("Local knowledge.")
-                        expect(page.locator("#chapter-text")).not_to_contain_text("active content")
-                        page.locator("#reader-next").click();expect(page.locator("#chapter-title")).to_have_text("Second chapter")
-                    print("Native document reader passed:",name,flush=True)
-                    page.get_by_role("link",name="Back to workspace").click()
-                    expect(page.locator("#workspace-count")).to_contain_text("4 files")
-                assert not external,external
-                assert not errors,errors
-                print("Native WebView2 smoke passed; no external page requests observed",flush=True)
-                browser.close()
+            deadline=time.monotonic()+180
+            while time.monotonic()<deadline:
+                if report.exists():
+                    result=report.read_text(encoding="utf-8")
+                    if result.startswith("LISBOOK_SMOKE_PASS:"):
+                        print(result,flush=True);return
+                    if result.startswith("LISBOOK_SMOKE_FAIL:"):raise AssertionError(result)
+                if process.poll() is not None:raise AssertionError(f"Native smoke process exited: {process.returncode}")
+                time.sleep(.2)
+            raise AssertionError("Native WebView2 test timed out without report")
         finally:
             subprocess.run(["taskkill","/PID",str(process.pid),"/T","/F"],capture_output=True)
 if __name__=="__main__":main()
