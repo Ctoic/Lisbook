@@ -20,6 +20,9 @@ open = "=5.4.5"
 zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
 roxmltree = "=0.21.1"
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]

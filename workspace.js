@@ -104,7 +104,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   el("close-media").addEventListener("click",close);
   el("export-meta").addEventListener("click",()=>action(async()=>{const n=await invoke("export_metadata");say(n===null?"Export cancelled.":n+" metadata records exported.");}));
   el("restore-meta").addEventListener("click",()=>{if(confirm("Restore metadata for matching files? Existing notes and positions for those files will be replaced."))action(async()=>{const n=await invoke("restore_metadata");say(n===null?"Restore cancelled.":n+" metadata records restored.");});});
-  const poll=setInterval(()=>{if(!busy&&!document.hidden&&el("auto-scan").checked)action(async()=>{const latest=await invoke("library_roots");for(const root of latest.filter(r=>r.online))await invoke("library_scan",{id:root.id});say("Library checked for changes.");});},30000);
+  const poll=setInterval(()=>{if(!busy&&!document.hidden&&!selected)refresh().catch(()=>{});},5000);
   window.addEventListener("pagehide",()=>{clearInterval(poll);save(true);});
   refresh().catch(e=>say("Library unavailable: "+String(e)));
 });

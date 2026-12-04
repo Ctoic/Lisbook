@@ -40,7 +40,9 @@ fn main() {
         })
         .setup(|app| {
             let db=app.path().app_data_dir()?.join("library.sqlite3");
-            app.manage(library::Library::new(db)?);
+            let library=library::Library::new(db)?;
+            library.start_background();
+            app.manage(library);
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Lisbook")
                 .inner_size(1280.0, 800.0)

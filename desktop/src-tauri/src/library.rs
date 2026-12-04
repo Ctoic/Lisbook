@@ -21,6 +21,28 @@ fn linked(m:&fs::Metadata)->bool {
     #[cfg(windows)] { use std::os::windows::fs::MetadataExt; if m.file_attributes() & 0x400 != 0 {return true;} }
     false
 }
+// File identity is stable across ordinary same-volume renames. No content guessing.
+#[cfg(windows)]
+fn file_identity(p:&Path)->Result<String>{
+    use std::os::windows::{fs::OpenOptionsExt,io::AsRawHandle};
+    use windows_sys::Win32::Storage::FileSystem::{GetFileInformationByHandle,BY_HANDLE_FILE_INFORMATION,FILE_FLAG_BACKUP_SEMANTICS,FILE_FLAG_OPEN_REPARSE_POINT};
+    let handle=fs::OpenOptions::new().access_mode(0).custom_flags(FILE_FLAG_BACKUP_SEMANTICS|FILE_FLAG_OPEN_REPARSE_POINT).open(p)?;
+    let mut info:BY_HANDLE_FILE_INFORMATION=unsafe{std::mem::zeroed()};
+    // SAFETY: the file handle is live and info is writable for the duration of the call.
+    if unsafe{GetFileInformationByHandle(handle.as_raw_handle() as _,&mut info)}==0{return Err(std::io::Error::last_os_error().into());}
+    if info.dwFileAttributes&0x400!=0{return Err("Linked path".into());}
+    let index=((info.nFileIndexHigh as u64)<<32)|info.nFileIndexLow as u64;
+    if index==0{return Err("Filesystem did not provide a stable identity".into());}
+    Ok(format!("{:08x}:{:016x}",info.dwVolumeSerialNumber,index))
+}
+#[cfg(unix)]
+fn file_identity(p:&Path)->Result<String>{
+    use std::os::unix::fs::MetadataExt;
+    let m=fs::symlink_metadata(p)?;if linked(&m){return Err("Linked path".into());}
+    Ok(format!("{}:{}",m.dev(),m.ino()))
+}
+#[cfg(not(any(windows,unix)))]
+fn file_identity(_:&Path)->Result<String>{Err("Stable identity unavailable".into())}
 fn root_path(p:&Path)->Result<PathBuf>{
     let m=fs::symlink_metadata(p)?;
     if !m.is_dir()||linked(&m){return Err("Choose a regular folder, not a link".into());}
@@ -50,30 +72,40 @@ fn path_text(p:&Path)->Result<String>{Ok(p.to_str().ok_or("Non-Unicode path is n
 impl Library {
     pub fn new(db:PathBuf)->Result<Self>{
         fs::create_dir_all(db.parent().ok_or("Invalid database location")?)?;
-        let s=Self{db,writes:std::sync::Arc::new(std::sync::Mutex::new(()))};let c=s.connect()?;
+        let s=Self{db,writes:std::sync::Arc::new(std::sync::Mutex::new(()))};let mut c=s.connect()?;
         c.execute_batch("CREATE TABLE IF NOT EXISTS roots(id INTEGER PRIMARY KEY,path TEXT UNIQUE NOT NULL,mode TEXT NOT NULL CHECK(mode IN ('managed','referenced')));
-        CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY,root_id INTEGER NOT NULL REFERENCES roots(id),relative TEXT NOT NULL,kind TEXT NOT NULL,bytes INTEGER NOT NULL,mtime INTEGER NOT NULL,available INTEGER NOT NULL DEFAULT 1,favorite INTEGER NOT NULL DEFAULT 0,collection TEXT NOT NULL DEFAULT '',note TEXT NOT NULL DEFAULT '',position REAL NOT NULL DEFAULT 0, UNIQUE(root_id,relative)); PRAGMA user_version=1;")?;
+        CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY,root_id INTEGER NOT NULL REFERENCES roots(id),relative TEXT NOT NULL,kind TEXT NOT NULL,bytes INTEGER NOT NULL,mtime INTEGER NOT NULL,available INTEGER NOT NULL DEFAULT 1,favorite INTEGER NOT NULL DEFAULT 0,collection TEXT NOT NULL DEFAULT '',note TEXT NOT NULL DEFAULT '',position REAL NOT NULL DEFAULT 0, UNIQUE(root_id,relative));")?;
+        let version:i64=c.query_row("PRAGMA user_version",[],|r|r.get(0))?;
+        if version<2{let tx=c.transaction()?;tx.execute_batch("ALTER TABLE roots ADD COLUMN identity TEXT; ALTER TABLE items ADD COLUMN identity TEXT; CREATE INDEX IF NOT EXISTS item_identity ON items(root_id,identity); PRAGMA user_version=2;")?;tx.commit()?;}
+        if version>2{return Err("Unsupported library schema".into());}
         Ok(s)
     }
     fn connect(&self)->Result<Connection>{let c=Connection::open(&self.db)?;c.busy_timeout(std::time::Duration::from_secs(10))?;c.execute_batch("PRAGMA foreign_keys=ON;")?;Ok(c)}
     pub fn add_root(&self,p:&Path,mode:&str)->Result<i64>{
         let _lock=self.writes.lock().map_err(|_|"Library busy")?;
         if !["managed","referenced"].contains(&mode){return Err("Invalid storage mode".into());}
-        let base=root_path(p)?;let path=path_text(&base)?;let c=self.connect()?;
-        let existing:Option<(i64,String)>=c.query_row("SELECT id,mode FROM roots WHERE path=?1",[&path],|r|Ok((r.get(0)?,r.get(1)?))).optional()?;
-        if let Some((id,old))=existing {if old!=mode{return Err("Folder already registered in a different mode".into());}return Ok(id);}
+        let base=root_path(p)?;let path=path_text(&base)?;let identity=file_identity(&base)?;let c=self.connect()?;
+        let existing:Option<(i64,String,Option<String>)>=c.query_row("SELECT id,mode,identity FROM roots WHERE path=?1",[&path],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional()?;
+        if let Some((id,old,stored))=existing {if old!=mode{return Err("Folder already registered in a different mode".into());}if stored.as_ref().is_some_and(|x|x!=&identity){return Err("Different storage at this path; original library retained".into());}c.execute("UPDATE roots SET identity=?2 WHERE id=?1 AND identity IS NULL",params![id,identity])?;return Ok(id);}
         if mode=="managed"{initialize(&base)?;}
-        c.execute("INSERT INTO roots(path,mode) VALUES(?1,?2)",params![path,mode])?;
+        c.execute("INSERT INTO roots(path,mode,identity) VALUES(?1,?2,?3)",params![path,mode,identity])?;
         Ok(c.last_insert_rowid())
     }
+    pub fn start_background(&self){
+        let lib=self.clone();
+        std::thread::spawn(move||loop{
+            std::thread::sleep(std::time::Duration::from_secs(30));
+            if let Ok(roots)=lib.roots(){for r in roots.into_iter().filter(|r|r.online){let _=lib.scan(r.id);}}
+        });
+    }
     pub fn roots(&self)->Result<Vec<Root>>{
-        let c=self.connect()?;let mut stmt=c.prepare("SELECT id,path,mode FROM roots ORDER BY id")?;
-        let rows=stmt.query_map([],|r|{let path:String=r.get(1)?;Ok(Root{id:r.get(0)?,online:root_path(Path::new(&path)).ok().is_some_and(|p|p==Path::new(&path)),path,mode:r.get(2)?})})?;
+        let c=self.connect()?;let mut stmt=c.prepare("SELECT id,path,mode,identity FROM roots ORDER BY id")?;
+        let rows=stmt.query_map([],|r|{let path:String=r.get(1)?;let identity:Option<String>=r.get(3)?;Ok(Root{id:r.get(0)?,online:identity.is_some_and(|key|root_path(Path::new(&path)).ok().is_some_and(|p|p==Path::new(&path)&&file_identity(&p).ok().as_ref()==Some(&key))),path,mode:r.get(2)?})})?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
     fn get_root(&self,id:i64)->Result<(PathBuf,String)>{
-        let c=self.connect()?;let (path,mode):(String,String)=c.query_row("SELECT path,mode FROM roots WHERE id=?1",[id],|r|Ok((r.get(0)?,r.get(1)?)))?;
-        let stored=PathBuf::from(path);let base=root_path(&stored)?;if base!=stored{return Err("Library path changed; no access granted".into());}Ok((base,mode))
+        let c=self.connect()?;let (path,mode,identity):(String,String,Option<String>)=c.query_row("SELECT path,mode,identity FROM roots WHERE id=?1",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
+        let stored=PathBuf::from(path);let base=root_path(&stored)?;if base!=stored||identity.as_ref()!=Some(&file_identity(&base)?){return Err("Library disconnected or must be reauthorized with the folder picker".into());}Ok((base,mode))
     }
     pub fn scan(&self,id:i64)->Result<usize>{
         let _lock=self.writes.lock().map_err(|_|"Library busy")?;
@@ -84,15 +116,24 @@ impl Library {
                 if entry.file_name()==".lisbook"{continue;}
                 let p=entry.path();let m=fs::symlink_metadata(&p)?;if linked(&m){continue;}
                 let rel=path_text(p.strip_prefix(&base)?)?.replace('\\',"/");inside(&base,&rel)?;
-                if m.is_dir(){dirs.push(p);}else if m.is_file(){if let Some((k,_))=kind(&p){records.push((rel,k,m.len() as i64,modified(&m)));}}
+                if m.is_dir(){dirs.push(p);}else if m.is_file(){if let Some((k,_))=kind(&p){records.push((rel,k,m.len() as i64,modified(&m),file_identity(&p).ok()));}}
             }
         }
         // No database mutation until a complete successful scan.
         let mut c=self.connect()?;let tx=c.transaction()?;
-        tx.execute_batch("CREATE TEMP TABLE scanned_paths(relative TEXT PRIMARY KEY);")?;
-        for (rel,k,bytes,mtime) in &records {
-            tx.execute("INSERT INTO scanned_paths VALUES(?1)",[rel])?;
-            tx.execute("INSERT INTO items(root_id,relative,kind,bytes,mtime) VALUES(?1,?2,?3,?4,?5) ON CONFLICT(root_id,relative) DO UPDATE SET kind=excluded.kind,bytes=excluded.bytes,mtime=excluded.mtime,available=1 WHERE items.available=0 OR items.kind<>excluded.kind OR items.bytes<>excluded.bytes OR items.mtime<>excluded.mtime",params![id,rel,k,bytes,mtime])?;
+        tx.execute_batch("CREATE TEMP TABLE scanned_paths(relative TEXT PRIMARY KEY, identity TEXT);")?;
+        for (rel,_,_,_,identity) in &records{tx.execute("INSERT INTO scanned_paths VALUES(?1,?2)",params![rel,identity])?;}
+        tx.execute_batch("CREATE INDEX scanned_identity ON scanned_paths(identity);")?;
+        for (rel,k,bytes,mtime,identity) in &records {
+            // Only reconcile a unique old identity, same size and mtime, with a unique new path.
+            // Ambiguous hard links, copies or changed files retain the old missing row.
+            if let Some(key)=identity{
+                let existing:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM items WHERE root_id=?1 AND relative=?2)",params![id,rel],|r|r.get(0))?;
+                if !existing{
+                    tx.execute("UPDATE items SET relative=?2,available=1 WHERE root_id=?1 AND identity=?3 AND bytes=?4 AND mtime=?5 AND NOT EXISTS(SELECT 1 FROM scanned_paths WHERE relative=items.relative) AND (SELECT COUNT(*) FROM items WHERE root_id=?1 AND identity=?3)=1 AND (SELECT COUNT(*) FROM scanned_paths WHERE identity=?3)=1",params![id,rel,key,bytes,mtime])?;
+                }
+            }
+            tx.execute("INSERT INTO items(root_id,relative,kind,bytes,mtime,identity) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(root_id,relative) DO UPDATE SET kind=excluded.kind,bytes=excluded.bytes,mtime=excluded.mtime,identity=excluded.identity,available=1 WHERE items.available=0 OR items.kind<>excluded.kind OR items.bytes<>excluded.bytes OR items.mtime<>excluded.mtime OR items.identity IS NOT excluded.identity",params![id,rel,k,bytes,mtime,identity])?;
         }
         tx.execute("UPDATE items SET available=0 WHERE root_id=?1 AND available=1 AND NOT EXISTS(SELECT 1 FROM scanned_paths WHERE relative=items.relative)",[id])?;
         tx.commit()?;Ok(records.len())
@@ -210,7 +251,11 @@ mod tests{
         let backup=temp.join("backup.json");assert_eq!(lib.export(&backup).unwrap(),1);assert!(lib.export(&backup).is_err());
         lib.annotate(item.id,false,"","").unwrap();assert_eq!(lib.restore(&backup).unwrap(),1);
         assert!(lib.items().unwrap()[0].favorite);assert_eq!(lib.media(item.id,Some("bytes=0-2"),false).unwrap().data,b"fix");
-        fs::remove_file(p).unwrap();lib.scan(id).unwrap();assert!(!lib.items().unwrap()[0].available);
+        let moved=base.join("Audiobooks/Renamed.wav");fs::rename(&p,&moved).unwrap();lib.scan(id).unwrap();
+        let renamed=lib.items().unwrap();assert_eq!(renamed.len(),1);assert_eq!(renamed[0].id,item.id);assert_eq!(renamed[0].note,"note");assert_eq!(renamed[0].position,12.0);
+        let disconnected=temp.join("disconnected");fs::rename(&base,&disconnected).unwrap();assert!(!lib.roots().unwrap()[0].online);assert!(lib.scan(id).is_err());assert!(lib.items().unwrap()[0].favorite);fs::rename(&disconnected,&base).unwrap();assert!(lib.roots().unwrap()[0].online);
+        let broken=temp.join("broken.json");let mut value:serde_json::Value=serde_json::from_slice(&fs::read(&backup).unwrap()).unwrap();value["items"][0]["note"]=serde_json::json!("tampered");fs::write(&broken,serde_json::to_vec(&value).unwrap()).unwrap();assert!(lib.restore(&broken).is_err());
+        fs::remove_file(moved).unwrap();lib.scan(id).unwrap();assert!(!lib.items().unwrap()[0].available);
         assert!(lib.items().unwrap()[0].favorite);assert!(lib.media(item.id,None,false).is_err());
         let source=temp.join("import.pdf");fs::write(&source,b"synthetic").unwrap();assert_eq!(lib.import_file(id,&source).unwrap(),"import.pdf");assert!(lib.import_file(id,&source).is_err());assert_eq!(fs::read(&source).unwrap(),b"synthetic");assert_eq!(fs::read(base.join("Inbox/import.pdf")).unwrap(),b"synthetic");lib.scan(id).unwrap();let doc=lib.items().unwrap().into_iter().find(|i|i.kind=="pdf").unwrap();assert!(lib.document_path(doc.id).unwrap().ends_with("Inbox/import.pdf"));
         fs::remove_dir_all(temp).unwrap();
