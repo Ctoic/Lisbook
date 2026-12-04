@@ -20,3 +20,16 @@ jobs:
           for file in *.js; do
             node --check "$file" || exit 1
           done
+  browser-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned browser test dependency
+        run: python3 -m venv .venv && .venv/bin/python -m pip install -r requirements-test.txt
+      - name: Install Chromium
+        run: .venv/bin/python -m playwright install --with-deps chromium
+      - name: Browser and responsive checks
+        run: .venv/bin/python scripts/browser_test.py

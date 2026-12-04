@@ -1,2 +1,18 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Catalogue | Lisbook</title><link rel="stylesheet" href="phase1.css"><script src="explore.js" defer></script></head><body><header><a href="index.html">Lisbook</a><nav><a href="explore.html">Catalogue</a> <a href="player.html">Local player</a></nav></header><main><h1>Catalogue</h1><p class="notice">Book information only. Audio recordings are unavailable while provenance and distribution rights are reviewed. You can play your own authorized audio files in the local player.</p><label for="search">Search title or author</label><input id="search" type="search"><label for="genre">Genre</label><select id="genre"><option value="">All genres</option></select><p id="status" role="status">Loading catalogue…</p><section id="book-container" aria-label="Books"></section></main></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Catalogue | Lisbook</title>
+  <link rel="stylesheet" href="phase1.css">
+  <script src="explore.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header><a class="brand" href="index.html">Lisbook</a><nav aria-label="Main navigation"><a href="explore.html">Catalogue</a><a href="player.html">Local player</a><a href="about.html">About</a><a href="faq.html">Help</a></nav></header>
+  <main id="main"><h1>Catalogue</h1><p class="notice">Book information only. Audio recordings are unavailable while provenance and distribution rights are reviewed. Play your own authorized files in the local player.</p><label for="search">Search title or author</label><input id="search" type="search"><label for="genre">Genre</label><select id="genre"><option value="">All genres</option></select><p id="status" role="status">Loading catalogue…</p><section id="book-container" aria-label="Books"></section></main>
+  <footer><p>Lisbook — local-first audiobook safety baseline. <a href="about.html">Credits and license</a></p></footer>
+</body>
+</html>

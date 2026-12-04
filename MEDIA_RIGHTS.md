@@ -1,7 +1,7 @@
 # Media provenance and distribution
 
-The MIT license applies to software and does not establish rights to recordings or cover artwork. The 35 previously bundled audio files are removed from the Phase 1 tree pending proof of provenance and redistribution permission; legacy pages explicitly mark recordings unavailable. The prior public Git history and upstream fork network are unchanged. Removing files from the current tree is not a takedown of historical copies.
+The MIT license covers software, not necessarily audio recordings or cover artwork. The 35 audio files and all 20 images from the original tree are removed from the Phase 1 working tree pending evidence of provenance and redistribution rights. This is a precautionary quarantine, not a legal determination that each file is infringing. Historical commits and upstream copies remain unchanged.
 
-Before adding a recording, document title, author, narrator, source URL, exact recording license, permitted territories, attribution and evidence. Do not assume a public-domain text makes its recording public domain. Catalogue cards do not use the old cover art; legacy images remain in the repository and require separate review. For private use, the local player accepts user-authorized files without uploading them.
+Before adding a recording or image, document work title, author, narrator or illustrator where applicable, source URL, exact license, permitted territories, attribution, and evidence of permission. A public-domain text does not establish the status of a particular recording, translation or cover. The current catalogue contains metadata only. Local playback uses user-authorized audio without uploading.
 
-Potential sources for future validation: LibriVox and Project Gutenberg; verify each edition and recording individually.
+Possible future sources: LibriVox, Project Gutenberg. Verify each edition and recording separately.

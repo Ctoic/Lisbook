@@ -21,5 +21,5 @@ document.addEventListener("DOMContentLoaded", () => {
   speed.addEventListener("change", () => { audio.playbackRate = Number(speed.value); });
   audio.addEventListener("ended", () => { if (index+1 < playlist.length) select(index+1,true); });
   audio.addEventListener("error", () => { if (url) status.textContent = "This audio format may not be supported by your browser."; });
-  window.addEventListener("pagehide", release);
+  window.addEventListener("pagehide", (event) => { if (!event.persisted) release(); else audio.pause(); });
 });
