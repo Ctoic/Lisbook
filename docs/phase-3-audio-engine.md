@@ -1,6 +1,6 @@
 # Phase 3 — Audio engine
 
-Status: preparation; integration depends on the successful Phase 2 gate.
+Status: active development; Phase 2 merged.
 
 ## Objective
 Make listening to authorized local audio files reliable and comfortable, preserving the approved Quiet Knowledge UI, strict CSP and no runtime third-party dependencies. No accounts, uploads, external services or unlicensed media.
@@ -19,4 +19,7 @@ No PDF/EPUB reader, permanent media library, transcription, AI, sync or Android 
 Each feature needs regression coverage, clear empty/error states and accurate user-facing copy. CI on the exact reviewed head must pass before merging. No production release implied.
 
 ## Initial implementation
-03.01 first slice: explicit playback state display, elapsed/total time, bounded rewind 15s and forward 30s, native controls preserved, regression checks on synthetic WAV. Validation pending. Queue editing, resume and comfort features remain pending.
+03.01 first slice: explicit playback state display, elapsed/total time, bounded rewind 15s and forward 30s, native controls preserved, regression checks on synthetic WAV. Initial push validation passed.
+
+## 03.02 / 03.03 implementation
+Queue replacement preserves selection order, skips exact metadata duplicates and unsupported types, supports moving the current item up/down without interrupting playback, removing and clearing. Progress and speed are stored only in localStorage, capped at 100 entries, keyed by filename/size/modification date (not a cryptographic fingerprint). Re-select the same file to resume; no file content or durable file handles are stored. Collisions are possible for distinct files with identical metadata. Saving can be disabled and cleared. Storage errors do not prevent playback. Browser regressions use generated WAV and stable temporary files; validation pending. Sleep timer and Media Session remain pending.
