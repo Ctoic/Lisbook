@@ -29,7 +29,7 @@ def wait_until(predicate, timeout=10):
         sleep(0.05)
     raise AssertionError("Timed out waiting for browser media state")
 
-server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(ROOT)))
+server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(ROOT / "web-dist" if (ROOT / "web-dist/index.html").is_file() else ROOT)))
 thread = Thread(target=server.serve_forever, daemon=True)
 thread.start()
 base = f"http://127.0.0.1:{server.server_port}"

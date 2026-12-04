@@ -51,3 +51,5 @@ The desktop workspace provides managed or referenced folders, explicit verified 
 
 ### Windows release candidate
 CI builds a per-user NSIS installer for Windows x64, requiring an installed Microsoft Edge WebView2 Runtime. The build is unsigned and experimental; do not bypass OS security. Uninstall removes only application files and shortcuts, never the library or app-data database. See the release checklist before distributing.
+### Web and Android RC
+Build the public asset allowlist with `npm ci --prefix desktop --ignore-scripts --omit=optional` then `node scripts/build_web.cjs`. Serve `web-dist/` over HTTPS. Vercel build settings are in vercel.json. Browser/mobile readers open local files without uploads; PWA offline cache opt-in. Android APK uses an embedded WebView, no internet permission; see mobile/README.md. Mobile linked-folder indexing and background playback are not in this increment.

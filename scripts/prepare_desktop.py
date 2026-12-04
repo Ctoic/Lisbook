@@ -58,6 +58,14 @@ def prepare():
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src,dst)
         manifest[name]=hashlib.sha256(dst.read_bytes()).hexdigest()
+    # Desktop does not install as a PWA, but shared manifest stays valid.
+    for size in (192,512):
+        raw=(b"\0"+bytes((143,209,79,255))*size)*size
+        png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b"")
+        name=f"icons/icon-{size}.png"
+        (DEST/name).parent.mkdir(exist_ok=True)
+        (DEST/name).write_bytes(png)
+        manifest[name]=hashlib.sha256(png).hexdigest()
     (DEST / "asset-manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     icon()
     print(f"Staged {len(manifest)} explicitly allowed assets")

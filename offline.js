@@ -2,7 +2,7 @@
 document.addEventListener("DOMContentLoaded",()=>{
   const enable=document.getElementById("offline-enable"),disable=document.getElementById("offline-disable"),status=document.getElementById("offline-status");
   if(!enable||!disable||!status)return;
-  if(window.__TAURI__?.core){enable.hidden=disable.hidden=true;status.textContent="Desktop resources are already bundled.";return;}
+  if(window.__TAURI__?.core||navigator.userAgent.includes("LisbookAndroid/")){enable.hidden=disable.hidden=true;status.textContent="Application resources are already bundled.";return;}
   if(!("serviceWorker" in navigator)||!window.isSecureContext){enable.disabled=disable.disabled=true;status.textContent="Offline cache needs a supported browser and secure connection.";return;}
   function waitActive(reg){
     return new Promise((resolve,reject)=>{

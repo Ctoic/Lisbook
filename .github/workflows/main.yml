@@ -31,6 +31,10 @@ jobs:
         run: python3 -m venv .venv && .venv/bin/python -m pip install -r requirements-test.txt
       - name: Install Chromium
         run: .venv/bin/python -m playwright install --with-deps chromium
+      - name: Build exact public assets
+        run: |
+          npm ci --prefix desktop --ignore-scripts --omit=optional --no-fund --no-audit
+          node scripts/build_web.cjs
       - name: Browser and responsive checks
         run: .venv/bin/python scripts/browser_test.py
       - name: Save visual review screenshots

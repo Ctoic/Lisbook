@@ -6,7 +6,7 @@ from prepare_desktop import ASSETS, DEST, ROOT, prepare
 
 prepare()
 manifest = json.loads((DEST / "asset-manifest.json").read_text())
-vendor_assets={"vendor/pdf.mjs","vendor/pdf.worker.mjs","vendor/PDFJS-LICENSE.txt"}
+vendor_assets={"vendor/pdf.mjs","vendor/pdf.worker.mjs","vendor/PDFJS-LICENSE.txt","icons/icon-192.png","icons/icon-512.png"}
 assert set(manifest) == set(ASSETS) | vendor_assets
 assert {p.relative_to(DEST).as_posix() for p in DEST.rglob("*") if p.is_file()} == set(ASSETS) | vendor_assets | {"asset-manifest.json"}
 for name, digest in manifest.items():
