@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'org.lisbook.mobile'
     compileSdk 35
-    defaultConfig { applicationId 'org.lisbook.mobile'; minSdk 26; targetSdk 35; versionCode 15; versionName '1.0.0-rc.15'; testInstrumentationRunner 'org.lisbook.mobile.NativeSmoke' }
+    defaultConfig { applicationId 'org.lisbook.mobile'; minSdk 26; targetSdk 35; versionCode 16; versionName '1.0.0-rc.16'; testInstrumentationRunner 'org.lisbook.mobile.NativeSmoke' }
     buildFeatures { buildConfig true }
     defaultConfig {
         def revision = (System.getenv("GITHUB_SHA") ?: "local").take(7)

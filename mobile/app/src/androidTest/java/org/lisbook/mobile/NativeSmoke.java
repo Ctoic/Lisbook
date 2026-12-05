@@ -52,6 +52,7 @@ public final class NativeSmoke extends Instrumentation {
             }
             require(!DownloadStore.valid("../secret"),"reject traversal");
             require(!EbookCatalog.filename("../x.pdf")&&!EbookCatalog.id("../x"),"ebook path validation");
+            require(LibriVox.listedChapters(new LibriVox.Book(new org.json.JSONObject().put("id","123").put("title","Empty"))).isEmpty(),"exclude empty audio metadata");
             require(EbookArt.url("valid_item").equals("https://archive.org/services/img/valid_item")&&EbookArt.url("../x").isEmpty(),"ebook thumbnail URL");
             require(!EbookArt.cache(c,"valid_item").getParentFile().equals(new File(c.getCacheDir(),"book-art")),"separate image namespaces");
             org.json.JSONObject openItem=new org.json.JSONObject().put("metadata",new org.json.JSONObject().put("mediatype","texts").put("licenseurl","https://creativecommons.org/publicdomain/mark/1.0/")).put("files",new org.json.JSONArray().put(new org.json.JSONObject().put("name","sample.pdf").put("format","Text PDF").put("size",100)));
@@ -95,7 +96,7 @@ public final class NativeSmoke extends Instrumentation {
             int paused=latest.get().getIntExtra("position",0);
             require(paused>0,"nonzero resume position");
             require(AudioService.validSpeed(1.25f)&&!AudioService.validSpeed(Float.NaN),"speed allowlist");
-            Activity playerScreen=startActivitySync(new Intent(c,PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(playerScreen,"lisbook.");visibleText(playerScreen,"Minuterie");Thread.sleep(350);capture(c,playerScreen,"mobile-full-player");runOnMainSync(playerScreen::finish);waitForIdleSync();
+            Activity playerScreen=startActivitySync(new Intent(c,PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(playerScreen,"lisbook.");visibleText(playerScreen,"Minuterie");runOnMainSync(()->{android.view.ViewGroup root=(android.view.ViewGroup)playerScreen.getWindow().getDecorView();java.util.ArrayList<android.view.View> matches=new java.util.ArrayList<>();root.findViewsWithText(matches,"Commandes secondaires",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);require(!matches.isEmpty(),"secondary controls");android.view.ViewGroup row=(android.view.ViewGroup)matches.get(0);require(row.getChildCount()==4,"four secondary controls");int height=row.getChildAt(0).getMeasuredHeight();require(height>0,"nonzero control height");for(int k=1;k<4;k++)require(row.getChildAt(k).getMeasuredHeight()==height,"equal control heights");});Thread.sleep(350);capture(c,playerScreen,"mobile-full-player");runOnMainSync(playerScreen::finish);waitForIdleSync();
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.SPEED).putExtra("speed",1.25f)));
             waitFor(()->latest.get()!=null&&latest.get().getFloatExtra("speed",0)==1.25f&&"Paused".equals(latest.get().getStringExtra("state")),"speed change while paused");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.TIMER).putExtra("minutes",15)));

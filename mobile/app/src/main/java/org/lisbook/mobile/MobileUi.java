@@ -102,6 +102,7 @@ final class MobileUi {
                 case "more":c.drawCircle(12,5,1,p);c.drawCircle(12,12,1,p);c.drawCircle(12,19,1,p);break;
                 case "grid":c.drawRoundRect(3,3,10,10,1,1,p);c.drawRoundRect(14,3,21,10,1,1,p);c.drawRoundRect(3,14,10,21,1,1,p);c.drawRoundRect(14,14,21,21,1,1,p);break;
                 case "list":for(int j=5;j<=19;j+=7){c.drawCircle(4,j,1,p);line(c,8,j,21,j);}break;
+                case "speed":c.drawCircle(12,12,9,p);path(c,7,15,12,12,17,7);break;
                 case "moon":{Path m=new Path();m.moveTo(12,3);m.cubicTo(5,3,1,11,5,17);m.cubicTo(9,24,20,21,22,13);m.cubicTo(12,19,7,10,12,3);c.drawPath(m,p);break;}
                 case "down":path(c,5,9,12,16,19,9);break;
                 case "chevron":path(c,9,6,15,12,9,18);break;

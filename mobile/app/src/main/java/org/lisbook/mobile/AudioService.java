@@ -59,14 +59,14 @@ public final class AudioService extends Service {
         if(OPEN.equals(action)){
             Uri uri=intent.getData();
             if(uri==null||(!"content".equals(uri.getScheme())&&!"https".equals(uri.getScheme()))){stop();return START_NOT_STICKY;}
-            save();releasePlayer();source=uri;bookId=intent.getStringExtra("book_id");coverUrl=intent.getStringExtra("cover_url");if(bookId==null)bookId="";if(coverUrl==null)coverUrl="";if(DownloadStore.AUTHORITY.equals(uri.getAuthority())&&uri.getPathSegments().size()==2)bookId=uri.getPathSegments().get(0);title=intent.getStringExtra("title");if(title==null||title.isEmpty())title="Audiobook";
+            save();releasePlayer();source=uri;bookId=intent.getStringExtra("book_id");coverUrl=intent.getStringExtra("cover_url");if(bookId==null)bookId="";if(coverUrl==null)coverUrl="";if(DownloadStore.AUTHORITY.equals(uri.getAuthority())&&uri.getPathSegments().size()==2){bookId=uri.getPathSegments().get(0);for(org.json.JSONObject o:new DownloadStore(this).list())if(bookId.equals(o.optString("book"))){coverUrl=o.optString("cover");break;}}title=intent.getStringExtra("title");if(title==null||title.isEmpty())title="Audiobook";
             state="Loading";session.setActive(true);foreground=true;startForeground(ID,notification());publish(true);
             try{
                 MediaPlayer p=new MediaPlayer();player=p;
                 p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
                 p.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
                 if("https".equals(uri.getScheme()))p.setDataSource(this,Uri.parse(LibriVox.audioUrl(uri.toString()).toString()),java.util.Collections.singletonMap("android-allow-cross-domain-redirect","0"));else p.setDataSource(this,uri);
-                p.setOnPreparedListener(mp->{if(player!=mp)return;ready=true;new ReadingState(this).opened(source,title);int pos=getSharedPreferences("audio-progress",MODE_PRIVATE).getInt(source.toString(),0);if(pos>0&&pos<mp.getDuration())mp.seekTo(pos);play();});
+                p.setOnPreparedListener(mp->{if(player!=mp)return;ready=true;new ReadingState(this).opened(source,title,bookId,coverUrl);int pos=getSharedPreferences("audio-progress",MODE_PRIVATE).getInt(source.toString(),0);if(pos>0&&pos<mp.getDuration())mp.seekTo(pos);play();});
                 p.setOnCompletionListener(mp->{if(player!=mp)return;getSharedPreferences("audio-progress",MODE_PRIVATE).edit().remove(source.toString()).apply();ready=false;stop();});
                 p.setOnErrorListener((mp,a,b)->{if(player==mp){state="Unable to play this file";publish(false);stop();}return true;});
                 p.prepareAsync();

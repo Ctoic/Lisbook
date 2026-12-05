@@ -21,7 +21,7 @@ final class LibriVox {
             language=clean(b.optString("language","Unknown"),60);duration=clean(b.optString("totaltime",""),30);
             JSONArray authors=b.optJSONArray("authors");List<String> names=new ArrayList<>();
             if(authors!=null)for(int i=0;i<Math.min(authors.length(),10);i++){JSONObject a=authors.optJSONObject(i);if(a!=null)names.add(clean(a.optString("first_name")+" "+a.optString("last_name"),120).trim());}
-            cover=CoverArt.choose(b.optString("coverart_thumbnail",""),b.optString("coverart_jpg",""));archive=b.optString("url_iarchive");author=names.isEmpty()?"Unknown author":String.join(", ",names);sections=b.optJSONArray("sections");
+            archive=b.optString("url_iarchive");String officialCover=CoverArt.choose(b.optString("coverart_thumbnail",""),b.optString("coverart_jpg",""));String aid=archiveId(archive);cover=officialCover.isEmpty()&&aid!=null?"https://archive.org/services/img/"+aid:officialCover;author=names.isEmpty()?"Unknown author":String.join(", ",names);sections=b.optJSONArray("sections");
         }
     }
     static final class Chapter {
@@ -52,7 +52,7 @@ final class LibriVox {
         long delay=3500-(android.os.SystemClock.elapsedRealtime()-lastRequest);if(lastRequest!=0&&delay>0)Thread.sleep(delay);
         Uri.Builder b=Uri.parse(API).buildUpon().appendQueryParameter("format","json").appendQueryParameter("coverart","1").appendQueryParameter("limit",id==null?String.valueOf(PAGE):"1");
         if(id!=null){if(!id.matches("[1-9][0-9]{0,9}"))throw new IOException("Invalid ID");b.appendQueryParameter("id",id).appendQueryParameter("extended","1");}
-        else{b.appendQueryParameter("offset",String.valueOf(Math.max(0,Math.min(offset,10000)))).appendQueryParameter("sort_order","asc");if(!query.isEmpty()){if(!Arrays.asList("title","author","genre").contains(field)||query.length()>100)throw new IOException("Invalid search");b.appendQueryParameter(field,query);}}
+        else{b.appendQueryParameter("extended","1");b.appendQueryParameter("offset",String.valueOf(Math.max(0,Math.min(offset,10000)))).appendQueryParameter("sort_order","asc");if(!query.isEmpty()){if(!Arrays.asList("title","author","genre").contains(field)||query.length()>100)throw new IOException("Invalid search");b.appendQueryParameter(field,query);}}
         lastRequest=android.os.SystemClock.elapsedRealtime();
         HttpsURLConnection c=connect(new URI(b.build().toString()));
         try{
@@ -70,6 +70,15 @@ final class LibriVox {
             java.util.regex.Matcher m=java.util.regex.Pattern.compile("^/(?:details|download)/([A-Za-z0-9_.-]{1,180})/?$").matcher(u.getPath());return m.matches()&&!m.group(1).equals(".")&&!m.group(1).equals("..")?m.group(1):null;
         }catch(Exception e){return null;}
     }
+    static List<Chapter> listedChapters(Book book){List<Chapter> out=new ArrayList<>();if(book.sections!=null)for(int i=0;i<Math.min(1000,book.sections.length());i++)try{out.add(new Chapter(book,book.sections.getJSONObject(i),i));}catch(Exception ignored){}return out;}
+    /** Publish only books with a positively checked audio endpoint. No speculative availability. */
+    static List<Book> available(List<Book> raw)throws InterruptedException{
+        java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(5);try{
+            List<java.util.concurrent.Callable<Boolean>> tasks=new ArrayList<>();for(Book b:raw)tasks.add(()->{List<Chapter> tracks=listedChapters(b);for(int i=0;i<Math.min(2,tracks.size());i++)if(probe(tracks.get(i).url))return true;return false;});
+            List<java.util.concurrent.Future<Boolean>> results=pool.invokeAll(tasks,18,java.util.concurrent.TimeUnit.SECONDS);List<Book> confirmed=new ArrayList<>();for(int i=0;i<results.size();i++)try{if(results.get(i).get())confirmed.add(raw.get(i));}catch(java.util.concurrent.ExecutionException|java.util.concurrent.CancellationException ignored){}return confirmed;
+        }finally{pool.shutdownNow();}
+    }
+    static boolean probe(String raw){try{URI u=audioUrl(raw);for(int hop=0;hop<4&&!Thread.currentThread().isInterrupted();hop++){HttpsURLConnection c=connect(u);c.setConnectTimeout(3500);c.setReadTimeout(3500);try{c.setRequestMethod("HEAD");int code=c.getResponseCode();if(code>=300&&code<400){String loc=c.getHeaderField("Location");if(loc==null)return false;u=audioUrl(u.resolve(loc).toString());continue;}String type=c.getContentType();return (code==200||code==206)&&c.getContentLengthLong()!=0&&(type==null||type.toLowerCase(Locale.ROOT).startsWith("audio/")||type.toLowerCase(Locale.ROOT).startsWith("application/octet-stream"));}finally{c.disconnect();}}}catch(Exception ignored){}return false;}
     static List<Chapter> chapters(Book book)throws Exception{
         List<Chapter> out=new ArrayList<>();
         if(book.sections!=null)for(int i=0;i<Math.min(1000,book.sections.length());i++)try{out.add(new Chapter(book,book.sections.getJSONObject(i),i));}catch(Exception ignored){}
