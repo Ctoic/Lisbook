@@ -69,10 +69,10 @@ public final class NativeSmoke extends Instrumentation {
             wav(new File(c.getCacheDir(),"smoke.wav"));
             IntentFilter filter=new IntentFilter(AudioService.STATE);
             if(Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null);registered=true;
-            activity=startActivitySync(new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(activity,"Find your next listen.");visibleText(activity,"Discover audiobooks");visibleText(activity,"Home, selected");Thread.sleep(500);capture(c,"mobile-home");
+            activity=startActivitySync(new Intent(c,MainActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
+            visibleText(activity,"Lire, écouter");visibleText(activity,"Explorer le catalogue");visibleText(activity,"Home, selected");Thread.sleep(500);capture(c,"mobile-home");
             Activity lib=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("tab","Library").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(lib,"My library");visibleText(lib,"Library, selected");Thread.sleep(1200);visibleText(lib,"Offline regression book");capture(c,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
+            visibleText(lib,"Ma bibliothèque");visibleText(lib,"Library, selected");Thread.sleep(1200);visibleText(lib,"Offline regression book");capture(c,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
             Activity discover=startActivitySync(new Intent(c,DiscoverActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
             visibleText(discover,"Discover, selected");visibleText(discover,"Free audiobooks");Thread.sleep(300);capture(c,"mobile-discover");runOnMainSync(discover::finish);waitForIdleSync();Thread.sleep(400);
             Activity saved=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("offline",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(saved,"Offline regression book");runOnMainSync(saved::finish);waitForIdleSync();
@@ -87,7 +87,7 @@ public final class NativeSmoke extends Instrumentation {
             int paused=latest.get().getIntExtra("position",0);
             require(paused>0,"nonzero resume position");
             require(AudioService.validSpeed(1.25f)&&!AudioService.validSpeed(Float.NaN),"speed allowlist");
-            Activity playerScreen=startActivitySync(new Intent(c,PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(playerScreen,"Now playing");visibleText(playerScreen,"Sleep timer");Thread.sleep(350);capture(c,"mobile-full-player");runOnMainSync(playerScreen::finish);waitForIdleSync();
+            Activity playerScreen=startActivitySync(new Intent(c,PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(playerScreen,"lisbook.");visibleText(playerScreen,"Minuterie");Thread.sleep(350);capture(c,"mobile-full-player");runOnMainSync(playerScreen::finish);waitForIdleSync();
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.SPEED).putExtra("speed",1.25f)));
             waitFor(()->latest.get()!=null&&latest.get().getFloatExtra("speed",0)==1.25f&&"Paused".equals(latest.get().getStringExtra("state")),"speed change while paused");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.TIMER).putExtra("minutes",15)));

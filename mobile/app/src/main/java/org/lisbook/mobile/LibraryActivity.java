@@ -27,7 +27,7 @@ public final class LibraryActivity extends Activity {
     private ScrollView scroll;
     private boolean openedPicker=false;
     private EditText search;
-    private Button next,previous,refresh;
+    private Button next,previous,refresh;private boolean gridMode=true;private boolean recentSort=true;private TextView sortLabel;private FrameLayout gridButton,listButton;
     private List<LibraryStore.Item> items=new ArrayList<>();
     private Map<String,Boolean> online=new HashMap<>();
     private int page=0;
@@ -47,27 +47,22 @@ public final class LibraryActivity extends Activity {
     private LinearLayout outer,nav;
     private void rebuildNav(){if(nav!=null)outer.removeView(nav);nav=ui.nav(activeTab,this::switchTab);outer.addView(nav);}
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);store=new LibraryStore(this);ui=new MobileUi(this);reading=new ReadingState(this);downloads=new DownloadStore(this);offlineOnly=getIntent().getBooleanExtra("offline",false);favoritesOnly=getIntent().getBooleanExtra("favorites",false);
+        super.onCreate(state);store=new LibraryStore(this);ui=new MobileUi(this);reading=new ReadingState(this);downloads=new DownloadStore(this);offlineOnly=getIntent().getBooleanExtra("offline",false);favoritesOnly=getIntent().getBooleanExtra("favorites",false);gridMode=getSharedPreferences("library-ui",MODE_PRIVATE).getBoolean("grid",true);
         activeTab=getIntent().getStringExtra("tab");kindFilter="Listen".equals(activeTab)?"audio":"all";activeTab="Library";
         if(state!=null){activeTab=state.getString("tab",activeTab);kindFilter=state.getString("kind",kindFilter);openedPicker=state.getBoolean("openedPicker");offlineOnly=state.getBoolean("offlineOnly",offlineOnly);favoritesOnly=state.getBoolean("favoritesOnly",favoritesOnly);}
         outer=ui.column();outer.setBackgroundColor(MobileUi.BG);setContentView(outer);ui.systemInsets(outer);
         scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);outer.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout body=ui.column();ui.pad(body,20,20,20,20);scroll.addView(body);
-        LinearLayout heading=ui.row();heading.addView(ui.tileIcon("library",MobileUi.ACCENT,40));LinearLayout labels=ui.column();ui.pad(labels,12,0,0,0);labels.addView(ui.text("YOUR KNOWLEDGE SPACE",10,MobileUi.ACCENT,true));ui.add(labels,ui.heading("My library",28),5);heading.addView(labels,new LinearLayout.LayoutParams(0,-2,1));body.addView(heading);
-        ui.add(body,ui.text("Your files, organized and ready whenever you are.",14,MobileUi.MUTED,false),12);
-        ui.add(body,ui.button("Open audio file",true,()->pick(AUDIO)),18);
-        viewTabs=ui.row();ui.add(body,viewTabs,8);paintViews();
-        locationSection=ui.column();locationSection.setBackground(ui.shape(MobileUi.SURFACE,18,MobileUi.LINE));ui.pad(locationSection,14,12,14,14);
-        LinearLayout storageHeader=ui.row();storageHeader.addView(ui.icon("folder",MobileUi.ACCENT,22));TextView storageTitle=ui.heading("Storage locations",15);ui.pad(storageTitle,10,0,0,0);storageHeader.addView(storageTitle,new LinearLayout.LayoutParams(0,-2,1));Button manage=button("Manage",()->{boolean show=rootPanel.getVisibility()!=View.VISIBLE;rootPanel.setVisibility(show?View.VISIBLE:View.GONE);});storageHeader.addView(manage,new LinearLayout.LayoutParams(-2,ui.dp(48)));locationSection.addView(storageHeader);
-        rootPanel=ui.column();rootPanel.setVisibility(View.GONE);locationSection.addView(rootPanel);
-        ui.add(body,locationSection,12);
-        LinearLayout browseHeader=ui.row();browseHeader.addView(ui.heading("Browse files",22),new LinearLayout.LayoutParams(0,-2,1));refresh=button("Refresh",()->reload(true));browseHeader.addView(refresh);ui.add(body,browseHeader,24);
-        search=new EditText(this);search.setSingleLine(true);search.setHint("Search your library");search.setTextColor(MobileUi.INK);search.setHintTextColor(MobileUi.MUTED);search.setTextSize(15);search.setBackground(ui.shape(MobileUi.ELEVATED,14,MobileUi.LINE));ui.pad(search,16,14,16,14);search.setMinHeight(ui.dp(52));search.setInputType(android.text.InputType.TYPE_CLASS_TEXT);ui.add(body,search,10);
-        HorizontalScrollView filterScroll=new HorizontalScrollView(this);filterScroll.setHorizontalScrollBarEnabled(false);chips=ui.row();filterScroll.addView(chips);ui.add(body,filterScroll,12);paintChips();
-        countLabel=ui.text("",12,MobileUi.MUTED,false);ui.add(body,countLabel,16);
-        status=ui.text(offlineOnly?"Saved on this device":"Loading your library…",12,MobileUi.MUTED,false);ui.add(body,status,6);
-        offlinePanel=ui.column();ui.add(body,offlinePanel,8);itemPanel=ui.column();ui.add(body,itemPanel,8);
-        previous=button("Previous",()->{page--;render();});next=button("Next",()->{page++;render();});pair(body,previous,next);
+        LinearLayout body=ui.column();ui.pad(body,16,14,16,24);scroll.addView(body);
+        EditorialUi e=new EditorialUi(this,ui);LinearLayout brand=e.brand();brand.addView(ui.iconAction("search","Rechercher dans la bibliothèque",false,()->{search.setVisibility(search.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);if(search.getVisibility()==View.VISIBLE){search.requestFocus();((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(search,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);}else search.setText("");}));FrameLayout menu=ui.iconAction("more","Options de la bibliothèque",false,()->{});menu.setOnClickListener(v->e.menu(menu,new String[]{"Ouvrir un fichier audio","Gérer les dossiers","Actualiser","Découvrir des livres"},i->{if(i==0)pick(AUDIO);else if(i==1){locationSection.setVisibility(locationSection.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);if(locationSection.getVisibility()==View.VISIBLE)reload(true);}else if(i==2)reload(true);else startActivity(new Intent(this,DiscoverActivity.class));}));brand.addView(menu);body.addView(brand);
+        ui.add(body,ui.text("MA BIBLIOTHÈQUE",11,MobileUi.ACCENT,true),20);ui.add(body,ui.heading("Ma bibliothèque",29),6);ui.add(body,ui.text("Vos livres, audiobooks et documents, organisés à votre façon.",13,MobileUi.MUTED,false),6);
+        search=new EditText(this);search.setSingleLine(true);search.setHint("Rechercher un titre ou un auteur");search.setTextColor(MobileUi.INK);search.setHintTextColor(MobileUi.MUTED);search.setTextSize(14);search.setBackground(ui.shape(MobileUi.ELEVATED,14,MobileUi.LINE));ui.pad(search,12,12,12,12);search.setInputType(android.text.InputType.TYPE_CLASS_TEXT);search.setVisibility(View.GONE);ui.add(body,search,10);
+        HorizontalScrollView filterScroll=new HorizontalScrollView(this);filterScroll.setHorizontalScrollBarEnabled(false);chips=ui.row();filterScroll.addView(chips);ui.add(body,filterScroll,16);paintChips();
+        viewTabs=ui.row();viewTabs.setVisibility(View.GONE);body.addView(viewTabs);
+        LinearLayout toolbar=ui.row();countLabel=ui.text("0 éléments",12,MobileUi.MUTED,false);toolbar.addView(countLabel,new LinearLayout.LayoutParams(0,-2,1));sortLabel=ui.text("Dernière activité  ▾",11,MobileUi.MUTED,true);sortLabel.setGravity(Gravity.CENTER);sortLabel.setMinimumHeight(ui.dp(48));sortLabel.setOnClickListener(v->e.menu(sortLabel,new String[]{"Dernière activité","Titre A–Z"},i->{recentSort=i==0;sortLabel.setText(recentSort?"Dernière activité  ▾":"Titre A–Z  ▾");render();}));toolbar.addView(sortLabel);gridButton=ui.iconAction("grid","Affichage grille",gridMode,()->setGrid(true));listButton=ui.iconAction("list","Affichage liste",!gridMode,()->setGrid(false));toolbar.addView(gridButton);toolbar.addView(listButton);ui.add(body,toolbar,8);
+        status=ui.text("",11,MobileUi.MUTED,false);ui.add(body,status,2);
+        itemPanel=ui.column();ui.add(body,itemPanel,8);offlinePanel=ui.column();offlinePanel.setVisibility(View.GONE);body.addView(offlinePanel);
+        previous=button("Précédent",()->{page--;render();});next=button("Suivant",()->{page++;render();});pair(body,previous,next);
+        locationSection=ui.column();locationSection.setBackground(ui.shape(MobileUi.SURFACE,16,MobileUi.LINE));ui.pad(locationSection,12,12,12,12);ui.add(locationSection,ui.heading("Emplacements de stockage",16),0);rootPanel=ui.column();locationSection.addView(rootPanel);refresh=button("Actualiser",()->reload(true));ui.add(locationSection,refresh,8);locationSection.setVisibility(getIntent().getBooleanExtra("storage",false)?View.VISIBLE:View.GONE);ui.add(body,locationSection,16);
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){page=0;render();}public void afterTextChanged(Editable e){}});
         mini=ui.new MiniPlayer(this::control);outer.addView(mini);rebuildNav();
         if(getIntent().getBooleanExtra("pick_audio",false)&&!openedPicker){openedPicker=true;handler.post(()->pick(AUDIO));}
@@ -75,10 +70,12 @@ public final class LibraryActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state){state.putString("tab",activeTab);state.putString("kind",kindFilter);state.putBoolean("openedPicker",openedPicker);state.putBoolean("offlineOnly",offlineOnly);state.putBoolean("favoritesOnly",favoritesOnly);super.onSaveInstanceState(state);}
     private void paintChips(){
         if(chips==null)return;chips.removeAllViews();
-        for(String[] spec:new String[][]{{"All","all"},{"Audio","audio"},{"Video","video"},{"PDF","pdf"},{"EPUB","epub"}}){
-            boolean selected=spec[1].equals(kindFilter);TextView chip=ui.text(spec[0],13,selected?MobileUi.DARK:MobileUi.MUTED,true);chip.setGravity(Gravity.CENTER);ui.pad(chip,16,0,16,0);chip.setBackground(ui.ripple(selected?MobileUi.ACCENT:MobileUi.SURFACE,24,selected?0:MobileUi.LINE));chip.setSelected(selected);chip.setFocusable(true);chip.setContentDescription(spec[0]+(selected?", selected":""));chip.setOnClickListener(v->{kindFilter=spec[1];page=0;paintChips();render();});LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,ui.dp(48));lp.rightMargin=ui.dp(8);chips.addView(chip,lp);
+        for(String[] spec:new String[][]{{"Tous","all","library"},{"Audio","audio","audio"},{"EPUB","epub","book"},{"PDF","pdf","pdf"},{"Favoris","favorites","heart"},{"Téléchargés","offline","download"},{"Vidéo","video","video"}}){
+            String key=spec[1];boolean selected=key.equals("favorites")?favoritesOnly:key.equals("offline")?offlineOnly:!favoritesOnly&&!offlineOnly&&key.equals(kindFilter);
+            LinearLayout chip=ui.row();ui.pad(chip,12,0,12,0);chip.setBackground(ui.ripple(selected?MobileUi.ACCENT:MobileUi.SURFACE,24,selected?0:MobileUi.LINE));chip.addView(ui.icon(spec[2],selected?MobileUi.DARK:MobileUi.MUTED,18));TextView t=ui.text(spec[0],12,selected?MobileUi.DARK:MobileUi.INK,true);ui.pad(t,6,0,0,0);chip.addView(t);chip.setSelected(selected);chip.setFocusable(true);chip.setContentDescription(spec[0]+(selected?", sélectionné":""));chip.setOnClickListener(v->{offlineOnly=key.equals("offline");favoritesOnly=key.equals("favorites");kindFilter=offlineOnly||favoritesOnly?"all":key;page=0;paintChips();render();if(!offlineOnly&&!busy)reload(false);});LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,ui.dp(42));lp.rightMargin=ui.dp(8);chips.addView(chip,lp);
         }
     }
+    private void setGrid(boolean mode){gridMode=mode;getSharedPreferences("library-ui",MODE_PRIVATE).edit().putBoolean("grid",mode).apply();gridButton.setBackground(ui.ripple(mode?MobileUi.SOFT:MobileUi.ELEVATED,12,MobileUi.LINE));listButton.setBackground(ui.ripple(mode?MobileUi.ELEVATED:MobileUi.SOFT,12,MobileUi.LINE));render();}
     private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception e){status.setText("Playback service unavailable");}}
     private void pick(int code){
         if(busy)return;
@@ -132,74 +129,37 @@ public final class LibraryActivity extends Activity {
                         if(busy)return;busy=true;worker.execute(()->{try{store.unlink(r);}finally{runOnUiThread(()->{if(destroyed)return;busy=false;reload(false);});}});}).show());
                     line.addView(unlink);ui.add(rootPanel,line,12);
                 }
-                busy=false;refresh.setEnabled(true);status.setText(errors>0?errors+" scan errors · previous index retained":"Folders up to date");render();});
+                busy=false;refresh.setEnabled(true);status.setText(errors>0?errors+" erreurs de lecture · index conservé":"");render();});
         });
     }
-    private void paintViews(){
-        viewTabs.removeAllViews();ui.weight(viewTabs,ui.button("All",!offlineOnly&&!favoritesOnly,()->setView(false,false)),0);ui.weight(viewTabs,ui.button("Offline",offlineOnly,()->setView(true,false)),6);ui.weight(viewTabs,ui.button("Favorites",favoritesOnly,()->setView(false,true)),6);
+    private static final class ShelfEntry {
+        String title,author,kind,bookId="",cover="",favoriteKey;boolean available=true;int percent=-1,rank=9999;Runnable open,remove;
+        ShelfEntry(String t,String a,String k,String key){title=t;author=a;kind=k;favoriteKey=key;}
     }
-    private void setView(boolean offline,boolean favorites){offlineOnly=offline;favoritesOnly=favorites;kindFilter="all";page=0;paintViews();paintChips();render();if(!offlineOnly&&!busy)reload(false);}
-    private void renderDocuments(String q){
-        DocumentStore docs=new DocumentStore(this);
-        for(org.json.JSONObject o:docs.list()){
-            String key=o.optString("key"),title=o.optString("title"),kind=o.optString("kind"),favoriteKey="ebook:"+key;
-            if(!kindFilter.equals("all")&&!kindFilter.equals(kind))continue;if(favoritesOnly&&!reading.favorite(favoriteKey))continue;if(!(title+" "+o.optString("author")).toLowerCase(Locale.ROOT).contains(q))continue;
-            LinearLayout row=ui.row();ui.pad(row,10,10,10,10);row.setBackground(ui.shape(MobileUi.SURFACE,14,MobileUi.LINE));row.addView(ui.tileIcon("book",MobileUi.ACCENT,40));LinearLayout info=ui.column();ui.pad(info,8,0,4,0);TextView label=ui.heading(title,15);label.setMaxLines(2);info.addView(label);ui.add(info,text(kind.toUpperCase(Locale.ROOT)+" · Offline",12),4);row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
-            row.addView(ui.iconAction("book","Read "+title,true,()->EbookActivity.open(this,key)));row.addView(ui.iconAction("heart","Toggle favorite "+title,reading.favorite(favoriteKey),()->{reading.toggle(favoriteKey);render();}));row.setOnLongClickListener(v->{new AlertDialog.Builder(this).setTitle("Remove saved book?").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->worker.execute(()->{try{docs.remove(key);runOnUiThread(()->{if(!destroyed)render();});}catch(Exception e){runOnUiThread(()->{if(!destroyed)status.setText("Unable to remove book");});}})).show();return true;});ui.add(offlinePanel,row,8);
-        }
+    private void showChapters(String id,String title,List<org.json.JSONObject> entries){
+        String[] labels=entries.stream().map(o->o.optString("number")+". "+o.optString("title")).toArray(String[]::new);
+        new AlertDialog.Builder(this).setTitle(title).setItems(labels,(d,i)->{org.json.JSONObject o=entries.get(i);String number=o.optString("number"),name=o.optString("title");new AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"Écouter hors ligne","Supprimer ce chapitre"},(dialog,choice)->{if(choice==0){play(downloads.uri(id,number),title+" · "+name);startActivity(new Intent(this,PlayerActivity.class));}else new AlertDialog.Builder(this).setTitle("Supprimer ce chapitre ?").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(dd,w)->worker.execute(()->{try{downloads.remove(id,number);runOnUiThread(()->{if(!destroyed)render();});}catch(Exception ex){runOnUiThread(()->{if(!destroyed)status.setText("Suppression impossible");});}})).show();}).setNegativeButton("Annuler",null).show();}).setNegativeButton("Fermer",null).show();
     }
-    private void renderOffline(String q){
-        offlinePanel.removeAllViews();List<org.json.JSONObject> savedItems=downloads.list();offlineFingerprint=savedItems.toString()+new DocumentStore(this).list().toString();renderDocuments(q);
-        if(!kindFilter.equals("all")&&!kindFilter.equals("audio"))return;
-        Map<String,List<org.json.JSONObject>> groups=new LinkedHashMap<>();
-        for(org.json.JSONObject item:savedItems){
-            String id=item.optString("book");
-            if(favoritesOnly&&!reading.favorite("book:"+id))continue;
-            groups.computeIfAbsent(id,k->new ArrayList<>()).add(item);
-        }
-        int visibleGroups=0;
-        for(Map.Entry<String,List<org.json.JSONObject>> group:groups.entrySet()){
-            String id=group.getKey();List<org.json.JSONObject> entries=group.getValue();org.json.JSONObject first=entries.get(0);
-            String title=first.optString("bookTitle");String author=first.optString("author");
-            boolean matches=(title+" "+author).toLowerCase(Locale.ROOT).contains(q);
-            if(!matches)for(org.json.JSONObject item:entries)if(item.optString("title").toLowerCase(Locale.ROOT).contains(q)){matches=true;break;}
-            if(!matches)continue;visibleGroups++;
-            LinearLayout box=ui.column();ui.pad(box,12,10,12,10);box.setBackground(ui.shape(MobileUi.SURFACE,14,MobileUi.LINE));
-            LinearLayout top=ui.row();ImageView cover=new ImageView(this);cover.setBackground(ui.shape(MobileUi.SOFT,10,0));cover.setClipToOutline(true);cover.setImageResource(android.R.drawable.ic_media_play);cover.setScaleType(ImageView.ScaleType.CENTER);cover.setContentDescription("Audiobook cover");CoverArt.bind(this,cover,id,first.optString("cover",""),false);top.addView(cover,new LinearLayout.LayoutParams(ui.dp(64),ui.dp(76)));LinearLayout labels=ui.column();ui.pad(labels,10,0,6,0);TextView titleView=ui.heading(title,16);titleView.setMaxLines(2);labels.addView(titleView);ui.add(labels,text(entries.size()+" offline chapter(s)",12),5);top.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-            top.addView(ui.iconAction("heart",(reading.favorite("book:"+id)?"Remove favorite ":"Add favorite ")+title,reading.favorite("book:"+id),()->{reading.toggle("book:"+id);render();}));
-            box.addView(top);ui.add(box,ui.button(expanded.contains(id)?"Hide chapters":"Chapters",false,()->{if(!expanded.remove(id))expanded.add(id);render();}),6);
-            if(expanded.contains(id))for(org.json.JSONObject item:entries){
-                String number=item.optString("number"),name=item.optString("title");LinearLayout line=ui.row();TextView label=ui.heading(number+". "+name,14);label.setMaxLines(2);line.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-                line.addView(ui.iconAction("play","Play offline "+name,true,()->play(downloads.uri(id,number),title+" · "+name)));
-                line.addView(ui.iconAction("trash","Remove download "+name,false,()->new AlertDialog.Builder(this).setTitle("Remove chapter?").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{worker.execute(()->{try{downloads.remove(id,number);runOnUiThread(()->{if(!destroyed)render();});}catch(Exception e){runOnUiThread(()->{if(!destroyed)status.setText("Unable to remove download");});}});}).show()));ui.add(box,line,6);
-            }
-            ui.add(offlinePanel,box,8);
-        }
-        if(visibleGroups==0&&offlineOnly&&offlinePanel.getChildCount()==0)ui.add(offlinePanel,text("No saved audiobooks. Download chapters in Discover.",14),8);
-    }
+    private boolean matches(ShelfEntry e,String q){return (kindFilter.equals("all")||kindFilter.equals(e.kind))&&(!favoritesOnly||reading.favorite(e.favoriteKey))&&(e.title+" "+e.author).toLowerCase(Locale.ROOT).contains(q);}
     private void render(){
-        if(itemPanel==null||search==null||previous==null)return;
-        String q=search.getText().toString().toLowerCase(Locale.ROOT).trim();
-        List<LibraryStore.Item> shown=new ArrayList<>();
-        renderOffline(q);for(LibraryStore.Item item:items)if(!offlineOnly&&(!favoritesOnly||reading.favorite(item.uri))&&(kindFilter.equals("all")||kindFilter.equals(item.kind))&&item.name.toLowerCase(Locale.ROOT).contains(q))shown.add(item);
-        page=Math.max(0,Math.min(page,Math.max(0,(shown.size()-1)/25)));itemPanel.removeAllViews();
-        countLabel.setText((offlineOnly?"Offline audiobooks":shown.size()+" local "+(shown.size()==1?"file":"files"))+(shown.size()>25?" · page "+(page+1):""));
-        if(shown.isEmpty()&&favoritesOnly&&offlinePanel.getChildCount()==0){ui.add(itemPanel,text("No favorites yet. Tap a heart in your library.",14),8);}
-        else if(shown.isEmpty()&&!offlineOnly&&offlinePanel.getChildCount()==0){
-            LinearLayout empty=ui.column();empty.setGravity(Gravity.CENTER_HORIZONTAL);ui.pad(empty,18,24,18,24);empty.setBackground(ui.shape(MobileUi.SURFACE,18,MobileUi.LINE));empty.addView(ui.tileIcon("library",MobileUi.ACCENT,52));TextView title=ui.heading(items.isEmpty()?"Make it yours":"No matching files",18);title.setGravity(Gravity.CENTER);ui.add(empty,title,16);TextView hint=text(items.isEmpty()?"Find free audiobooks, link a folder or open a local file.":"Try another search or media type.",14);hint.setGravity(Gravity.CENTER);ui.add(empty,hint,8);if(items.isEmpty()){ui.add(empty,ui.button("Find free audiobooks",true,()->startActivity(new Intent(this,DiscoverActivity.class))),16);ui.add(empty,ui.button("Link a folder",false,()->pick(REFERENCED)),8);}ui.add(itemPanel,empty,8);
-        }
-        for(int i=page*25;i<Math.min(shown.size(),(page+1)*25);i++){
-            LibraryStore.Item item=shown.get(i);boolean available=item.available&&Boolean.TRUE.equals(online.get(item.root));
-            LinearLayout row=ui.row();ui.pad(row,12,12,12,12);row.setMinimumHeight(ui.dp(76));row.setBackground(ui.ripple(MobileUi.SURFACE,16,MobileUi.LINE));
-            row.addView(ui.tileIcon(item.kind.equals("epub")?"book":item.kind,available?MobileUi.ACCENT:MobileUi.MUTED,44));
-            LinearLayout labels=ui.column();ui.pad(labels,12,0,8,0);TextView name=ui.heading(item.name,15);name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);labels.addView(name);
-            ui.add(labels,text(item.kind.toUpperCase(Locale.ROOT)+(available?" · On device":" · Unavailable"),12),5);row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));row.addView(ui.iconAction("heart",(reading.favorite(item.uri)?"Remove favorite ":"Add favorite ")+item.name,reading.favorite(item.uri),()->{reading.toggle(item.uri);render();}));
-            row.setContentDescription(item.name+", "+item.kind+(available?", open":", unavailable"));row.setEnabled(true);row.setFocusable(available);if(available)row.setOnClickListener(v->open(item));else row.setAlpha(.6f);ui.add(itemPanel,row,8);
-        }
-        previous.setVisibility(shown.size()>25?View.VISIBLE:View.GONE);next.setVisibility(shown.size()>25?View.VISIBLE:View.GONE);
-        previous.setEnabled(page>0);next.setEnabled((page+1)*25<shown.size());
+        if(itemPanel==null||search==null||previous==null)return;EditorialUi visual=new EditorialUi(this,ui);String q=search.getText().toString().toLowerCase(Locale.ROOT).trim();List<ShelfEntry> entries=new ArrayList<>();List<org.json.JSONObject> audio=downloads.list();DocumentStore docs=new DocumentStore(this);List<org.json.JSONObject> documents=docs.list();offlineFingerprint=audio.toString()+documents.toString();
+        Map<String,Integer> recent=new HashMap<>();int ix=0;for(org.json.JSONObject o:reading.recent()){Uri uri=Uri.parse(o.optString("uri"));recent.putIfAbsent(ReadingState.key(uri),ix++);}for(String key:reading.documents())recent.putIfAbsent("ebook:"+key,ix++);
+        Map<String,List<org.json.JSONObject>> groups=new LinkedHashMap<>();for(org.json.JSONObject o:audio)groups.computeIfAbsent(o.optString("book"),k->new ArrayList<>()).add(o);
+        for(Map.Entry<String,List<org.json.JSONObject>> group:groups.entrySet()){String id=group.getKey();List<org.json.JSONObject> chapters=group.getValue();org.json.JSONObject first=chapters.get(0);ShelfEntry e=new ShelfEntry(first.optString("bookTitle"),first.optString("author"),"audio","book:"+id);e.bookId=id;e.cover=first.optString("cover");e.open=()->showChapters(id,e.title,chapters);e.rank=recent.getOrDefault(e.favoriteKey,9999);for(org.json.JSONObject o:reading.recent()){Uri uri=Uri.parse(o.optString("uri"));if(ReadingState.key(uri).equals(e.favoriteKey)){e.percent=visual.percent(uri.toString());break;}}if(matches(e,q))entries.add(e);}
+        for(org.json.JSONObject o:documents){String key=o.optString("key");ShelfEntry e=new ShelfEntry(o.optString("title"),o.optString("author"),o.optString("kind"),"ebook:"+key);e.rank=recent.getOrDefault(e.favoriteKey,9999);e.open=()->EbookActivity.open(this,key);e.remove=()->new AlertDialog.Builder(this).setTitle("Supprimer le livre téléchargé ?").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->worker.execute(()->{try{docs.remove(key);runOnUiThread(()->{if(!destroyed)render();});}catch(Exception ex){runOnUiThread(()->{if(!destroyed)status.setText("Suppression impossible");});}})).show();if(matches(e,q))entries.add(e);}
+        if(!offlineOnly)for(LibraryStore.Item item:items){ShelfEntry e=new ShelfEntry(item.name,"Fichier local",item.kind,item.uri);e.available=item.available&&Boolean.TRUE.equals(online.get(item.root));e.open=()->open(item);e.rank=recent.getOrDefault(e.favoriteKey,9999);if(e.kind.equals("audio"))e.percent=visual.percent(item.uri);if(matches(e,q))entries.add(e);}
+        Comparator<ShelfEntry> byTitle=Comparator.comparing(e->e.title.toLowerCase(Locale.ROOT));entries.sort(recentSort?Comparator.comparingInt((ShelfEntry e)->e.rank).thenComparing(byTitle):byTitle);
+        countLabel.setText(entries.size()+" éléments");page=Math.max(0,Math.min(page,Math.max(0,(entries.size()-1)/24)));itemPanel.removeAllViews();
+        if(entries.isEmpty()){LinearLayout empty=ui.column();empty.setGravity(Gravity.CENTER_HORIZONTAL);ui.pad(empty,18,30,18,26);empty.setBackground(visual.gradient());empty.addView(ui.tileIcon(favoritesOnly?"heart":"library",MobileUi.ACCENT,60));TextView t=ui.heading(favoritesOnly?"Aucun favori":offlineOnly?"Aucun téléchargement":"Votre bibliothèque",20);t.setGravity(Gravity.CENTER);ui.add(empty,t,14);TextView hint=text(favoritesOnly?"Ajoutez un livre à vos favoris.":"Retrouvez ici vos livres et documents.",13);hint.setGravity(Gravity.CENTER);ui.add(empty,hint,8);ui.add(empty,ui.button("Découvrir des livres",true,()->startActivity(new Intent(this,DiscoverActivity.class))),16);if(!favoritesOnly&&!offlineOnly)ui.add(empty,ui.button("Lier un dossier",false,()->pick(REFERENCED)),6);ui.add(itemPanel,empty,12);}
+        int columns=getResources().getConfiguration().screenWidthDp>=600?4:3;LinearLayout row=null;int count=0;
+        for(int i=page*24;i<Math.min(entries.size(),(page+1)*24);i++){ShelfEntry e=entries.get(i);LinearLayout tile=gridMode?ui.column():ui.row();FrameLayout artwork=visual.cover(e.title,e.kind,e.bookId,e.cover,false);String icon=e.kind.equals("audio")?"audio":e.kind.equals("pdf")?"pdf":"book";FrameLayout mark=new FrameLayout(this);mark.setBackground(ui.shape(MobileUi.BG,9,0));FrameLayout.LayoutParams glyph=new FrameLayout.LayoutParams(ui.dp(18),ui.dp(18),Gravity.CENTER);mark.addView(ui.icon(icon,MobileUi.ACCENT,18),glyph);FrameLayout.LayoutParams badge=new FrameLayout.LayoutParams(ui.dp(28),ui.dp(28),Gravity.TOP|Gravity.RIGHT);badge.setMargins(0,ui.dp(5),ui.dp(5),0);artwork.addView(mark,badge);
+            int height=Math.max(ui.dp(100),(getResources().getDisplayMetrics().widthPixels-ui.dp(40+(columns-1)*10))/columns*5/4);
+            if(gridMode)tile.addView(artwork,new LinearLayout.LayoutParams(-1,height));else tile.addView(artwork,new LinearLayout.LayoutParams(ui.dp(62),ui.dp(80)));artwork.setOnClickListener(v->{if(e.available)e.open.run();});artwork.setFocusable(e.available);
+            LinearLayout info=ui.column();if(!gridMode)ui.pad(info,10,0,0,0);LinearLayout titleRow=ui.row();TextView name=visual.label(e.title,gridMode?13:15);titleRow.addView(name,new LinearLayout.LayoutParams(0,-2,1));FrameLayout more=ui.iconAction("more","Options : "+e.title,false,()->{});more.setOnClickListener(v->visual.menu(more,e.remove!=null?new String[]{reading.favorite(e.favoriteKey)?"Retirer des favoris":"Ajouter aux favoris","Ouvrir","Supprimer le téléchargement"}:new String[]{reading.favorite(e.favoriteKey)?"Retirer des favoris":"Ajouter aux favoris","Ouvrir"},option->{if(option==0){reading.toggle(e.favoriteKey);render();}else if(option==1&&e.available)e.open.run();else if(option==2&&e.remove!=null)e.remove.run();}));titleRow.addView(more,new LinearLayout.LayoutParams(ui.dp(48),ui.dp(48)));info.addView(titleRow);TextView author=ui.text(e.author,11,MobileUi.MUTED,false);author.setMaxLines(1);author.setEllipsize(TextUtils.TruncateAt.END);info.addView(author);visual.progress(info,e.percent);if(gridMode)ui.add(tile,info,2);else tile.addView(info,new LinearLayout.LayoutParams(0,-2,1));if(!e.available)tile.setAlpha(.55f);if(gridMode){if(count%columns==0){row=ui.row();row.setGravity(Gravity.TOP);ui.add(itemPanel,row,12);}ui.weight(row,tile,count%columns==0?0:10);count++;}else ui.add(itemPanel,tile,12);}
+        if(gridMode&&row!=null&&count%columns!=0)for(int i=count%columns;i<columns;i++)ui.weight(row,new View(this),10);
+        previous.setVisibility(entries.size()>24?View.VISIBLE:View.GONE);next.setVisibility(entries.size()>24?View.VISIBLE:View.GONE);previous.setEnabled(page>0);next.setEnabled((page+1)*24<entries.size());
     }
-    @Override protected void onStart(){super.onStart();visible=true;IntentFilter f=new IntentFilter(AudioService.STATE);if(Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f,AudioService.STATE_PERMISSION,null);render();if(!offlineOnly)reload(true);control(AudioService.STATE);handler.postDelayed(periodic,30000);handler.postDelayed(offlineRefresh,3000);}
+    @Override protected void onStart(){super.onStart();visible=true;IntentFilter f=new IntentFilter(AudioService.STATE);if(Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f,AudioService.STATE_PERMISSION,null);render();if(!offlineOnly||getIntent().getBooleanExtra("storage",false))reload(true);control(AudioService.STATE);handler.postDelayed(periodic,30000);handler.postDelayed(offlineRefresh,3000);}
     @Override protected void onStop(){visible=false;handler.removeCallbacks(periodic);handler.removeCallbacks(offlineRefresh);unregisterReceiver(updates);super.onStop();}
     @Override protected void onDestroy(){destroyed=true;worker.shutdown();super.onDestroy();}
 }
