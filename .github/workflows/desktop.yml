@@ -1,9 +1,9 @@
 name: Desktop foundation
 on:
   push:
-    branches: [main, 'phase-4/**', 'phase-5/**']
+    branches: [main, 'phase-4/**', 'phase-5/**', 'phase-6/**']
   pull_request:
-    branches: [main]
+    branches: [main, 'phase-5/unified-reading-experience']
 permissions:
   contents: read
 jobs:

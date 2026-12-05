@@ -1,9 +1,9 @@
 name: Web and Android candidate
 on:
   push:
-    branches: ['phase-4/**', 'phase-5/**', main]
+    branches: ['phase-4/**', 'phase-5/**', 'phase-6/**', main]
   pull_request:
-    branches: [main, 'phase-4/library-workspace', 'phase-4/web-mobile']
+    branches: [main, 'phase-4/library-workspace', 'phase-4/web-mobile', 'phase-5/unified-reading-experience']
 permissions:
   contents: read
 jobs:

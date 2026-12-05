@@ -1,0 +1,23 @@
+# Phase 06 — Adaptive Design & Premium Experience
+Status: 06.01 foundation implemented; CI and device acceptance required. Base RC23 c16f365 (green Web, Android, Windows). Work remains isolated in a stacked PR; no functional branch merge.
+
+## Intent and source
+User references: Litverse (editorial catalogue, compact controls, two-page reading) and PodStream (workspace, contextual details and persistent audio bar). Adopt composition, not their brands, proprietary artwork, ratings or subscriptions. Keep local-first and genuine provider covers.
+
+## Design rules / cognitive ergonomics
+- Gestalt proximity and common region: 4–8 within a control, 12–16 related elements, 24–32 between sections; whitespace before borders. Similarity: consistent roles, icon sizes, selected states; figure-ground: covers and reading surface dominate. Alignment and continuity: consistent grid, left aligned metadata.
+- Hick–Hyman: one primary action per decision, advanced options disclosed on demand; avoid arbitrary hard limits. Fitts: 48 dp native and 48 CSS px common controls, spacing; keyboard focus and labels. Jakob: familiar navigation, no invented controls. Miller: meaningful grouping, not a mandatory seven-item limit. Von Restorff: accent for action and selected state. Norman: signifiers, mapping, feedback, constraints, conceptual model, discoverability; preserve explicit download success and failure.
+- Color: dark green neutral surfaces, accent lime for active/primary, dark ink on accent; red for errors with wording; never rely on color alone. Text contrast >=4.5:1 normal, >=3:1 large and relevant control boundaries; WCAG 2.2 AA target, not certification. Reader light/dark/sepia independent. 60–30–10 is an optional composition heuristic, not a fixed requirement.
+- Layout: 320–599 compact bottom nav; 600–999 medium rail; >=1000 desktop expanded sidebar; >=1100 book detail split; native rail when available width >=600dp AND height >=400dp. Width based on current window, not device name. Full reader retains dedicated layout. Breakpoints are product decisions.
+- Motion: 160–220 ms for non-essential state changes, reduced-motion respected. No motion that delays actions.
+- Accessibility: visible focus, labels on icon-only targets, clear error/empty/loading states, font scaling, no horizontal page overflow, logical keyboard order. Verify physical device and screen reader manually.
+
+## Delivery sequence
+06.01 tokens, adaptive shell, home, catalogue split details, grids and responsive review (this PR).
+06.02 editorial catalogue with context panel retaining search results, consistent library filters, collections, recent items and real covers; no synthetic ratings.
+06.03 shared audio workspace, cross-page persistent Web/desktop player lifecycle, download queue and offline labels; native parity.
+06.04 immersive PDF/EPUB: true double page and horizontal pagination, accessible contextual annotation and reader typography; retain RC23 persistence.
+06.05 settings, notebook, favorites and collections parity, light/dark UI preferences.
+06.06 QA: screenshot review at 320/360/599/600/768/999/1000/1280/1440, landscape/portrait, font scaling, TalkBack, keyboard, WCAG audit, real provider audio, offline PDF/EPUB and saved notes, Windows installer and Web deployment. No release until regression and real device acceptance.
+
+References: https://www.nngroup.com/articles/principles-visual-design/ ; https://www.nngroup.com/articles/gestalt-proximity/ ; https://www.nngroup.com/articles/common-region/ ; https://www.w3.org/TR/WCAG22/ ; https://developer.android.com/develop/ui/views/layout/build-responsive-navigation ; Donald Norman, The Design of Everyday Things (revised edition).

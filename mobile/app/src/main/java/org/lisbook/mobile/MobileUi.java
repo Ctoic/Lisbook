@@ -15,9 +15,14 @@ import java.util.function.Consumer;
 final class MobileUi {
     static final int BG=0xff080f0b,SURFACE=0xff111c14,ELEVATED=0xff18231b,INK=0xfff3f5ee,MUTED=0xffb2beb5,ACCENT=0xff91df36,SOFT=0xff1b3318,LINE=0xff29382c,DARK=0xff10200c;
     private final Context c;
+    private LinearLayout mountedRoot,mountedBody;
+    static boolean railFor(int width,int height){return width>=600&&height>=400;}
+    boolean rail(){android.content.res.Configuration cfg=c.getResources().getConfiguration();return mountedRoot!=null&&railFor(cfg.screenWidthDp,cfg.screenHeightDp);}
+    void mountShell(android.app.Activity activity,LinearLayout body){mountedBody=body;mountedRoot=row();mountedRoot.setGravity(Gravity.TOP);mountedRoot.setBackgroundColor(BG);mountedRoot.addView(body,new LinearLayout.LayoutParams(0,-1,1));activity.setContentView(mountedRoot);}
+    void placeNav(LinearLayout body,LinearLayout previous,LinearLayout next){if(previous!=null&&previous.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)previous.getParent()).removeView(previous);if(rail()&&mountedRoot!=null){mountedRoot.addView(next,0,new LinearLayout.LayoutParams(dp(88),-1));}else body.addView(next,new LinearLayout.LayoutParams(-1,-2));}
     MobileUi(Context context){c=context;}
     static int contentWidth(int widthDp){return Math.min(widthDp,920);}
-    int contentWidth(){android.content.res.Configuration config=c.getResources().getConfiguration();return contentWidth(Math.min(config.screenWidthDp,Math.round(c.getResources().getDisplayMetrics().widthPixels/c.getResources().getDisplayMetrics().density)));}
+    int contentWidth(){android.content.res.Configuration config=c.getResources().getConfiguration();return contentWidth(Math.max(0,Math.min(config.screenWidthDp,Math.round(c.getResources().getDisplayMetrics().widthPixels/c.getResources().getDisplayMetrics().density))-(rail()?88:0)));}
     boolean wide(){return contentWidth()>=840;}
     static int boundedWidth(int available,int maximum){return Math.max(0,Math.min(available,maximum));}
     void content(ScrollView scroll,LinearLayout body){
@@ -61,17 +66,18 @@ final class MobileUi {
         box.setFocusable(true);box.setContentDescription(title+". "+description);box.setOnClickListener(v->click.run());return box;
     }
     LinearLayout nav(String active,Consumer<String> select){
-        LinearLayout bar=row();bar.setBackgroundColor(BG);pad(bar,10,7,10,6);
+        boolean side=rail();LinearLayout bar=side?column():row();bar.setBackgroundColor(SURFACE);pad(bar,side?4:10,side?20:7,side?4:10,6);
         String[] labels={"Home","Library","Discover","Read"},captions={"Accueil","Bibliothèque","Découvrir","Lecture"},icons={"home","library","discover","book"};
         for(int i=0;i<labels.length;i++){
             String label=labels[i];boolean selected=label.equals(active);
             LinearLayout tab=column();tab.setGravity(Gravity.CENTER);pad(tab,3,5,3,4);tab.setMinimumHeight(dp(56));
             FrameLayout holder=new FrameLayout(c);holder.setBackground(ripple(selected?SOFT:BG,18,0));FrameLayout.LayoutParams glyph=new FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER);holder.addView(new Icon(c,icons[i],selected?ACCENT:MUTED),glyph);tab.addView(holder,new LinearLayout.LayoutParams(dp(54),dp(32)));
-            TextView caption=text(captions[i],11,selected?ACCENT:MUTED,selected);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);cp.topMargin=dp(3);tab.addView(caption,cp);tab.setContentDescription(label+(selected?", selected":""));tab.setSelected(selected);tab.setFocusable(true);tab.setOnClickListener(v->select.accept(label));bar.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
+            TextView caption=text(captions[i],11,selected?ACCENT:MUTED,selected);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);cp.topMargin=dp(3);tab.addView(caption,cp);tab.setContentDescription(label+(selected?", selected":""));tab.setSelected(selected);tab.setFocusable(true);tab.setOnClickListener(v->select.accept(label));if(side){tab.setMinimumHeight(dp(72));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);bar.addView(tab,lp);}else bar.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
         }
         return bar;
     }
     void systemInsets(View root){
+        if(root==mountedBody&&mountedRoot!=null)root=mountedRoot;
         root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
         root.requestApplyInsets();
     }
@@ -85,7 +91,7 @@ final class MobileUi {
             labels.setOnClickListener(v->c.startActivity(new Intent(c,PlayerActivity.class)));labels.setFocusable(true);labels.setContentDescription("Open full audio player");
             title=text("Now playing",14,INK,true);title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);labels.addView(title);
             subtitle=text("",11,MUTED,false);subtitle.setMaxLines(1);add(labels,subtitle,4);top.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-            toggle=text("▶",21,DARK,true);toggle.setGravity(Gravity.CENTER);toggle.setBackground(ripple(ACCENT,22,0));toggle.setContentDescription("Play or pause");toggle.setFocusable(true);toggle.setOnClickListener(v->control.accept(AudioService.TOGGLE));top.addView(toggle,new LinearLayout.LayoutParams(dp(44),dp(44)));panel.addView(top);
+            toggle=text("▶",21,DARK,true);toggle.setGravity(Gravity.CENTER);toggle.setBackground(ripple(ACCENT,22,0));toggle.setContentDescription("Play or pause");toggle.setFocusable(true);toggle.setOnClickListener(v->control.accept(AudioService.TOGGLE));top.addView(toggle,new LinearLayout.LayoutParams(dp(48),dp(48)));panel.addView(top);
             progress=new ProgressBar(c,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(1000);progress.setProgressTintList(ColorStateList.valueOf(ACCENT));progress.setProgressBackgroundTintList(ColorStateList.valueOf(LINE));progress.setContentDescription("Playback progress");panel.addView(progress,new LinearLayout.LayoutParams(-1,dp(5)));
             
         }

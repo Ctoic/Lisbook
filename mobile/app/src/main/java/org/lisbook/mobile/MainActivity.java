@@ -40,14 +40,14 @@ public final class MainActivity extends Activity {
         rebuildNav();
     }
     private void showWeb(String path){selected="Read";home.setVisibility(View.GONE);web.setVisibility(View.VISIBLE);web.loadUrl("https://"+HOST+"/"+path);rebuildNav();}
-    private void rebuildNav(){if(nav!=null)shell.removeView(nav);nav=ui.nav(selected,this::route);shell.addView(nav);}
+    private void rebuildNav(){LinearLayout previous=nav;nav=ui.nav(selected,this::route);ui.placeNav(shell,previous,nav);}
     private ScrollView createHome(){
-        EditorialUi e=new EditorialUi(this,ui);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);LinearLayout body=ui.column();ui.pad(body,16,14,16,24);ui.content(scroll,body);
+        EditorialUi e=new EditorialUi(this,ui);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);LinearLayout body=ui.column();ui.pad(body,ui.rail()?24:16,16,ui.rail()?24:16,24);ui.content(scroll,body);
         LinearLayout brand=e.brand();brand.addView(ui.iconAction("search","Rechercher",false,()->route("Discover")));final FrameLayout menu=ui.iconAction("more","Menu",false,()->{});menu.setOnClickListener(v->e.menu(menu,new String[]{"Ouvrir un audio","Gérer les dossiers","Bibliothèque web","Paramètres"},i->{if(i==0)startActivity(new Intent(this,LibraryActivity.class).putExtra("tab","Listen").putExtra("pick_audio",true));else if(i==1)startActivity(new Intent(this,LibraryActivity.class).putExtra("storage",true));else if(i==2)showWeb("library.html");else startActivity(new Intent(this,SettingsActivity.class));}));ui.action(brand,menu,8);body.addView(brand);
         LinearLayout hero=ui.row();hero.setGravity(Gravity.CENTER_VERTICAL);hero.setBackground(e.gradient());ui.pad(hero,12,16,10,16);LinearLayout copy=ui.column();copy.addView(ui.text("VOTRE ESPACE DE LECTURE",10,MobileUi.ACCENT,true));TextView headline=ui.heading("Lire, écouter\net apprendre.",27);android.text.SpannableString sp=new android.text.SpannableString(headline.getText());int at=sp.toString().indexOf("apprendre.");sp.setSpan(new android.text.style.ForegroundColorSpan(MobileUi.ACCENT),at,sp.length(),0);headline.setText(sp);ui.add(copy,headline,8);ui.add(copy,ui.text("Livres audio, ebooks et documents, où que vous soyez.",12,MobileUi.MUTED,false),8);ui.boundedAction(copy,ui.button("Explorer le catalogue",true,()->route("Discover")),12);hero.addView(copy,new LinearLayout.LayoutParams(0,-2,3));
         heroArt=ui.row();heroArt.setGravity(Gravity.CENTER);hero.addView(heroArt,ui.wide()?new LinearLayout.LayoutParams(ui.dp(230),ui.dp(184)):new LinearLayout.LayoutParams(0,ui.dp(148),2));ui.add(body,hero,16);
         recentPanel=ui.column();ui.add(body,recentPanel,14);
-        LinearLayout shortcuts=ui.row();ui.weight(shortcuts,e.shortcut("discover","Découvrir",()->route("Discover")),0);ui.weight(shortcuts,e.shortcut("download","Hors ligne",()->startActivity(new Intent(this,DownloadsActivity.class))),6);ui.weight(shortcuts,e.shortcut("heart","Favoris",()->startActivity(new Intent(this,LibraryActivity.class).putExtra("favorites",true))),6);ui.weight(shortcuts,e.shortcut("library","Bibliothèque",()->library("Library")),6);ui.add(body,shortcuts,14);
+        LinearLayout shortcuts=ui.row();ui.weight(shortcuts,e.shortcut("discover","Découvrir",()->route("Discover")),0);ui.weight(shortcuts,e.shortcut("download","Hors ligne",()->startActivity(new Intent(this,DownloadsActivity.class))),8);ui.weight(shortcuts,e.shortcut("heart","Favoris",()->startActivity(new Intent(this,LibraryActivity.class).putExtra("favorites",true))),8);ui.weight(shortcuts,e.shortcut("library","Bibliothèque",()->library("Library")),8);ui.add(body,shortcuts,14);
         LinearLayout section=ui.row();section.addView(ui.heading("Découvrir des livres",20),new LinearLayout.LayoutParams(0,-2,1));TextView all=ui.text("Voir tout  ›",13,MobileUi.ACCENT,true);all.setGravity(Gravity.CENTER);all.setMinimumHeight(ui.dp(48));all.setOnClickListener(v->route("Discover"));section.addView(all);ui.add(body,section,16);
         shelfPanel=ui.column();ui.add(body,shelfPanel,2);ui.add(body,ui.button("Explorer les ebooks · PDF / EPUB",false,()->startActivity(new Intent(this,EbookActivity.class))),14);ui.add(body,ui.text("ANDROID "+BuildConfig.VERSION_NAME+" · "+BuildConfig.REVISION,10,MobileUi.MUTED,false),18);
         renderRecent();renderShelf();return scroll;
@@ -87,7 +87,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(16,21,19));getWindow().setNavigationBarColor(Color.rgb(16,21,19));
         web=new WebView(this);web.setBackgroundColor(Color.rgb(16,21,19));
-        ui=new MobileUi(this);shell=ui.column();shell.setBackgroundColor(MobileUi.BG);setContentView(shell);
+        ui=new MobileUi(this);shell=ui.column();shell.setBackgroundColor(MobileUi.BG);ui.mountShell(this,shell);
         content=new FrameLayout(this);shell.addView(content,new LinearLayout.LayoutParams(-1,0,1));content.addView(web,new FrameLayout.LayoutParams(-1,-1));
         home=createHome();content.addView(home,new FrameLayout.LayoutParams(-1,-1));web.setVisibility(View.GONE);
         mini=ui.new MiniPlayer(this::control);shell.addView(mini);rebuildNav();ui.systemInsets(shell);
