@@ -62,3 +62,5 @@ pub async fn choose_root(app:AppHandle,mode:String)->Cmd<Option<i64>>{
 #[tauri::command] pub async fn check_updates()->Cmd<serde_json::Value>{tauri::async_runtime::spawn_blocking(crate::online::stable_release).await.map_err(err)?}
 #[tauri::command] pub fn installed_version()->String{env!("CARGO_PKG_VERSION").into()}
 #[tauri::command] pub async fn open_releases()->Cmd<()>{tauri::async_runtime::spawn_blocking(||open::that(crate::online::RELEASE_PAGE).map_err(err)).await.map_err(err)?}
+
+#[tauri::command] pub async fn install_update(app:AppHandle)->Cmd<()>{tauri::async_runtime::spawn_blocking(crate::online::install_stable).await.map_err(err)??;app.exit(0);Ok(())}

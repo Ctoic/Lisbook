@@ -69,13 +69,14 @@ fn release_tag(raw:&Value)->Option<&str>{
  if raw["draft"].as_bool()!=Some(false)||raw["prerelease"].as_bool()!=Some(false){return None}
  let tag=raw["tag_name"].as_str()?;stable_version(tag.strip_prefix('v')?)?;Some(tag)
 }
-pub fn stable_release()->R<Value>{
- let current=env!("CARGO_PKG_VERSION");
+fn release_metadata()->R<Value>{
  let u=Url::parse(RELEASE_API).unwrap();let (status,_,body)=one(&u,256*1024,20,false)?;
- if status==404{return Ok(json!({"current":current,"latest":null,"available":false}))}
+ if status==404{return Ok(Value::Null)}
  if status!=200{return Err(format!("Release HTTP {status}"))}
- let raw:Value=serde_json::from_slice(&body).map_err(|_|"Invalid release response")?;
- let tag=release_tag(&raw);Ok(json!({"current":current,"latest":tag,"available":tag.is_some_and(|s|newer_stable(s,current))}))
+ serde_json::from_slice(&body).map_err(|_|"Invalid release response".into())
+}
+pub fn stable_release()->R<Value>{
+ let current=env!("CARGO_PKG_VERSION");let raw=release_metadata()?;let tag=release_tag(&raw);Ok(json!({"current":current,"latest":tag,"available":tag.is_some_and(|s|newer_stable(s,current)),"installer":windows_asset(&raw).is_some()}))
 }
 #[cfg(test)]
 mod update_tests{
@@ -89,5 +90,76 @@ mod update_tests{
   assert!(!newer_stable("v01.0.0","1.0.0"));
   assert_eq!(release_tag(&json!({"draft":false,"prerelease":false,"tag_name":"v1.0.0"})),Some("v1.0.0"));
   assert_eq!(release_tag(&json!({"draft":true,"prerelease":false,"tag_name":"v1.0.0"})),None);
+ }
+}
+
+const MAX_INSTALLER:usize=200*1024*1024;
+const WINDOWS_ASSET:&str="Lisbook-windows-x64-setup.exe";
+struct WindowsAsset{tag:String,url:Url,size:usize,digest:String}
+fn windows_asset(raw:&Value)->Option<WindowsAsset>{
+ let tag=release_tag(raw)?;let mut found=None;
+ let expected=format!("{RELEASE_PAGE}/download/{tag}/{WINDOWS_ASSET}");
+ for a in raw["assets"].as_array()?{
+  if a["name"].as_str()!=Some(WINDOWS_ASSET){continue}
+  if found.is_some()||a["state"].as_str()!=Some("uploaded")||a["browser_download_url"].as_str()!=Some(expected.as_str()){return None}
+  let size=usize::try_from(a["size"].as_u64()?).ok()?;if size==0||size>MAX_INSTALLER{return None}
+  let digest=a["digest"].as_str()?.strip_prefix("sha256:")?;
+  if digest.len()!=64||!digest.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b)){return None}
+  found=Some(WindowsAsset{tag:tag.into(),url:Url::parse(&expected).ok()?,size,digest:digest.into()});
+ }found
+}
+fn release_mirror(u:&Url)->bool{u.scheme()=="https"&&u.host_str()==Some("release-assets.githubusercontent.com")&&u.port().is_none()&&u.username().is_empty()&&u.password().is_none()&&u.fragment().is_none()}
+fn installer_bytes(a:&WindowsAsset)->R<Vec<u8>>{
+ use sha2::{Digest,Sha256};
+ let mut u=a.url.clone();
+ for _ in 0..4{
+  let (status,next,bytes)=one(&u,a.size,300,false)?;
+  if (300..400).contains(&status){u=u.join(&next).map_err(|_|"Invalid redirect")?;if !release_mirror(&u){return Err("Unsafe release redirect".into())}continue}
+  if status!=200||bytes.len()!=a.size||!bytes.starts_with(b"MZ"){return Err("Invalid installer response".into())}
+  let digest=Sha256::digest(&bytes).iter().map(|b|format!("{b:02x}")).collect::<String>();
+  if digest!=a.digest{return Err("Installer SHA-256 mismatch".into())}return Ok(bytes)
+ }Err("Too many redirects".into())
+}
+// Use the Windows trust provider, never a certificate value supplied by release metadata.
+// Exact signer equality is intentionally conservative: certificate rotation needs a manual trusted upgrade.
+#[cfg(windows)]
+fn authenticode(current:&std::path::Path,candidate:Option<(&std::path::Path,&str)>)->R<()>{
+ use std::os::windows::process::CommandExt;
+ let root=std::env::var_os("SystemRoot").ok_or("Windows directory missing")?;
+ let ps=std::path::PathBuf::from(root).join("System32").join("WindowsPowerShell").join("v1.0").join("powershell.exe");
+ let script=r#"$ErrorActionPreference='Stop'; $a=Get-AuthenticodeSignature -LiteralPath $env:LISBOOK_CURRENT; if($a.Status -ne 'Valid' -or !$a.SignerCertificate){exit 2}; if($env:LISBOOK_CANDIDATE){$b=Get-AuthenticodeSignature -LiteralPath $env:LISBOOK_CANDIDATE; if($b.Status -ne 'Valid' -or !$b.SignerCertificate){exit 3}; $sha=[Security.Cryptography.SHA256]::Create(); if([Convert]::ToBase64String($sha.ComputeHash($a.SignerCertificate.RawData)) -ne [Convert]::ToBase64String($sha.ComputeHash($b.SignerCertificate.RawData))){exit 4}; $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($env:LISBOOK_CANDIDATE).FileVersion; if($v.Trim() -ne $env:LISBOOK_EXPECTED_VERSION){exit 5}}; exit 0"#;
+ let mut cmd=Command::new(ps);cmd.args(["-NoLogo","-NoProfile","-NonInteractive","-Command",script]).env("LISBOOK_CURRENT",current).env_remove("LISBOOK_CANDIDATE").env_remove("LISBOOK_EXPECTED_VERSION").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(0x08000000);
+ if let Some((p,v))=candidate{cmd.env("LISBOOK_CANDIDATE",p).env("LISBOOK_EXPECTED_VERSION",v);}
+ if !cmd.status().map_err(|_|"Windows signature verification unavailable")?.success(){return Err("Signature or version incompatible. Use the official release and verify its publisher.".into())}Ok(())
+}
+#[cfg(windows)]
+pub fn install_stable()->R<()>{
+ use std::io::Write;
+ let raw=release_metadata()?;let a=windows_asset(&raw).ok_or("No verified installer metadata")?;
+ if !newer_stable(&a.tag,env!("CARGO_PKG_VERSION")){return Err("No newer stable release".into())}
+ let current=std::env::current_exe().map_err(|_|"Installed executable unavailable")?;
+ authenticode(&current,None)?;
+ let bytes=installer_bytes(&a)?;
+ let nonce=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|_|"Clock unavailable")?.as_nanos();
+ let dir=std::env::temp_dir().join(format!("lisbook-update-{}-{nonce}",std::process::id()));
+ std::fs::create_dir(&dir).map_err(|_|"Cannot reserve update directory")?;
+ let path=dir.join(WINDOWS_ASSET);
+ let result=(||->R<()>{let mut file=std::fs::OpenOptions::new().write(true).create_new(true).open(&path).map_err(|_|"Cannot create installer")?;file.write_all(&bytes).map_err(|_|"Insufficient storage or write failure")?;file.sync_all().map_err(|_|"Cannot flush installer")?;drop(file);
+  authenticode(&current,Some((&path,&a.tag[1..])))?;
+  // Explicitly invoked by the confirmed settings action; no command shell.
+  Command::new(&path).current_dir(&dir).spawn().map_err(|_|"Cannot start installer")?;Ok(())
+ })();
+ if result.is_err(){let _=std::fs::remove_file(&path);let _=std::fs::remove_dir(&dir);}result
+}
+#[cfg(not(windows))]
+pub fn install_stable()->R<()>{Err("Windows only".into())}
+#[cfg(test)]
+mod installer_tests{
+ use super::*;
+ #[test]fn asset_policy(){
+  let url=format!("{RELEASE_PAGE}/download/v1.0.0/{WINDOWS_ASSET}");
+  let mut j=json!({"draft":false,"prerelease":false,"tag_name":"v1.0.0","assets":[{"name":WINDOWS_ASSET,"state":"uploaded","size":1024,"digest":format!("sha256:{}","a".repeat(64)),"browser_download_url":url}]});
+  assert!(windows_asset(&j).is_some());j["assets"][0]["browser_download_url"]=json!("https://evil.example/update.exe");assert!(windows_asset(&j).is_none());
+  assert!(!release_mirror(&Url::parse("https://release-assets.githubusercontent.com.evil.example/a").unwrap()));
  }
 }

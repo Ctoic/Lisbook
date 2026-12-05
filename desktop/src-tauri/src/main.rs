@@ -34,7 +34,7 @@ fn allowed_navigation(url: &tauri::Url) -> bool {
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![commands::choose_root,commands::library_roots,commands::library_scan,commands::library_items,commands::save_annotation,commands::save_progress,commands::export_metadata,commands::restore_metadata,commands::import_media,commands::open_document,commands::read_pdf,commands::epub_count,commands::epub_chapter,commands::online_catalogue,commands::online_chapter,commands::read_epub,commands::check_updates,commands::installed_version,commands::open_releases])
+        .invoke_handler(tauri::generate_handler![commands::choose_root,commands::library_roots,commands::library_scan,commands::library_items,commands::save_annotation,commands::save_progress,commands::export_metadata,commands::restore_metadata,commands::import_media,commands::open_document,commands::read_pdf,commands::epub_count,commands::epub_chapter,commands::online_catalogue,commands::online_chapter,commands::read_epub,commands::check_updates,commands::installed_version,commands::open_releases,commands::install_update])
         .register_uri_scheme_protocol("lisbook-media",|ctx,request|{
             if ctx.webview_label()!="main"{return Response::builder().status(403).body(Vec::new()).unwrap();}
             media_response(ctx.app_handle().state::<library::Library>().inner(),request)

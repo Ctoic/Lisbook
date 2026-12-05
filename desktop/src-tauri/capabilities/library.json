@@ -23,6 +23,7 @@
     "allow-read-epub",
     "allow-check-updates",
     "allow-installed-version",
-    "allow-open-releases"
+    "allow-open-releases",
+    "allow-install-update"
   ]
 }
