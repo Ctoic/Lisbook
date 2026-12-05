@@ -12,30 +12,51 @@ final class UpdateCheck {
     static final String PAGE="https://github.com/YakeDev/Lisbook/releases";
     private static final String API="https://api.github.com/repos/YakeDev/Lisbook/releases/latest";
     private static final String STABLE="(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})";
-    static String release(JSONObject j){
-        if(!j.has("draft")||!j.has("prerelease")||j.optBoolean("draft",true)||j.optBoolean("prerelease",true))return "";
+    static final String RC=STABLE+"-rc\\.[1-9][0-9]{0,8}";
+    static String release(JSONObject j){return release(j,false);}
+    static String release(JSONObject j,boolean beta){
+        if(!(j.opt("draft") instanceof Boolean)||!(j.opt("prerelease") instanceof Boolean)||j.optBoolean("draft",true))return "";
         String tag=j.optString("tag_name","");
-        return tag.matches("v"+STABLE)?tag:"";
+        return j.optBoolean("prerelease")?(beta&&tag.matches("v"+RC)?tag:""):(tag.matches("v"+STABLE)?tag:"");
     }
-    static boolean newer(String tag,String current){
-        if(!tag.matches("v"+STABLE)||!current.matches(STABLE+"(-rc\\.[1-9][0-9]{0,8})?"))return false;
-        String[] a=tag.substring(1).split("\\."),b=current.split("-")[0].split("\\.");
-        for(int i=0;i<3;i++){int x=Integer.parseInt(a[i]),y=Integer.parseInt(b[i]);if(x!=y)return x>y;}
-        return current.contains("-rc.");
+    static int compare(String a,String b){
+        String[] x=a.split("-",2),y=b.split("-",2),av=x[0].split("\\."),bv=y[0].split("\\.");
+        for(int n=0;n<3;n++){int cmp=Integer.compare(Integer.parseInt(av[n]),Integer.parseInt(bv[n]));if(cmp!=0)return cmp;}
+        if(x.length!=y.length)return x.length==1?1:-1;
+        return x.length==1?0:Integer.compare(Integer.parseInt(x[1].substring(3)),Integer.parseInt(y[1].substring(3)));
+    }
+    static boolean newer(String tag,String current){return newer(tag,current,false);}
+    static boolean newer(String tag,String current,boolean beta){
+        return (tag.matches("v"+STABLE)||(beta&&tag.matches("v"+RC)))&&(current.matches(STABLE)||current.matches(RC))&&compare(tag.substring(1),current)>0;
+    }
+    static JSONObject select(org.json.JSONArray releases,boolean beta){
+        JSONObject best=new JSONObject();String highest="";
+        for(int n=0;n<Math.min(releases.length(),30);n++){
+            JSONObject item=releases.optJSONObject(n);if(item==null)continue;
+            String tag=release(item,beta);if(tag.isEmpty())continue;
+            if(highest.isEmpty()||compare(tag.substring(1),highest.substring(1))>0){highest=tag;best=item;}
+        }
+        return best;
     }
     static String latest() throws Exception{return release(metadata());}
-    static JSONObject metadata() throws Exception{
-        HttpsURLConnection c=(HttpsURLConnection)new URL(API).openConnection();
+    static JSONObject metadata() throws Exception{return metadata(false);}
+    static JSONObject metadata(boolean beta) throws Exception{
+        String raw=fetchMetadata(beta?"https://api.github.com/repos/YakeDev/Lisbook/releases?per_page=30":API,beta?1048576:262144);
+        if(raw.isEmpty())return new JSONObject();
+        return beta?select(new org.json.JSONArray(raw),true):new JSONObject(raw);
+    }
+    private static String fetchMetadata(String endpoint,int limit)throws Exception{
+        HttpsURLConnection c=(HttpsURLConnection)new URL(endpoint).openConnection();
         c.setInstanceFollowRedirects(false);c.setConnectTimeout(8000);c.setReadTimeout(8000);
         c.setRequestProperty("User-Agent","Lisbook");c.setRequestProperty("Accept","application/vnd.github+json");
         c.setUseCaches(false);
         long deadline=android.os.SystemClock.elapsedRealtime()+15000;
         try{
-            int code=c.getResponseCode();if(code==404)return new JSONObject();if(code!=200)throw new java.io.IOException("HTTP "+code);
-            if(c.getContentLengthLong()>262144)throw new java.io.IOException("Response too large");
+            int code=c.getResponseCode();if(code==404)return "";if(code!=200)throw new java.io.IOException("HTTP "+code);
+            if(c.getContentLengthLong()>limit)throw new java.io.IOException("Response too large");
             try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
-                byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){if(android.os.SystemClock.elapsedRealtime()>deadline||out.size()+n>262144)throw new java.io.IOException("Response limit");out.write(b,0,n);}
-                return new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));
+                byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){if(android.os.SystemClock.elapsedRealtime()>deadline||out.size()+n>limit)throw new java.io.IOException("Response limit");out.write(b,0,n);}
+                return new String(out.toByteArray(),StandardCharsets.UTF_8);
             }
         }finally{c.disconnect();}
     }

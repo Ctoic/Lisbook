@@ -52,6 +52,16 @@ public final class NativeSmoke extends Instrumentation {
             require(UpdateCheck.newer("v1.10.0","1.9.9"),"numeric version ordering");
             require(!UpdateCheck.newer("v1.0.0","1.0.0")&&!UpdateCheck.newer("v0.9.0","1.0.0"),"no equal/downgrade");
             require(!UpdateCheck.newer("v2.0.0-rc.1","1.0.0"),"stable channel excludes RC");
+            require(UpdateCheck.newer("v1.0.0-rc.34","1.0.0-rc.33",true),"beta RC progression");
+            require(UpdateCheck.newer("v1.0.0-rc.10","1.0.0-rc.9",true),"numeric RC progression");
+            require(!UpdateCheck.newer("v1.0.0-rc.34","1.0.0",true)&&!UpdateCheck.newer("v1.0.0-rc.33","1.0.0-rc.33",true),"no RC downgrade or equal version");
+            org.json.JSONObject candidate=new org.json.JSONObject().put("draft",false).put("prerelease",true).put("tag_name","v1.0.0-rc.34");
+            org.json.JSONObject older=new org.json.JSONObject().put("draft",false).put("prerelease",true).put("tag_name","v1.0.0-rc.9");
+            org.json.JSONObject draft=new org.json.JSONObject().put("draft",true).put("prerelease",true).put("tag_name","v9.0.0-rc.1");
+            require(UpdateCheck.release(candidate).isEmpty()&&UpdateCheck.release(candidate,true).equals("v1.0.0-rc.34")&&UpdateCheck.release(draft,true).isEmpty(),"strict beta eligibility");
+            require(UpdateCheck.asset(candidate)==null,"beta must not enter stable installer");
+            require(UpdateCheck.select(new org.json.JSONArray().put(older).put(draft).put(candidate),true)==candidate,"select highest eligible beta independent of listing order");
+            require(UpdateCheck.select(new org.json.JSONArray().put(candidate),false).length()==0,"stable list ignores beta");
             require(UpdateCheck.release(new org.json.JSONObject().put("draft",false).put("prerelease",false).put("tag_name","v1.0.0")).equals("v1.0.0"),"stable release parsing");
             require(UpdateCheck.release(new org.json.JSONObject().put("draft",true).put("prerelease",false).put("tag_name","v1.0.0")).isEmpty(),"reject draft");
             require("audio".equals(LibraryStore.kind("chapter.M4B","application/octet-stream")),"M4B classification");
