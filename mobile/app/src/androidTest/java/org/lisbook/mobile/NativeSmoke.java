@@ -50,6 +50,9 @@ public final class NativeSmoke extends Instrumentation {
                 boolean rejected=false;try{LibriVox.audioUrl(invalid);}catch(Exception e){rejected=true;}require(rejected,"reject unsafe source");
             }
             require(!DownloadStore.valid("../secret"),"reject traversal");
+            require("https".equals(CoverArt.allowed("http://librivox.org/cover.jpg").getScheme()),"artwork HTTPS upgrade");
+            require(CoverArt.choose("https://librivox.org.evil.example/cover.jpg","https://archive.org/cover.jpg").equals("https://archive.org/cover.jpg"),"reject spoofed artwork host");
+            require(CoverArt.choose("file:///secret","https://archive.org:8443/cover.jpg").isEmpty(),"reject unsafe artwork addresses");
             DownloadStore downloads=new DownloadStore(c);
             require("content".equals(downloads.uri("123","1").getScheme()),"private content URI");
             File fixture=downloads.folder("123","1");require(fixture.mkdirs()||fixture.isDirectory(),"download fixture directory");

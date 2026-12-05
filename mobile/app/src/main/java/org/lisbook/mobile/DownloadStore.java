@@ -31,6 +31,7 @@ final class DownloadStore {
             AtomicFile meta=new AtomicFile(new File(folder,"metadata.json"));FileOutputStream out=meta.startWrite();
             try{out.write(chapter.json().toString().getBytes(StandardCharsets.UTF_8));meta.finishWrite(out);}catch(Exception e){meta.failWrite(out);dest.delete();throw e;}
         }finally{part.delete();}
+        CoverArt.preserve(context,chapter.book);
         }
     }
     void remove(String book,String number)throws IOException{
@@ -39,7 +40,7 @@ final class DownloadStore {
             File audio=audio(book,number);
             if(audio.exists()&&!audio.delete())throw new IOException("Unable to remove audio");
             new AtomicFile(new File(folder,"metadata.json")).delete();
-            new File(folder,"chapter.part").delete();folder.delete();
+            new File(folder,"chapter.part").delete();folder.delete();File parent=folder.getParentFile();File[] remaining=parent.listFiles(f->f.isDirectory()&&valid(f.getName()));if(remaining!=null&&remaining.length==0){new AtomicFile(new File(parent,"cover.jpg")).delete();parent.delete();}
         }
     }
     List<JSONObject> list(){

@@ -13,7 +13,7 @@ final class LibriVox {
     static final String API="https://librivox.org/api/feed/audiobooks/";
     static final int PAGE=20,MAX_JSON=4*1024*1024,MAX_AUDIO=100*1024*1024;
     static final class Book {
-        final String id,title,author,language,duration,archive;
+        final String id,title,author,language,duration,archive,cover;
         JSONArray sections;
         Book(JSONObject b)throws JSONException{
             id=b.getString("id");if(!id.matches("[1-9][0-9]{0,9}"))throw new JSONException("Invalid book ID");
@@ -21,16 +21,16 @@ final class LibriVox {
             language=clean(b.optString("language","Unknown"),60);duration=clean(b.optString("totaltime",""),30);
             JSONArray authors=b.optJSONArray("authors");List<String> names=new ArrayList<>();
             if(authors!=null)for(int i=0;i<Math.min(authors.length(),10);i++){JSONObject a=authors.optJSONObject(i);if(a!=null)names.add(clean(a.optString("first_name")+" "+a.optString("last_name"),120).trim());}
-            archive=b.optString("url_iarchive");author=names.isEmpty()?"Unknown author":String.join(", ",names);sections=b.optJSONArray("sections");
+            cover=CoverArt.choose(b.optString("coverart_thumbnail",""),b.optString("coverart_jpg",""));archive=b.optString("url_iarchive");author=names.isEmpty()?"Unknown author":String.join(", ",names);sections=b.optJSONArray("sections");
         }
     }
     static final class Chapter {
-        final String book,number,title,bookTitle,author,url;
+        final String book,number,title,bookTitle,author,url,cover;
         Chapter(Book b,JSONObject s,int index)throws Exception{
-            book=b.id;number=String.valueOf(index+1);title=clean(s.optString("title","Chapter "+number),200);bookTitle=b.title;author=b.author;
+            book=b.id;number=String.valueOf(index+1);title=clean(s.optString("title","Chapter "+number),200);bookTitle=b.title;author=b.author;cover=b.cover;
             url=audioUrl(s.optString("listen_url")).toString();
         }
-        JSONObject json()throws JSONException{return new JSONObject().put("book",book).put("number",number).put("title",title).put("bookTitle",bookTitle).put("author",author).put("source","LibriVox / Internet Archive");}
+        JSONObject json()throws JSONException{return new JSONObject().put("book",book).put("number",number).put("title",title).put("bookTitle",bookTitle).put("author",author).put("source","LibriVox / Internet Archive").put("cover",cover);}
     }
     static String clean(String s,int limit){s=s.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]","").trim();return s.length()>limit?s.substring(0,limit):s;}
     static URI audioUrl(String raw)throws Exception{
@@ -50,7 +50,7 @@ final class LibriVox {
     private static long lastRequest=0;
     static synchronized List<Book> catalogue(String field,String query,int offset,String id)throws Exception{
         long delay=3500-(android.os.SystemClock.elapsedRealtime()-lastRequest);if(lastRequest!=0&&delay>0)Thread.sleep(delay);
-        Uri.Builder b=Uri.parse(API).buildUpon().appendQueryParameter("format","json").appendQueryParameter("limit",id==null?String.valueOf(PAGE):"1");
+        Uri.Builder b=Uri.parse(API).buildUpon().appendQueryParameter("format","json").appendQueryParameter("coverart","1").appendQueryParameter("limit",id==null?String.valueOf(PAGE):"1");
         if(id!=null){if(!id.matches("[1-9][0-9]{0,9}"))throw new IOException("Invalid ID");b.appendQueryParameter("id",id).appendQueryParameter("extended","1");}
         else{b.appendQueryParameter("offset",String.valueOf(Math.max(0,Math.min(offset,10000)))).appendQueryParameter("sort_order","asc");if(!query.isEmpty()){if(!Arrays.asList("title","author","genre").contains(field)||query.length()>100)throw new IOException("Invalid search");b.appendQueryParameter(field,query);}}
         lastRequest=android.os.SystemClock.elapsedRealtime();

@@ -1,0 +1,24 @@
+# Phase 05 — Unified Reading Experience
+
+Base: RC9 / e080f78. Isolated branch, no production merge until regression and device gates pass.
+
+## 05.01 — Benchmark and design direction
+- [Audiobook Dark UI, Akshita Mishra](https://dribbble.com/shots/16480728-Audiobook-Dark-UI): artwork-led discovery and clear player hierarchy.
+- [Spokenly, Kevin Larrahondo](https://dribbble.com/shots/25259061-Spokenly-app-design-Search-Library-and-Narrator): two-column library, compact filters.
+- [Audiobook Streaming, Aliaksandra Yasinskaya](https://dribbble.com/shots/23726375-Audiobook-Streaming-Mobile-App): saved collections and artwork-focused player.
+- [Hedwig dashboard, Roman Lieli](https://dribbble.com/shots/27385892-Hedwig-Book-Reading-Audiobook-Dashboard): desktop side navigation, book grid, contextual details.
+These are interaction/layout references, not assets to copy.
+
+## 05.02 — Design rules
+Retain Quiet Knowledge dark green tokens and Lisbook brand. Prefer artwork, concise labels, 48dp controls, clear selected states and contrast. Mobile discovery grid (two columns), detail header, compact chapters; desktop/web adaptive grid and contextual panel later. Missing artwork uses an explicit neutral audio fallback, never unrelated commercial artwork.
+
+## 05.03 — First Android implementation
+LibriVox API documentation: https://librivox.org/api/info (coverart=1; optional JPEG and thumbnail).
+Use provider artwork only; validate HTTPS host and redirects; cap responses at 2 MiB, decoded dimensions and pixels; background loading, bounded cache; preserve available cover beside downloaded chapters; no network on offline library. Older downloads without cached artwork retain fallback. No requirement for artwork to download audio. Physical catalogue test still required.
+
+## 05.04–05.10 — Next gates
+- Home/Library/Discover responsive redesign; cover grid/list, recent playback, progress, filters, full player.
+- Provider abstraction: LibriVox audio, Gutendex/Project Gutenberg EPUB (https://gutendex.com/ and https://www.gutenberg.org/help/file_formats.html); Standard Ebooks OPDS and Internet Archive public PDF as separate feasibility checks.
+- Only download explicit freely available files; respect territorial rights and source limits; never bypass borrowing, logins or DRM. A LibriVox coverart_pdf is a CD insert, not the text of the book.
+- Validate format signatures, limits, redirects and storage quotas; atomic files and metadata; offline reader integration, download cancellation/recovery, favorites and reading progress.
+- Windows/web parity and screenshot review. Preserve RC9 data and verify upgrade signing, device playback, airplane mode, corrupt/missing covers, network failures.
