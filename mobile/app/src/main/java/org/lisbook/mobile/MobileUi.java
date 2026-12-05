@@ -15,16 +15,32 @@ import java.util.function.Consumer;
 final class MobileUi {
     static final int BG=0xff080f0b,SURFACE=0xff111c14,ELEVATED=0xff18231b,INK=0xfff3f5ee,MUTED=0xffb2beb5,ACCENT=0xff91df36,SOFT=0xff1b3318,LINE=0xff29382c,DARK=0xff10200c;
     private final Context c;
-    private LinearLayout mountedRoot,mountedBody;
+    private LinearLayout mountedRoot,mountedBody,outerShell;
     static boolean railFor(int width,int height){return width>=720&&height>=400&&width>height;}
     boolean rail(){android.content.res.Configuration cfg=c.getResources().getConfiguration();return mountedRoot!=null&&railFor(cfg.screenWidthDp,cfg.screenHeightDp);}
-    void mountShell(android.app.Activity activity,LinearLayout body){mountedBody=body;mountedRoot=row();mountedRoot.setGravity(Gravity.TOP);mountedRoot.setBackgroundColor(BG);mountedRoot.addView(body,new LinearLayout.LayoutParams(0,-1,1));activity.setContentView(mountedRoot);}
-    void placeNav(LinearLayout body,LinearLayout previous,LinearLayout next){if(previous!=null&&previous.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)previous.getParent()).removeView(previous);if(rail()&&mountedRoot!=null){mountedRoot.addView(next,0,new LinearLayout.LayoutParams(dp(88),-1));}else body.addView(next,new LinearLayout.LayoutParams(-1,-2));}
+    static int railWidthFor(int width){return width>=1100?172:width>=900?148:88;}
+    private int railWidth(){return railWidthFor(c.getResources().getConfiguration().screenWidthDp);}
+    static boolean contextPaneFor(int width){return width>=640;}
+    void mountShell(android.app.Activity activity,LinearLayout body){
+        mountedBody=body;outerShell=column();outerShell.setBackgroundColor(BG);mountedRoot=row();mountedRoot.setGravity(Gravity.TOP);
+        outerShell.addView(mountedRoot,new LinearLayout.LayoutParams(-1,0,1));mountedRoot.addView(body,new LinearLayout.LayoutParams(0,-1,1));activity.setContentView(outerShell);
+    }
+    void placeNav(LinearLayout body,LinearLayout previous,LinearLayout next){
+        if(previous!=null&&previous.getParent() instanceof ViewGroup)((ViewGroup)previous.getParent()).removeView(previous);
+        boolean side=rail();
+        // In landscape the audio dock spans the rail and main content. In
+        // portrait it returns above the bottom tabs; the same view retains state.
+        if(outerShell!=null){
+            LinearLayout from=side?body:outerShell,to=side?outerShell:body;
+            for(int i=0;i<from.getChildCount();i++){View child=from.getChildAt(i);if(child instanceof MiniPlayer){from.removeViewAt(i);to.addView(child,new LinearLayout.LayoutParams(-1,-2));break;}}
+        }
+        if(side&&mountedRoot!=null)mountedRoot.addView(next,0,new LinearLayout.LayoutParams(dp(railWidth()),-1));else body.addView(next,new LinearLayout.LayoutParams(-1,-2));
+    }
     MobileUi(Context context){c=context;}
     static int contentWidth(int widthDp){return Math.min(widthDp,1280);}
     static int contentLimit(int width,int height){return railFor(width,height)?1280:720;}
     private int contentLimit(){android.content.res.Configuration cfg=c.getResources().getConfiguration();return contentLimit(cfg.screenWidthDp,cfg.screenHeightDp);}
-    int contentWidth(){android.content.res.Configuration config=c.getResources().getConfiguration();return Math.min(contentLimit(),Math.max(0,Math.min(config.screenWidthDp,Math.round(c.getResources().getDisplayMetrics().widthPixels/c.getResources().getDisplayMetrics().density))-(rail()?88:0)));}
+    int contentWidth(){android.content.res.Configuration config=c.getResources().getConfiguration();return Math.min(contentLimit(),Math.max(0,Math.min(config.screenWidthDp,Math.round(c.getResources().getDisplayMetrics().widthPixels/c.getResources().getDisplayMetrics().density))-(rail()?railWidth():0)));}
     boolean wide(){android.content.res.Configuration cfg=c.getResources().getConfiguration();return railFor(cfg.screenWidthDp,cfg.screenHeightDp)&&contentWidth()>=700;}
     static int boundedWidth(int available,int maximum){return Math.max(0,Math.min(available,maximum));}
     void content(ScrollView scroll,LinearLayout body){
@@ -71,14 +87,15 @@ final class MobileUi {
     // Settings is a destination, not a hidden overflow-menu action.
     // Keep it reachable even from the embedded reader.
     LinearLayout nav(String active,Consumer<String> select,boolean side){
-        LinearLayout bar=side?column():row();bar.setBackgroundColor(SURFACE);pad(bar,side?4:4,side?6:4,side?4:4,4);
+        LinearLayout bar=side?column():row();bar.setBackgroundColor(SURFACE);pad(bar,4,side?6:4,4,4);boolean labelled=side&&railWidth()>=148;
         String[] labels={"Home","Library","Discover","Read","Settings"},captions={"Accueil","Bibliothèque","Découvrir","Lecture","Paramètres"},icons={"home","library","discover","book","settings"};
+        if(labelled){LinearLayout brand=row();pad(brand,8,8,4,10);brand.addView(icon("book",ACCENT,24));TextView word=heading("Lisbook",17);pad(word,8,0,0,0);brand.addView(word);bar.addView(brand,new LinearLayout.LayoutParams(-1,dp(48)));}
         for(int i=0;i<labels.length;i++){
             String label=labels[i];boolean settings=label.equals("Settings"),selected=label.equals(active);
             if(side&&settings){View spacer=new View(c);bar.addView(spacer,new LinearLayout.LayoutParams(1,0,1));}
-            LinearLayout tab=column();tab.setGravity(Gravity.CENTER);pad(tab,1,3,1,3);tab.setMinimumHeight(dp(side?60:56));
-            FrameLayout holder=new FrameLayout(c);holder.setBackground(ripple(selected?SOFT:BG,18,0));FrameLayout.LayoutParams glyph=new FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER);holder.addView(new Icon(c,icons[i],selected?ACCENT:MUTED),glyph);tab.addView(holder,new LinearLayout.LayoutParams(dp(side?54:44),dp(30)));
-            TextView caption=text(!side&&settings?"Réglages":captions[i],side?11:10,selected?ACCENT:MUTED,selected);caption.setSingleLine(true);caption.setEllipsize(TextUtils.TruncateAt.END);caption.setGravity(Gravity.CENTER);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(3);tab.addView(caption,cp);
+            LinearLayout tab=labelled?row():column();tab.setGravity(labelled?Gravity.CENTER_VERTICAL:Gravity.CENTER);pad(tab,labelled?8:1,3,1,3);tab.setMinimumHeight(dp(labelled?48:side?60:56));if(labelled)tab.setBackground(ripple(selected?SOFT:SURFACE,10,0));
+            FrameLayout holder=new FrameLayout(c);holder.setBackground(ripple(selected?SOFT:BG,18,0));FrameLayout.LayoutParams glyph=new FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER);holder.addView(new Icon(c,icons[i],selected?ACCENT:MUTED),glyph);tab.addView(holder,new LinearLayout.LayoutParams(dp(labelled?32:side?54:44),dp(30)));
+            TextView caption=text(!side&&settings?"Réglages":captions[i],side?11:10,selected?ACCENT:MUTED,selected);caption.setSingleLine(true);caption.setEllipsize(TextUtils.TruncateAt.END);caption.setGravity(labelled?Gravity.CENTER_VERTICAL:Gravity.CENTER);LinearLayout.LayoutParams cp=labelled?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2);if(labelled){cp.leftMargin=dp(5);caption.setTextSize(12);}else cp.topMargin=dp(3);tab.addView(caption,cp);
             tab.setContentDescription(captions[i]+(selected?", sélectionné":""));tab.setSelected(selected);tab.setFocusable(true);tab.setOnClickListener(v->{if(settings)c.startActivity(new Intent(c,SettingsActivity.class));else select.accept(label);});
             if(side){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(settings?0:4);bar.addView(tab,lp);}else bar.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
         }
@@ -94,7 +111,7 @@ final class MobileUi {
         @Override public void setEnabled(boolean enabled){super.setEnabled(enabled);setAlpha(enabled?1f:.5f);}
     }
     void systemInsets(View root){
-        if(root==mountedBody&&mountedRoot!=null)root=mountedRoot;
+        if(root==mountedBody&&outerShell!=null)root=outerShell;
         root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
         root.requestApplyInsets();
     }

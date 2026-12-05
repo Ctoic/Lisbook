@@ -27,7 +27,7 @@ public final class MainActivity extends Activity {
     private MobileUi.MiniPlayer mini;
     private LinearLayout shell,nav;
     private FrameLayout content;
-    private ScrollView home;private LinearLayout recentPanel,shelfPanel,heroArt;private final java.util.concurrent.ExecutorService catalogueWorker=java.util.concurrent.Executors.newSingleThreadExecutor();private boolean catalogueRequested=false;
+    private ScrollView home;private LinearLayout recentPanel,shelfPanel,heroArt,contextPanel;private org.json.JSONObject contextBook;private final java.util.concurrent.ExecutorService catalogueWorker=java.util.concurrent.Executors.newSingleThreadExecutor();private boolean catalogueRequested=false;
     private String selected="Home";
     private final BroadcastReceiver updates=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){mini.update(i);}};
     private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception ignored){}}
@@ -43,6 +43,7 @@ public final class MainActivity extends Activity {
     private void rebuildNav(){LinearLayout previous=nav;nav=ui.nav(selected,this::route);ui.placeNav(shell,previous,nav);}
     private ScrollView createHome(){
         EditorialUi e=new EditorialUi(this,ui);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);LinearLayout body=ui.column();ui.pad(body,ui.rail()?24:16,16,ui.rail()?24:16,24);ui.content(scroll,body);
+        contextPanel=null;heroArt=null;if(ui.rail())return createLandscapeHome(scroll,body,e);
         LinearLayout brand=e.brand();brand.addView(ui.iconAction("search","Rechercher",false,()->route("Discover")));final FrameLayout menu=ui.iconAction("more","Menu",false,()->{});menu.setOnClickListener(v->e.menu(menu,new String[]{"Ouvrir un audio","Gérer les dossiers","Bibliothèque web","Paramètres"},i->{if(i==0)startActivity(new Intent(this,LibraryActivity.class).putExtra("tab","Listen").putExtra("pick_audio",true));else if(i==1)startActivity(new Intent(this,LibraryActivity.class).putExtra("storage",true));else if(i==2)showWeb("library.html");else startActivity(new Intent(this,SettingsActivity.class));}));ui.action(brand,menu,8);body.addView(brand);
         LinearLayout hero=ui.row();hero.setGravity(Gravity.CENTER_VERTICAL);hero.setBackground(e.gradient());ui.pad(hero,12,16,10,16);LinearLayout copy=ui.column();copy.addView(ui.text("VOTRE ESPACE DE LECTURE",10,MobileUi.ACCENT,true));TextView headline=ui.heading("Lire, écouter\net apprendre.",27);android.text.SpannableString sp=new android.text.SpannableString(headline.getText());int at=sp.toString().indexOf("apprendre.");sp.setSpan(new android.text.style.ForegroundColorSpan(MobileUi.ACCENT),at,sp.length(),0);headline.setText(sp);ui.add(copy,headline,8);ui.add(copy,ui.text("Livres audio, ebooks et documents, où que vous soyez.",12,MobileUi.MUTED,false),8);ui.boundedAction(copy,ui.button("Explorer le catalogue",true,()->route("Discover")),12);hero.addView(copy,new LinearLayout.LayoutParams(0,-2,3));
         heroArt=ui.row();heroArt.setGravity(Gravity.CENTER);hero.addView(heroArt,ui.wide()?new LinearLayout.LayoutParams(ui.dp(230),ui.dp(184)):new LinearLayout.LayoutParams(0,ui.dp(148),2));ui.add(body,hero,12);
@@ -52,11 +53,48 @@ public final class MainActivity extends Activity {
         shelfPanel=ui.column();ui.add(body,shelfPanel,2);ui.add(body,ui.button("Explorer les ebooks · PDF / EPUB",false,()->startActivity(new Intent(this,EbookActivity.class))),14);ui.add(body,ui.text("ANDROID "+BuildConfig.VERSION_NAME+" · "+BuildConfig.REVISION,10,MobileUi.MUTED,false),18);
         renderRecent();renderShelf();return scroll;
     }
+    /** Desktop-inspired home: useful information, no promotional hero on tablets. */
+    private ScrollView createLandscapeHome(ScrollView scroll,LinearLayout body,EditorialUi e){
+        LinearLayout toolbar=ui.row();
+        LinearLayout search=ui.row();search.setBackground(ui.ripple(MobileUi.ELEVATED,12,MobileUi.LINE));ui.pad(search,12,0,8,0);search.setMinimumHeight(ui.dp(48));search.addView(ui.icon("search",MobileUi.MUTED,20));TextView prompt=ui.text("Rechercher un livre ou un auteur",13,MobileUi.MUTED,false);prompt.setSingleLine(true);prompt.setEllipsize(android.text.TextUtils.TruncateAt.END);ui.pad(prompt,8,0,0,0);search.addView(prompt,new LinearLayout.LayoutParams(0,-2,1));search.setFocusable(true);search.setContentDescription("Rechercher un livre ou un auteur");search.setOnClickListener(v->route("Discover"));toolbar.addView(search,new LinearLayout.LayoutParams(0,ui.dp(48),1));
+        ui.action(toolbar,ui.iconAction("settings","Paramètres",false,()->startActivity(new Intent(this,SettingsActivity.class))),8);
+        body.addView(toolbar);ui.add(body,ui.heading("Accueil",26),14);ui.add(body,ui.text("Vos lectures et vos écoutes, au même endroit.",13,MobileUi.MUTED,false),4);
+        LinearLayout panes=ui.row();panes.setGravity(Gravity.TOP);LinearLayout main=ui.column();panes.addView(main,new LinearLayout.LayoutParams(0,-2,1));
+        if(MobileUi.contextPaneFor(ui.contentWidth())){
+            contextPanel=ui.column();contextPanel.setBackground(ui.shape(MobileUi.SURFACE,14,MobileUi.LINE));ui.pad(contextPanel,12,12,12,12);
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(ui.dp(ui.contentWidth()>=900?270:220),-2);cp.leftMargin=ui.dp(12);panes.addView(contextPanel,cp);
+        }
+        ui.add(main,ui.heading("Reprendre",18),0);recentPanel=ui.column();ui.add(main,recentPanel,8);
+        LinearLayout section=ui.row();section.addView(ui.heading("Découvrir",18),new LinearLayout.LayoutParams(0,-2,1));TextView all=ui.text("Voir tout ›",13,MobileUi.ACCENT,true);all.setGravity(Gravity.CENTER);all.setMinimumHeight(ui.dp(48));all.setFocusable(true);all.setOnClickListener(v->route("Discover"));section.addView(all);ui.add(main,section,8);shelfPanel=ui.column();main.addView(shelfPanel);
+        LinearLayout shortcuts=ui.row();ui.weight(shortcuts,e.shortcut("folder","Dossiers",()->startActivity(new Intent(this,LibraryActivity.class).putExtra("storage",true))),0);ui.weight(shortcuts,e.shortcut("download","Hors ligne",()->startActivity(new Intent(this,DownloadsActivity.class))),8);ui.weight(shortcuts,e.shortcut("heart","Favoris",()->startActivity(new Intent(this,LibraryActivity.class).putExtra("favorites",true))),8);ui.add(main,shortcuts,12);ui.add(main,ui.button("Explorer les PDF et EPUB",false,()->startActivity(new Intent(this,EbookActivity.class))),8);
+        ui.add(body,panes,16);renderRecent();renderShelf();return scroll;
+    }
+    private void selectContext(org.json.JSONObject book){
+        contextBook=book;renderContext();
+    }
+    private void renderContext(){
+        if(contextPanel==null)return;contextPanel.removeAllViews();EditorialUi e=new EditorialUi(this,ui);
+        org.json.JSONObject book=contextBook;boolean recent=false;
+        if(book==null){for(org.json.JSONObject item:new ReadingState(this).recent()){if(DownloadStore.valid(item.optString("book_id"))){book=item;recent=true;break;}}}
+        if(book==null){List<org.json.JSONObject> cached=new ReadingState(this).catalogue();if(!cached.isEmpty())book=cached.get(0);}
+        if(book==null){ui.add(contextPanel,ui.heading("Détails du livre",17),0);ui.add(contextPanel,ui.text("Sélectionnez un livre pour consulter ses chapitres.",13,MobileUi.MUTED,false),8);return;}
+        final String id=book.optString(recent?"book_id":"id"),title=book.optString("title","Livre audio").split(" · ",2)[0],cover=book.optString("cover");
+        if(!DownloadStore.valid(id))return;
+        LinearLayout header=ui.row();header.setGravity(Gravity.TOP);header.addView(e.cover(title,"audio",id,cover,true),new LinearLayout.LayoutParams(ui.dp(58),ui.dp(78)));LinearLayout meta=ui.column();ui.pad(meta,8,0,0,0);TextView name=ui.heading(title,16);name.setMaxLines(3);name.setEllipsize(android.text.TextUtils.TruncateAt.END);meta.addView(name);String author=book.optString("author");if(!author.isEmpty())ui.add(meta,ui.text(author,12,MobileUi.MUTED,false),5);ui.add(meta,ui.text("Livre audio",11,MobileUi.ACCENT,true),5);header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));contextPanel.addView(header);
+        ui.add(contextPanel,ui.button("Voir les chapitres",true,()->startActivity(new Intent(this,DiscoverActivity.class).putExtra("book_id",id))),12);
+        ui.add(contextPanel,ui.heading("Chapitres téléchargés",14),14);
+        DownloadStore store=new DownloadStore(this);int shown=0;for(org.json.JSONObject item:store.list()){
+            if(!id.equals(item.optString("book"))||!DownloadStore.valid(item.optString("number")))continue;
+            String number=item.optString("number");if(!store.saved(id,number))continue;String chapter=item.optString("title");
+            LinearLayout line=ui.row();line.setMinimumHeight(ui.dp(48));line.addView(ui.icon("play",MobileUi.ACCENT,18));TextView text=ui.text(number+" · "+chapter,12,MobileUi.INK,false);text.setMaxLines(2);text.setEllipsize(android.text.TextUtils.TruncateAt.END);ui.pad(text,8,0,0,0);line.addView(text,new LinearLayout.LayoutParams(0,-2,1));line.setFocusable(true);line.setContentDescription("Écouter "+chapter);line.setBackground(ui.ripple(MobileUi.ELEVATED,8,0));line.setOnClickListener(v->{try{startForegroundService(new Intent(this,AudioService.class).setAction(AudioService.OPEN).setData(store.uri(id,number)).putExtra("title",title+" · "+chapter).putExtra("book_id",id).putExtra("cover_url",cover));}catch(Exception ex){Toast.makeText(this,"Audio indisponible",Toast.LENGTH_SHORT).show();}});ui.add(contextPanel,line,6);if(++shown>=5)break;
+        }
+        if(shown==0)ui.add(contextPanel,ui.text("Aucun chapitre enregistré sur cet appareil.",12,MobileUi.MUTED,false),8);
+    }
     private void renderShelf(){
-        if(shelfPanel==null||heroArt==null)return;EditorialUi e=new EditorialUi(this,ui);List<org.json.JSONObject> entries=new ReadingState(this).catalogue();shelfPanel.removeAllViews();heroArt.removeAllViews();
-        if(entries.isEmpty()){heroArt.addView(ui.tileIcon("library",MobileUi.ACCENT,80));ui.add(shelfPanel,ui.text("Explorez le catalogue pour retrouver les livres ici.",13,MobileUi.MUTED,false),6);return;}
-        for(int i=0;i<Math.min(2,entries.size());i++){org.json.JSONObject o=entries.get(i);FrameLayout art=e.cover(o.optString("title"),"audio",o.optString("id"),o.optString("cover"),true);LinearLayout.LayoutParams lp=ui.wide()?new LinearLayout.LayoutParams(ui.dp(i==0?110:98),ui.dp(i==0?150:132)):new LinearLayout.LayoutParams(0,ui.dp(i==0?132:104),1);if(i>0)lp.leftMargin=-ui.dp(13);heroArt.addView(art,lp);art.setRotation(i==0?-5:5);}
-        HorizontalScrollView carousel=new HorizontalScrollView(this);carousel.setHorizontalScrollBarEnabled(false);LinearLayout strip=ui.row();strip.setGravity(Gravity.TOP);carousel.addView(strip);for(org.json.JSONObject o:entries){String id=o.optString("id"),title=o.optString("title");LinearLayout tile=ui.column();FrameLayout art=e.cover(title,"audio",id,o.optString("cover"),true);tile.addView(art,new LinearLayout.LayoutParams(-1,ui.dp(104)));ui.add(tile,e.label(title,13),7);tile.setOnClickListener(v->startActivity(new Intent(this,DiscoverActivity.class).putExtra("book_id",id)));tile.setFocusable(true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(ui.dp(104),-2);lp.rightMargin=ui.dp(10);strip.addView(tile,lp);}ui.add(shelfPanel,carousel,4);
+        if(shelfPanel==null)return;EditorialUi e=new EditorialUi(this,ui);List<org.json.JSONObject> entries=new ReadingState(this).catalogue();shelfPanel.removeAllViews();if(heroArt!=null)heroArt.removeAllViews();renderContext();
+        if(entries.isEmpty()){if(heroArt!=null)heroArt.addView(ui.tileIcon("library",MobileUi.ACCENT,80));ui.add(shelfPanel,ui.text("Explorez le catalogue pour retrouver les livres ici.",13,MobileUi.MUTED,false),6);return;}
+        if(heroArt!=null)for(int i=0;i<Math.min(2,entries.size());i++){org.json.JSONObject o=entries.get(i);FrameLayout art=e.cover(o.optString("title"),"audio",o.optString("id"),o.optString("cover"),true);LinearLayout.LayoutParams lp=ui.wide()?new LinearLayout.LayoutParams(ui.dp(i==0?110:98),ui.dp(i==0?150:132)):new LinearLayout.LayoutParams(0,ui.dp(i==0?132:104),1);if(i>0)lp.leftMargin=-ui.dp(13);heroArt.addView(art,lp);art.setRotation(i==0?-5:5);}
+        HorizontalScrollView carousel=new HorizontalScrollView(this);carousel.setHorizontalScrollBarEnabled(false);LinearLayout strip=ui.row();strip.setGravity(Gravity.TOP);carousel.addView(strip);for(org.json.JSONObject o:entries){String id=o.optString("id"),title=o.optString("title");LinearLayout tile=ui.column();FrameLayout art=e.cover(title,"audio",id,o.optString("cover"),true);tile.addView(art,new LinearLayout.LayoutParams(-1,ui.dp(104)));ui.add(tile,e.label(title,13),7);tile.setOnClickListener(v->{if(contextPanel!=null)selectContext(o);else startActivity(new Intent(this,DiscoverActivity.class).putExtra("book_id",id));});tile.setFocusable(true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(ui.dp(104),-2);lp.rightMargin=ui.dp(10);strip.addView(tile,lp);}ui.add(shelfPanel,carousel,4);
     }
     private void loadShelf(){if(catalogueWorker.isShutdown()||catalogueRequested||getIntent().getBooleanExtra("ui_test_no_network",false)||!new ReadingState(this).catalogue().isEmpty())return;catalogueRequested=true;catalogueWorker.execute(()->{try{List<LibriVox.Book> books=LibriVox.available(LibriVox.catalogue("title","",0,null));new ReadingState(this).catalogue(books);runOnUiThread(()->{if(!isDestroyed())renderShelf();});}catch(Exception ignored){}});}
     private void renderRecent(){
