@@ -23,6 +23,12 @@ jobs:
       - run: .venv/bin/python scripts/web_reader_test.py
       - run: .venv/bin/python scripts/web_update_test.py
       - run: python3 scripts/release_manifest_test.py
+      - run: python3 scripts/beta_promotion_test.py
+      - name: Validate exact candidate version metadata
+        run: |
+          export RELEASE_VERSION="$(node -p "require('./desktop/package.json').version")"
+          export RELEASE_CHANNEL="$(python3 -c 'import os,sys; sys.path.insert(0,"scripts"); from release_manifest import release_channel; print(release_channel(os.environ["RELEASE_VERSION"]))')"
+          python3 scripts/release_gate.py
       - run: python3 scripts/prepare_update_public_key_test.py
       - run: .venv/bin/python -m pip install -r requirements-tuf.txt
       - run: .venv/bin/python scripts/tuf_repository_test.py
@@ -77,13 +83,13 @@ jobs:
           if grep -E 'android.permission.(MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' permissions.txt; then exit 1; fi
           python3 -c 'import zipfile; z=zipfile.ZipFile("mobile/app/build/outputs/apk/debug/app-debug.apk"); assert "assets/web/vendor/pdf.mjs" in z.namelist() and "assets/web/index.html" in z.namelist()'
           OUT=mobile/app/build/outputs/apk/debug
-          NAME="Lisbook-1.0.0-rc.34-${GITHUB_SHA:0:7}.apk"
+          NAME="Lisbook-1.0.0-rc.35-${GITHUB_SHA:0:7}.apk"
           mv "$APK" "$OUT/$NAME"
           (cd "$OUT" && sha256sum "$NAME" > SHA256SUMS.txt)
-          printf "Version: 1.0.0-rc.34\nCommit: %s\nRun: %s\nArtifact prepared (UTC): %s\n" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$(date -u +%FT%TZ)" > "$OUT/BUILD-INFO.txt"
+          printf "Version: 1.0.0-rc.35\nCommit: %s\nRun: %s\nArtifact prepared (UTC): %s\n" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$(date -u +%FT%TZ)" > "$OUT/BUILD-INFO.txt"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: lisbook-android-rc34-${{ github.run_id }}
+          name: lisbook-android-rc35-${{ github.run_id }}
           path: mobile/app/build/outputs/apk/debug/
           if-no-files-found: error
           retention-days: 14

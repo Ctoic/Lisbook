@@ -1,0 +1,77 @@
+name: Publish accepted signed beta
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact existing signed RC draft version
+        required: true
+        type: string
+      acceptance:
+        description: Enter BETA-ACCEPTANCE-PASS after testing the exact signed binaries
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: lisbook-stable-distribution
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.acceptance == 'BETA-ACCEPTANCE-PASS'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release-publish
+    permissions:
+      contents: write
+      attestations: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_VERSION: ${{ inputs.version }}
+      RELEASE_CHANNEL: beta
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 scripts/release_gate.py
+      - name: Require approved trust anchor and exact main CI
+        run: |
+          set -euo pipefail
+          python3 -c 'from pathlib import Path; import sys; sys.path.insert(0,"scripts"); from release_manifest import public_der; k=public_der(Path("security/update-root.pem"))[12:].hex(); assert k!="0"*64 and k==Path("security/update-root.hex").read_text().strip()'
+          for workflow in desktop.yml web-mobile.yml tuf-native-interop.yml; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$GITHUB_SHA&branch=main&event=push&status=success" --jq '.workflow_runs | length' | grep -E '^[1-9][0-9]*$'
+          done
+      - name: Verify draft, exact signed assets and build provenance
+        run: |
+          set -euo pipefail
+          tag="v$RELEASE_VERSION"
+          # Authenticated listing also finds drafts before a tag exists.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s --arg tag "$tag" '[.[][] | select(.tag_name==$tag)] | if length==1 then .[0] else error("Missing or ambiguous draft") end' > draft.json
+          id="$(jq -er '.id | numbers' draft.json)"
+          jq -e --arg sha "$GITHUB_SHA" '.draft==true and .prerelease==true and .target_commitish==$sha' draft.json
+          mkdir signed
+          gh release download "$tag" --dir signed
+          python3 scripts/beta_promotion.py draft.json "$RELEASE_VERSION" "$GITHUB_SHA" signed > accepted.json
+          (cd signed && sha256sum -c SHA256SUMS.txt)
+          cp signed/SHA256SUMS.txt "$RUNNER_TEMP/beta-expected-checksums"
+          python3 scripts/release_gate.py signed
+          cmp signed/SHA256SUMS.txt "$RUNNER_TEMP/beta-expected-checksums"
+          python3 scripts/release_manifest.py verify signed "$RELEASE_VERSION" "$GITHUB_SHA" --public-key security/update-root.pem
+          for asset in signed/Lisbook-android.apk signed/Lisbook-windows-x64-setup.exe signed/android.sbom.cdx.json signed/windows.sbom.cdx.json; do
+            gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/stable-distribution.yml" --source-digest "$GITHUB_SHA"
+          done
+          for binary in signed/Lisbook-android.apk signed/Lisbook-windows-x64-setup.exe; do
+            gh attestation verify "$binary" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/stable-distribution.yml" --source-digest "$GITHUB_SHA" --predicate-type https://cyclonedx.org/bom
+          done
+          # Do not publish a draft pointing at an existing unrelated tag.
+          git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}" > existing-tag.txt
+          if [ -s existing-tag.txt ]; then
+            awk -v sha="$GITHUB_SHA" '$1==sha {ok=1} END {exit !ok}' existing-tag.txt
+          fi
+          # Refuse any asset replacement or identity change since verification.
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" > current.json
+          python3 scripts/beta_promotion.py current.json "$RELEASE_VERSION" "$GITHUB_SHA" signed > current-snapshot.json
+          cmp accepted.json current-snapshot.json
+          # Keep beta out of the stable latest-release endpoint.
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -F prerelease=true -f make_latest=false > published.json
+          jq -e --arg tag "$tag" '.draft==false and .prerelease==true and .tag_name==$tag' published.json

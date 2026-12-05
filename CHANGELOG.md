@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-rc.35 — First official beta candidate (not published)
+
+- Dedicated protected beta promotion validates the exact draft, signed manifest, artifact digests and provenance without changing the stable latest release.
+- Increased version identity for the first signed beta candidate after debug RC34 builds.
+- Production signing credentials and physical acceptance remain required.
+
+
 ## 1.0.0-rc.34 — Candidate, not published
 
 - Adaptive landscape navigation, fixed headers, contextual book details and centered audio transport.
