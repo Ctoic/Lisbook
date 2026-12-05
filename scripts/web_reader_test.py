@@ -179,19 +179,50 @@ try:
         from synthetic_mp3 import mp3
         content=mp3()
         page.route("https://archive.org/download/test/*.mp3",lambda route:route.fulfill(status=200,body=content,headers={"Content-Type":"audio/mpeg","Access-Control-Allow-Origin":"*","Content-Length":str(len(content))}))
-        # Real audio: leave the catalogue, return through Home, and recover
-        # the same chapter and position after explicit user playback.
+        # Use a longer synthetic MPEG stream and implement byte ranges, just
+        # like a real archive server. Acquire a position through real playback,
+        # not a seek into the tiny download fixture.
+        import re
+        playback_content=content*12
+        def playback_route(route):
+            total=len(playback_content)
+            headers={"Content-Type":"audio/mpeg","Access-Control-Allow-Origin":"*","Accept-Ranges":"bytes"}
+            header=route.request.headers.get("range","")
+            if not header:
+                route.fulfill(status=200,body=playback_content,headers={**headers,"Content-Length":str(total)})
+                return
+            match=re.fullmatch(r"bytes=(\d+)-(\d*)",header)
+            if not match:
+                route.fulfill(status=416,headers={"Content-Range":f"bytes */{total}"})
+                return
+            first=int(match[1]);last=min(int(match[2]) if match[2] else total-1,total-1)
+            if first>last:
+                route.fulfill(status=416,headers={"Content-Range":f"bytes */{total}"})
+                return
+            body=playback_content[first:last+1]
+            route.fulfill(status=206,body=body,headers={**headers,"Content-Range":f"bytes {first}-{last}/{total}","Content-Length":str(len(body))})
+        page.route("https://archive.org/download/test/a.mp3",playback_route)
         page.locator(".online-chapter").filter(has_text="Chapter one").get_by_role("button",name="Écouter",exact=True).click()
-        wait(lambda:page.locator("#online-audio").evaluate("(a)=>Number.isFinite(a.duration)&&a.duration>0.8"))
-        page.locator("#online-audio").evaluate("(a)=>{a.pause();a.currentTime=0.5;}")
-        wait(lambda:page.locator("#online-audio").evaluate("(a)=>!a.seeking&&a.currentTime>=0.45"))
+        media=page.locator("#online-audio")
+        wait(lambda:media.evaluate("(a)=>!a.paused&&!a.error&&a.currentTime>=0.8"))
+        position=media.evaluate("(a)=>{a.pause();return a.currentTime;}")
+        assert position>=0.8
+        wait(lambda:page.evaluate("()=>{const x=JSON.parse(sessionStorage.getItem('lisbook.stream.session.v1')||'null');return x?.book==='123'&&x.chapter===1&&x.position>=0.8}"))
         page.goto(base+"/index.html")
         expect(page.get_by_role("link",name="Reprendre en ligne")).to_have_attribute("href","online.html?resume=123")
         page.get_by_role("link",name="Reprendre en ligne").click()
         expect(page.get_by_role("button",name="Reprendre l’écoute")).to_be_visible(timeout=25000)
+        # Observe the actual media seek event, so ordinary playback from zero
+        # cannot make the assertion pass accidentally.
+        page.locator("#online-audio").evaluate("(a)=>{window.resumeSeek=null;a.addEventListener('seeked',()=>{window.resumeSeek=a.currentTime;},{once:true});}")
         page.get_by_role("button",name="Reprendre l’écoute").click()
-        wait(lambda:page.locator("#online-audio").evaluate("(a)=>a.currentTime>=0.45"))
+        expect(page.locator("#online-chapter-name")).to_contain_text("Chapitre 1/2 · Chapter one")
+        wait(lambda:page.evaluate("()=>Number.isFinite(window.resumeSeek)"))
+        restored=page.evaluate("()=>window.resumeSeek")
+        assert abs(restored-position)<0.5,(position,restored)
         page.locator("#online-close").click()
+        page.unroute("https://archive.org/download/test/a.mp3",playback_route)
+        print("Online chapter resumes at saved position after navigation")
         page.route("https://archive.org/download/test/b.mp3",lambda route:route.abort())
         page.route("**/api/audio-chunk?*",lambda route:route.fulfill(status=206,body=content,headers={"Content-Type":"audio/mpeg","Content-Range":f"bytes 0-{len(content)-1}/{len(content)}"}))
         page.on("dialog",lambda dialog:dialog.accept("Classiques") if dialog.type=="prompt" else dialog.accept())
