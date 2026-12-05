@@ -92,9 +92,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, s = String(n % 60).padStart(2,"0");
     return h ? h + ":" + String(m).padStart(2,"0") + ":" + s : m + ":" + s;
   }
+  const progressSlider=byId("player-seek");progressSlider.addEventListener("input",()=>{if(Number.isFinite(audio.duration)&&audio.duration>0)audio.currentTime=Number(progressSlider.value)/1000*audio.duration;});
   function refreshTime() {
     const available = !!url && Number.isFinite(audio.duration) && audio.duration > 0 && !audio.error;
-    rewind.disabled = forward.disabled = !available;
+    rewind.disabled = forward.disabled = !available;progressSlider.disabled=!available;if(!progressSlider.matches(":active"))progressSlider.value=available?String(Math.round(1000*audio.currentTime/audio.duration)):"0";
     time.textContent = formatTime(available ? audio.currentTime : 0) + " / " + formatTime(available ? audio.duration : 0);
   }
   function seekBy(delta) {
