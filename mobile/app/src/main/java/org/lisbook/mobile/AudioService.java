@@ -21,13 +21,15 @@ public final class AudioService extends Service {
     private Uri source;
     private String title="Lisbook",bookId="",coverUrl="";private float speed=1f;private long sleepDeadline=0;private final Runnable sleep=()->{sleepDeadline=0;pause(false);publish(true);};
     private boolean ready=false,foreground=false,focusHeld=false,resumeOnGain=false;
+    // Translate the notification, not the internal playback protocol.
+    private static String displayState(String state){switch(state){case "Loading":return "Chargement…";case "Playing":return "En cours de lecture";case "Paused":return "En pause";case "Stopped":return "Arrêté";case "Unable to play this file":return "Impossible de lire ce fichier";case "Unable to open audio":return "Impossible d’ouvrir l’audio";case "Audio focus unavailable":return "Sortie audio indisponible";case "Playback unavailable":return "Lecture indisponible";default:return "Lecteur audio";}}
     private String state="Stopped";
     private final Runnable tick=new Runnable(){public void run(){if(sleepDeadline>0&&SystemClock.elapsedRealtime()>=sleepDeadline){handler.removeCallbacks(sleep);sleep.run();}if(ready){save();publish(false);}handler.postDelayed(this,2000);}};
     private final BroadcastReceiver noisy=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){pause(false);}};
     @Override public void onCreate(){
         super.onCreate();speed=getSharedPreferences("audio-settings",MODE_PRIVATE).getFloat("speed",1f);if(!validSpeed(speed))speed=1f;
         NotificationManager nm=getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Audiobook playback",NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Lecture de livres audio",NotificationManager.IMPORTANCE_LOW));
         session=new MediaSession(this,"Lisbook");
         session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS|MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
         session.setCallback(new MediaSession.Callback(){
@@ -108,7 +110,7 @@ public final class AudioService extends Service {
     private PendingIntent action(String action,int request){return PendingIntent.getService(this,request,new Intent(this,AudioService.class).setAction(action),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
     private Notification notification(){
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,PlayerActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(title).setContentText(state).setContentIntent(open).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(playing())
+        return new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(title).setContentText(displayState(state)).setContentIntent(open).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(playing())
           .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_rew,"−15s",action(BACK,1)).build())
           .addAction(new Notification.Action.Builder(playing()?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,playing()?"Pause":"Play",action(TOGGLE,2)).build())
           .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_ff,"+30s",action(FORWARD,3)).build())
