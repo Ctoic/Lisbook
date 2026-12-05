@@ -1,7 +1,7 @@
 // Fixed upstream metadata only. Never proxy audio or arbitrary user-provided URLs.
 const endpoint="https://librivox.org/api/feed/audiobooks/";
 const text=(v,n)=>String(v??"").slice(0,n);
-function audio(raw){
+export function audio(raw){
   try{const u=new URL(raw);if(u.protocol==="http:")u.protocol="https:";if(u.protocol!=="https:"||u.port||u.username||u.password||u.hash||!(u.hostname==="archive.org"||u.hostname.endsWith(".archive.org"))||!u.pathname.toLowerCase().endsWith(".mp3"))return null;return u.href;}catch{return null;}
 }
 function official(raw,id){
@@ -23,7 +23,7 @@ export function archiveSections(data,id){
   const chosen=low.length?low:originals.length?originals:candidates.filter(f=>!/(?:128kb|64kb)\.mp3$/i.test(f.name));
   return chosen.slice().sort((a,b)=>a.name.localeCompare(b.name,"en",{numeric:true})).slice(0,1000).map((f,i)=>({number:i+1,title:text(f.title||f.name.replace(/\.mp3$/i,""),200),url:"https://archive.org/download/"+encodeURIComponent(id)+"/"+encodeURIComponent(f.name)}));
 }
-async function readJSON(url){
+export async function readJSON(url){
   const response=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(12000),headers:{Accept:"application/json","User-Agent":"Lisbook/1.0 catalogue"}});
   if(response.status===404)return null;
   if(!response.ok)throw Error("Upstream");

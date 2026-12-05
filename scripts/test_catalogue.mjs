@@ -14,3 +14,12 @@ assert.equal(requestURL({}).searchParams.get("coverart"),"1");assert.equal(cover
 assert.equal(requestURL({}).searchParams.get("extended"),"1");
 const filtered=await verifiedCatalogue({books:[book,{id:"124",title:"Empty",sections:[]},{id:"125",title:"Broken",sections:[{listen_url:"https://archive.org/dead.mp3"}]}]},async url=>url.endsWith("/a.mp3"));assert.deepEqual(filtered.books.map(b=>b.id),["123"]);assert.equal(filtered.hasNext,false);
 assert.equal(await verifyAudio("https://archive.org/test.mp3",{fetcher:async()=>new Response(null,{status:404})}),false);assert.equal(await verifyAudio("https://archive.org/test.mp3",{fetcher:async()=>new Response(null,{status:200,headers:{"content-type":"text/html"}})}),false);assert.equal(await verifyAudio("https://archive.org/test.mp3",{fetcher:async()=>new Response(null,{status:200,headers:{"content-type":"audio/mpeg","content-length":"10"}})}),true);
+
+import {parseQuery,fetchChunk} from "../api/audio-chunk.mjs";
+assert.deepEqual(parseQuery({id:"57",chapter:"1",offset:"0"}),{id:"57",chapter:1,offset:0});
+assert.throws(()=>parseQuery({id:"57",chapter:"1",offset:"0",url:"https://example.com"}));
+assert.throws(()=>parseQuery({id:"57",chapter:"1",offset:"12"}));
+const partial=await fetchChunk("https://archive.org/download/test/a.mp3",0,async()=>new Response(new Uint8Array([73,68,51,0]),{status:206,headers:{"Content-Range":"bytes 0-3/4","Content-Type":"audio/mpeg"}}));assert.equal(partial.total,4);assert.equal(partial.data.length,4);
+await assert.rejects(fetchChunk("https://archive.org/download/test/a.mp3",0,async()=>new Response("bad",{status:200})));
+await assert.rejects(fetchChunk("https://archive.org/download/test/a.mp3",0,async()=>new Response(null,{status:302,headers:{Location:"https://example.com/a.mp3"}})));
+console.log("Scoped audio relay, range integrity and redirect policy passed");

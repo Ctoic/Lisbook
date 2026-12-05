@@ -31,7 +31,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   async function refreshSaved(full){
     try{const book=await window.LisbookLibrary.get("librivox-"+full.id);saved=new Set(book?.chapterNumbers||[]);}catch{saved=new Set();}
   }
-  async function downloadFile(chapter,signal,onProgress){
+  async function directFile(chapter,signal,onProgress){
     const url=validated(chapter.url);if(!url)throw Error("Unsupported source");
     const response=await fetch(url,{credentials:"omit",referrerPolicy:"no-referrer",signal,cache:"no-store"});
     if(!response.ok||!validated(response.url)||!response.body)throw Error("Audio unavailable");
@@ -45,6 +45,14 @@ document.addEventListener("DOMContentLoaded",()=>{
     const blob=new Blob(chunks,{type:"audio/mpeg"}),header=new Uint8Array(await blob.slice(0,3).arrayBuffer());
     if(!(header[0]===73&&header[1]===68&&header[2]===51)&&!(header[0]===255&&(header[1]&224)===224))throw Error("Invalid MP3");
     return new File([blob],String(chapter.number).padStart(4,"0")+" - "+String(chapter.title||"Chapter").replace(/[\\/:*?"<>|\u0000-\u001f]/g,"_").slice(0,140)+".mp3",{type:"audio/mpeg"});
+  }
+  function asFile(chapter,blob){return new File([blob],String(chapter.number).padStart(4,"0")+" - "+String(chapter.title||"Chapter").replace(/[\\/:*?"<>|\u0000-\u001f]/g,"_").slice(0,140)+".mp3",{type:"audio/mpeg"});}
+  async function downloadFile(full,chapter,signal,onProgress){
+    try{return await directFile(chapter,AbortSignal.any([signal,AbortSignal.timeout(45000)]),onProgress);}catch(e){if(signal.aborted)throw e;}
+    const parts=[];let offset=0,total=0;onProgress(0,0);
+    do{let response;for(let attempt=0;attempt<2;attempt++){try{response=await fetch("api/audio-chunk?"+new URLSearchParams({id:full.id,chapter:String(chapter.number),offset:String(offset)}),{signal:AbortSignal.any([signal,AbortSignal.timeout(45000)]),cache:"no-store"});if(response.status!==206)throw Error("Audio relay HTTP "+response.status);break;}catch(e){if(signal.aborted||attempt===1)throw e;await new Promise(r=>setTimeout(r,1200));}}
+      const m=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get("content-range")||"");if(!m||Number(m[1])!==offset||Number(m[3])>104857600||(total&&total!==Number(m[3])))throw Error("Invalid audio range");total=Number(m[3]);const bytes=await response.arrayBuffer();if(!bytes.byteLength||bytes.byteLength>1048576||bytes.byteLength!==Number(m[2])-offset+1||offset+bytes.byteLength>total)throw Error("Incomplete audio range");if(offset===0){const b=new Uint8Array(bytes);if(!(b[0]===73&&b[1]===68&&b[2]===51)&&!(b[0]===255&&(b[1]&224)===224))throw Error("Invalid MP3");}parts.push(bytes);offset+=bytes.byteLength;onProgress(offset,total);
+    }while(offset<total);return asFile(chapter,new Blob(parts,{type:"audio/mpeg"}));
   }
   async function enableOffline(){
     if(!navigator.serviceWorker||!window.isSecureContext)return false;
@@ -65,7 +73,7 @@ document.addEventListener("DOMContentLoaded",()=>{
       for(const chapter of chapters){
         if(saved.has(chapter.number))continue;
         const signal=AbortSignal.any([downloadController.signal,AbortSignal.timeout(600000)]);
-        const file=await downloadFile(chapter,signal,(bytes,total)=>{status.textContent="Downloading "+(done+1)+"/"+chapters.length+" · "+(bytes/1048576).toFixed(1)+" MiB"+(total?" / "+(total/1048576).toFixed(1)+" MiB":"");});
+        const file=await downloadFile(full,chapter,signal,(bytes,total)=>{status.textContent="Downloading "+(done+1)+"/"+chapters.length+" · "+(bytes/1048576).toFixed(1)+" MiB"+(total?" / "+(total/1048576).toFixed(1)+" MiB":"");});
         if(downloadController.signal.aborted)throw Error("Cancelled");
         await window.LisbookLibrary.saveChapter({...full,coverBlob},chapter.number,file);saved.add(chapter.number);done++;
       }
@@ -93,6 +101,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     for(const c of sections.slice(chapterPage*12,(chapterPage+1)*12)){
       const url=validated(c.url),card=node("article","","online-chapter");card.append(node("h3",c.number+". "+c.title));
       const actions=node("div","","actions");actions.append(btn("Listen",()=>{el("online-player").hidden=false;el("online-track").textContent=full.title+" · "+c.title;audio.src=url;audio.play().catch(()=>{if(!audio.error)status.textContent="Lecture non démarrée. Essayez le bouton Lecture ou le lien MP3 original.";});}));
+      if(!saved.has(c.number))actions.append(btn("Écouter après téléchargement",async()=>{if(busy)return;await save(full,[c]);if(saved.has(c.number))location.href="player.html?book="+encodeURIComponent("librivox-"+full.id);}));
       if(saved.has(c.number)){const link=node("a","Saved · play offline","action secondary");link.href="player.html?book="+encodeURIComponent("librivox-"+full.id);actions.append(link);}else actions.append(btn("Download chapter",()=>save(full,[c])));
       card.append(actions);
       const more=node("details","","chapter-source"),summary=node("summary","Source & manual import");more.append(summary);
