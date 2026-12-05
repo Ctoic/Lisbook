@@ -1,9 +1,21 @@
-# Security policy
+# Security policy — RC33
 
-Report security issues privately to the maintainer. Do not post credentials in public issues.
+Report security issues privately to the maintainer. Do not post credentials, private documents or exploit details in public issues.
+
+## Current security model
+
+Lisbook is local-first, with no account or production authentication. User files and reading notes are not uploaded by the reader. Optional discovery, streaming and downloads make network requests to the configured LibriVox/Internet Archive sources; Web also uses same-origin bounded serverless endpoints. This is not an anonymity guarantee.
+
+- Web: content security policy, restricted source URLs, allowlisted packaged assets, content-addressed offline shell; HTTPS and actual deployment headers must be verified.
+- Windows: Tauri capabilities scoped to the library window; ID-based native media access, authorized roots and locked Rust dependencies.
+- Android: authorized SAF roots, app-private downloads, native foreground audio, signature-protected app broadcasts; no broad filesystem permission or general-purpose JavaScript native bridge.
+- PDF.js and EPUB parsers process untrusted documents locally with size limits. These limits do not constitute a security proof.
+- Candidate Windows binaries are unsigned; Android debug builds are test-only. Public release signing and device verification are separate gates.
+
+## Historical credential incident
 
 The client-side Gemini integration was removed. The credential owner must revoke the exposed key: old commits and upstream copies still contain it. Do not test or use that credential. No credential rotation or history rewriting was performed.
 
-The runtime has no external dependencies or forms collecting credentials. Only catalogue JSON is fetched from the same origin. The local player uses blob URLs. CSP is provided via HTML metadata and deployment-specific `_headers` (including frame protection, nosniff and permissions policy). Verify actual HTTP headers before public release. Use HTTPS when deployed. No production authentication exists.
+## Verification scope
 
-Static and browser checks cover the current tree, not the entire Git history, binary malware scanning or a full penetration test.
+CI performs dependency advisory checks, packaged asset/CSP checks, browser and native smoke tests. The corrected RC33 revision requires exact-commit CI confirmation. Static and automated checks are not a full penetration test, independent binary malware assessment, or review of all Git history. See [dependency audit](DEPENDENCY_AUDIT.md) and [release gates](docs/phase-06-adaptive-premium-experience.md).
