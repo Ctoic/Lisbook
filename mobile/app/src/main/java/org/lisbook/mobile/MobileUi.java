@@ -94,15 +94,15 @@ final class MobileUi {
     }
     static String clock(int ms){int s=Math.max(0,ms/1000);return String.format(Locale.ROOT,"%d:%02d",s/60,s%60);}
     final class MiniPlayer extends LinearLayout {
-        final TextView title,subtitle;final ProgressBar progress;final TextView toggle;final Consumer<String> control;
+        final TextView title,subtitle;final ProgressBar progress;final ImageView toggle;final Consumer<String> control;
         MiniPlayer(Consumer<String> action){
             super(c);control=action;setOrientation(VERTICAL);pad(this,12,7,12,5);setVisibility(GONE);
             LinearLayout panel=column();panel.setBackground(shape(ELEVATED,16,LINE));pad(panel,12,10,10,8);addView(panel,new LinearLayout.LayoutParams(-1,-2));
             LinearLayout top=row();top.addView(tileIcon("audio",ACCENT,40));LinearLayout labels=column();pad(labels,10,0,5,0);
             labels.setOnClickListener(v->c.startActivity(new Intent(c,PlayerActivity.class)));labels.setFocusable(true);labels.setContentDescription("Open full audio player");
-            title=text("Now playing",14,INK,true);title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);labels.addView(title);
+            title=text("Now playing",14,INK,true);title.setMaxLines(2);title.setEllipsize(TextUtils.TruncateAt.END);labels.addView(title);
             subtitle=text("",11,MUTED,false);subtitle.setMaxLines(1);add(labels,subtitle,4);top.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-            toggle=text("▶",21,DARK,true);toggle.setGravity(Gravity.CENTER);toggle.setBackground(ripple(ACCENT,22,0));toggle.setContentDescription("Play or pause");toggle.setFocusable(true);toggle.setOnClickListener(v->control.accept(AudioService.TOGGLE));top.addView(toggle,new LinearLayout.LayoutParams(dp(48),dp(48)));panel.addView(top);
+            toggle=new ImageView(c);toggle.setScaleType(ImageView.ScaleType.CENTER_INSIDE);playbackIcon(toggle,false,DARK);toggle.setBackground(ripple(ACCENT,22,0));toggle.setContentDescription("Play or pause");toggle.setFocusable(true);toggle.setOnClickListener(v->control.accept(AudioService.TOGGLE));top.addView(toggle,new LinearLayout.LayoutParams(dp(48),dp(48)));panel.addView(top);
             progress=new ProgressBar(c,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(1000);progress.setProgressTintList(ColorStateList.valueOf(ACCENT));progress.setProgressBackgroundTintList(ColorStateList.valueOf(LINE));progress.setContentDescription("Playback progress");panel.addView(progress,new LinearLayout.LayoutParams(-1,dp(5)));
             
         }
@@ -110,15 +110,17 @@ final class MobileUi {
             String state=i.getStringExtra("state");setVisibility(state==null||state.equals("Stopped")?GONE:VISIBLE);
             String name=i.getStringExtra("title");title.setText(name==null?"Lisbook":name);int pos=i.getIntExtra("position",0),duration=i.getIntExtra("duration",0);
             subtitle.setText(state+" · "+clock(pos)+" / "+clock(duration));progress.setProgress(duration>0?(int)Math.min(1000,1000L*pos/duration):0);
-            boolean playing="Playing".equals(state);toggle.setText(playing?"Ⅱ":"▶");toggle.setContentDescription(playing?"Pause":"Play");
+            boolean playing="Playing".equals(state);playbackIcon(toggle,playing,DARK);toggle.setContentDescription(playing?"Pause":"Play");
         }
     }
+    static android.graphics.drawable.Drawable lucide(Context c,String name,int color){String resource;switch(name){case "home": resource="lucide_house";break;case "library": resource="lucide_library_big";break;case "audio": resource="lucide_headphones";break;case "book": resource="lucide_book_open";break;case "discover": resource="lucide_compass";break;case "folder": resource="lucide_folder";break;case "pdf": resource="lucide_file_text";break;case "play": resource="lucide_play";break;case "pause": resource="lucide_pause";break;case "download": resource="lucide_download";break;case "heart": resource="lucide_heart";break;case "search": resource="lucide_search";break;case "settings": resource="lucide_settings";break;case "more": resource="lucide_ellipsis_vertical";break;case "previous": resource="lucide_skip_back";break;case "next": resource="lucide_skip_forward";break;case "rewind": resource="lucide_rotate_ccw";break;case "forward": resource="lucide_rotate_cw";break;case "close": resource="lucide_x";break;case "chevron": resource="lucide_chevron_right";break;default:return null;}int id=c.getResources().getIdentifier(resource,"drawable",c.getPackageName());if(id==0)return null;android.graphics.drawable.Drawable d=c.getDrawable(id).mutate();d.setTint(color);return d;}
+    static void playbackIcon(ImageView image,boolean playing,int color){image.setImageDrawable(lucide(image.getContext(),playing?"pause":"play",color));}
     private static final class Icon extends View{
-        final String name;final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        Icon(Context c,String name,int color){super(c);this.name=name;p.setColor(color);p.setStrokeWidth(1.8f);p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);}
+        final String name;final android.graphics.drawable.Drawable shared;final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Icon(Context c,String name,int color){super(c);this.name=name;shared=lucide(c,name,color);p.setColor(color);p.setStrokeWidth(1.8f);p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);}
         void line(Canvas c,float x,float y,float x2,float y2){c.drawLine(x,y,x2,y2,p);}
         void path(Canvas c,float... a){Path q=new Path();q.moveTo(a[0],a[1]);for(int i=2;i<a.length;i+=2)q.lineTo(a[i],a[i+1]);c.drawPath(q,p);}
-        @Override protected void onDraw(Canvas c){super.onDraw(c);c.save();float s=Math.min(getWidth(),getHeight())/24f;c.translate((getWidth()-24*s)/2,(getHeight()-24*s)/2);c.scale(s,s);
+        @Override protected void onDraw(Canvas c){super.onDraw(c);if(shared!=null){int size=Math.min(getWidth(),getHeight());shared.setBounds((getWidth()-size)/2,(getHeight()-size)/2,(getWidth()+size)/2,(getHeight()+size)/2);shared.draw(c);return;}c.save();float s=Math.min(getWidth(),getHeight())/24f;c.translate((getWidth()-24*s)/2,(getHeight()-24*s)/2);c.scale(s,s);
             switch(name){
                 case "brand":c.save();c.rotate(-12,12,12);Path brand=new Path();brand.moveTo(6,3);brand.lineTo(12,3);brand.quadTo(21,3,21,12);brand.lineTo(21,18);brand.quadTo(21,21,18,21);brand.lineTo(6,21);brand.quadTo(3,21,3,18);brand.lineTo(3,6);brand.quadTo(3,3,6,3);brand.close();c.drawPath(brand,p);c.restore();break;
                 case "home":path(c,3,11,12,3,21,11,21,21,15,21,15,14,9,14,9,21,3,21,3,11);break;
