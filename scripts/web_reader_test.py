@@ -58,6 +58,13 @@ try:
         assert page.locator("#reader-pdf-overlay .pdf-highlight").count()>0
         page.set_viewport_size({"width":1440,"height":900})
         page.locator("#reader-settings-toggle").click()
+        page.locator("#reader-zoom").select_option("page")
+        wait(lambda:page.locator("#reader-canvas").evaluate("(c)=>c.width>0&&c.height>0"))
+        page.locator("#reader-rotation").select_option("90")
+        wait(lambda:page.locator("#reader-canvas").evaluate("(c)=>c.width>c.height"))
+        expect(page.locator("#reader-pdf-overlay .pdf-highlight").first).to_be_visible(timeout=20000)
+        page.locator("#reader-rotation").select_option("0")
+        wait(lambda:page.locator("#reader-canvas").evaluate("(c)=>c.height>c.width"))
         page.locator("#reader-flow").select_option("pages")
         expect(page.locator("#reader-second-page")).to_be_visible(timeout=20000)
         page.locator("#reader-second-page").click()

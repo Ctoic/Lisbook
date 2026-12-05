@@ -28,3 +28,6 @@ Settings, Downloads and Ebook catalogue use shared native navigation and subscri
 
 ## Shared document reader refinements
 Settings moves into the reading layout; wide landscape uses a sticky right pane and smaller screens use a dismissible overlay. Settings, notes and contents/search are mutually exclusive. PDF fit-page height subtracts measured toolbars/footer and defaults to fit-page on Android when no preference exists. Width changes trigger PDF refit. Tests cover panel placement and return to portrait. PDF rotation and full native immersive-shell synchronization remain pending; native audio continues while reading via MainActivity.
+
+## Immersive shell and rotation
+Android reader focus requests only two fixed same-origin main-frame routes, intercepted from the current packaged reader page. Navigation and dock visibility are suppressed without stopping AudioService; Back restores both. No general JavaScript/native bridge was added. PDF rotation is session-local and uses PDF.js viewport rotation for both canvases and text layers. Full native player uses separate book and chapter scroll panes in landscape. Tests added for PDF rotation with annotation overlays; physical immersive/rotation and complete streaming queue remain unvalidated. Catalogue detail independent scrolling is still pending.

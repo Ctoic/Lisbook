@@ -28,19 +28,21 @@ public final class MainActivity extends Activity {
     private LinearLayout shell,nav;
     private FrameLayout content;
     private View home;private LinearLayout recentPanel,shelfPanel,heroArt,contextPanel;private org.json.JSONObject contextBook;private final java.util.concurrent.ExecutorService catalogueWorker=java.util.concurrent.Executors.newSingleThreadExecutor();private boolean catalogueRequested=false;
-    private String selected="Home";
+    private String selected="Home";private boolean readerImmersive=false;
     private final BroadcastReceiver updates=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){mini.update(i);}};
     private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception ignored){}}
     private void library(String tab){startActivity(new Intent(this,LibraryActivity.class).putExtra("tab",tab));}
+    private void setReaderImmersive(boolean value){readerImmersive=value;if(nav!=null)nav.setVisibility(value?View.GONE:View.VISIBLE);if(mini!=null)mini.suppress(value);}
     private void route(String tab){
+        setReaderImmersive(false);
         if(tab.equals("Discover")){startActivity(new Intent(this,DiscoverActivity.class));return;}
         if(tab.equals("Library")||tab.equals("Listen")){library(tab);return;}
         selected=tab;if(tab.equals("Home"))renderRecent();home.setVisibility(tab.equals("Home")?View.VISIBLE:View.GONE);web.setVisibility(tab.equals("Home")?View.GONE:View.VISIBLE);
         if(tab.equals("Read"))web.loadUrl("https://"+HOST+"/reader.html");
         rebuildNav();
     }
-    private void showWeb(String path){selected="Read";home.setVisibility(View.GONE);web.setVisibility(View.VISIBLE);web.loadUrl("https://"+HOST+"/"+path);rebuildNav();}
-    private void rebuildNav(){LinearLayout previous=nav;nav=ui.nav(selected,this::route);ui.placeNav(shell,previous,nav);}
+    private void showWeb(String path){setReaderImmersive(false);selected="Read";home.setVisibility(View.GONE);web.setVisibility(View.VISIBLE);web.loadUrl("https://"+HOST+"/"+path);rebuildNav();}
+    private void rebuildNav(){LinearLayout previous=nav;nav=ui.nav(selected,this::route);ui.placeNav(shell,previous,nav);nav.setVisibility(readerImmersive?View.GONE:View.VISIBLE);}
     private View createHome(){
         EditorialUi e=new EditorialUi(this,ui);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);LinearLayout page=ui.column();page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout body=ui.column();ui.pad(body,ui.rail()?24:16,16,ui.rail()?24:16,24);ui.content(scroll,body);
         contextPanel=null;heroArt=null;if(ui.rail())return createLandscapeHome(page,scroll,body,e);
@@ -141,8 +143,8 @@ public final class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString()+" LisbookAndroid/1.0");
         CookieManager.getInstance().setAcceptCookie(false);
         web.setWebViewClient(new WebViewClient(){
-            @Override public void onPageFinished(WebView v,String url){if(url!=null&&local(Uri.parse(url)))v.evaluateJavascript("document.documentElement.classList.add(\'android-shell\')",null);}
-            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){if(!local(req.getUrl()))return true;if(req.isForMainFrame()&&("/online.html".equals(req.getUrl().getPath())||"/explore.html".equals(req.getUrl().getPath()))){route("Discover");return true;}return false;}
+            @Override public void onPageFinished(WebView v,String url){if(url==null||!"/reader.html".equals(Uri.parse(url).getPath()))setReaderImmersive(false);if(url!=null&&local(Uri.parse(url)))v.evaluateJavascript("document.documentElement.classList.add(\'android-shell\')",null);}
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){if(!local(req.getUrl()))return true;String path=req.getUrl().getPath();if(path!=null&&path.startsWith("/reader-shell/")){if(req.isForMainFrame()&&web.getVisibility()==View.VISIBLE&&"Read".equals(selected)&&v.getUrl()!=null&&local(Uri.parse(v.getUrl()))&&"/reader.html".equals(Uri.parse(v.getUrl()).getPath())){if("/reader-shell/focus/on".equals(path))setReaderImmersive(true);else if("/reader-shell/focus/off".equals(path))setReaderImmersive(false);}return true;}if(req.isForMainFrame()&&("/online.html".equals(req.getUrl().getPath())||"/explore.html".equals(req.getUrl().getPath()))){route("Discover");return true;}return false;}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
                 Uri uri=req.getUrl();
                 if(!local(uri)||!"GET".equals(req.getMethod()))return blocked(403);
@@ -202,6 +204,6 @@ public final class MainActivity extends Activity {
     @Override protected void onPause(){super.onPause();if(!choosing){web.evaluateJavascript("document.querySelectorAll('audio,video').forEach(m=>m.pause())",null);web.onPause();}}
     @Override public void onConfigurationChanged(android.content.res.Configuration config){super.onConfigurationChanged(config);if(content!=null&&home!=null){boolean visible=home.getVisibility()==View.VISIBLE;content.removeView(home);home=createHome();content.addView(home,new FrameLayout.LayoutParams(-1,-1));home.setVisibility(visible?View.VISIBLE:View.GONE);rebuildNav();}}
     @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();renderRecent();renderShelf();loadShelf();}
-    @Override public void onBackPressed(){if(!"Home".equals(selected)){if(web.canGoBack()&&web.getUrl()!=null&&!web.getUrl().endsWith("/reader.html"))web.goBack();else route("Home");}else super.onBackPressed();}
+    @Override public void onBackPressed(){if(readerImmersive){setReaderImmersive(false);web.evaluateJavascript("if(document.body.classList.contains('reader-focus'))document.getElementById('reader-focus').click()",null);return;}if(!"Home".equals(selected)){if(web.canGoBack()&&web.getUrl()!=null&&!web.getUrl().endsWith("/reader.html"))web.goBack();else route("Home");}else super.onBackPressed();}
     @Override protected void onDestroy(){if(pending!=null)pending.onReceiveValue(null);catalogueWorker.shutdownNow();web.destroy();super.onDestroy();}
 }

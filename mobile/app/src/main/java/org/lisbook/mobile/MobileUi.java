@@ -154,7 +154,7 @@ final class MobileUi {
         final ProgressBar progress;final SeekBar seek;final ImageView toggle,art;
         final FrameLayout previous,next,back,forward,timer,queueButton;
         final LinearLayout secondary,seekRow,identity,transportRow;final Consumer<String> control;
-        private int duration;private boolean dragging,ready,expanded;
+        private int duration;private boolean dragging,ready,expanded,suppressed,active;
         private String artKey="",activeSource="",activeBook="";
         private String queueSignature="";private int currentChapter=-1;
         private final java.util.ArrayList<org.json.JSONObject> chapters=new java.util.ArrayList<>();
@@ -199,8 +199,9 @@ final class MobileUi {
             for(org.json.JSONObject o:store.list())if(id.equals(o.optString("book"))&&DownloadStore.valid(o.optString("number"))){if(store.uri(id,o.optString("number")).toString().equals(source))currentChapter=chapters.size();chapters.add(o);}
         }
         private void openChapter(int i){if(i<0||i>=chapters.size()||!DownloadStore.valid(activeBook))return;org.json.JSONObject item=chapters.get(i);String number=item.optString("number");if(!DownloadStore.valid(number))return;DownloadStore store=new DownloadStore(c);if(!store.saved(activeBook,number))return;send(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(store.uri(activeBook,number)).putExtra("title",item.optString("bookTitle")+" · "+item.optString("title")).putExtra("book_id",activeBook).putExtra("cover_url",item.optString("cover")));}
+        void suppress(boolean value){suppressed=value;setVisibility(active&&!suppressed?VISIBLE:GONE);}
         void update(Intent i){
-            String state=i.getStringExtra("state");boolean stopped=state==null||state.equals("Stopped");setVisibility(stopped?GONE:VISIBLE);
+            String state=i.getStringExtra("state");boolean stopped=state==null||state.equals("Stopped");active=!stopped;setVisibility(active&&!suppressed?VISIBLE:GONE);
             String name=i.getStringExtra("title");String[] parts=(name==null?"Lisbook":name).split(" · ",2);title.setText(parts[0]);
             int pos=i.getIntExtra("position",0);duration=i.getIntExtra("duration",0);ready=!stopped&&duration>0;
             subtitle.setText((parts.length>1?parts[1]+" · ":"")+clock(pos)+" / "+clock(duration));
