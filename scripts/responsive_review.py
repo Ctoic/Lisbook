@@ -9,6 +9,14 @@ from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 out=root/"responsive-review";out.mkdir(exist_ok=True)
 checks=[]
+def contrast(page):
+    return page.evaluate("""()=>{
+                  const s=getComputedStyle(document.documentElement);
+                  const read=n=>s.getPropertyValue(n).trim();
+                  const lum=h=>{const a=h.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*a[0]+.7152*a[1]+.0722*a[2];};
+                  const pairs=[['--text','--canvas'],['--muted','--surface'],['--ink','--accent'],['--accent','--surface'],['--control-line','--surface']];
+                  return pairs.map(([a,b])=>{const x=lum(read(a)==='#fff'?'#ffffff':read(a)),y=lum(read(b)==='#fff'?'#ffffff':read(b));return {pair:a+'/'+b,ratio:(Math.max(x,y)+.05)/(Math.min(x,y)+.05),min:a==='--control-line'?3:4.5};});
+                }""")
 # Cache identity must be bound to the exact packaged assets, never a stale hard-coded RC.
 assert re.search(r'const CACHE="lisbook-shell-[0-9a-f]{16}";',(root/"web-dist/service-worker.js").read_text())
 server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(root/"web-dist")))
@@ -42,7 +50,9 @@ try:
                     assert (nav["height"]>nav["width"]) if width>=600 else (nav["width"]>nav["height"])
                     assert page.locator(".personal-nav").is_visible()==(width>=1000)
                 page.screenshot(path=str(out/f"{file[:-5]}-{width}.png"),full_page=True)
-                checks.append({"page":file,"width":width,"height":height,"theme":"dark","check":"no horizontal overflow"})
+                ratios=contrast(page)
+                assert all(x["ratio"]>=x["min"] for x in ratios),(file,ratios)
+                checks.append({"page":file,"width":width,"height":height,"theme":"dark","contrast":ratios,"check":"no horizontal overflow"})
                 if file=="online.html" and width in (360,768,1440):
                     page.get_by_role("button",name="View chapters:").first.click()
                     page.locator(".detail-chapters .online-chapter").wait_for(timeout=15000)
@@ -70,13 +80,7 @@ try:
                 assert page.locator("html").get_attribute("data-app-theme")=="light",file
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2"),f"Light overflow: {file} at {width}"
                 # Check real computed token pairs against WCAG contrast thresholds, not a full accessibility certification.
-                ratios=page.evaluate("""()=>{
-                  const s=getComputedStyle(document.documentElement);
-                  const read=n=>s.getPropertyValue(n).trim();
-                  const lum=h=>{const a=h.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*a[0]+.7152*a[1]+.0722*a[2];};
-                  const pairs=[['--text','--canvas'],['--muted','--surface'],['--ink','--accent'],['--accent','--surface'],['--control-line','--surface']];
-                  return pairs.map(([a,b])=>{const x=lum(read(a)==='#fff'?'#ffffff':read(a)),y=lum(read(b)==='#fff'?'#ffffff':read(b));return {pair:a+'/'+b,ratio:(Math.max(x,y)+.05)/(Math.min(x,y)+.05),min:a==='--control-line'?3:4.5};});
-                }""")
+                ratios=contrast(page)
                 assert all(x["ratio"]>=x["min"] for x in ratios),(file,ratios)
                 page.screenshot(path=str(out/f"{file[:-5]}-{width}x{height}-light.png"),full_page=True)
                 checks.append({"page":file,"width":width,"height":height,"theme":"light","contrast":ratios})

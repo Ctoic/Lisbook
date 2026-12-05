@@ -1,5 +1,5 @@
 "use strict";
-const CACHE="lisbook-shell-v12";
+const CACHE="lisbook-shell-v13";
 const names=["index.html","workspace.html","library.html","explore.html","player.html","faq.html","about.html","contact.html","profile.html","scan.html","gd.html","pbd.html","fs.html","adventures.html","rdpd.html","pages/login.html","pages/signup.html","phase1.css","home.js","workspace.js","offline.js","library.js","library-store.js","explore.js","player.js","data/books.json","reader.html","reader.js","web-reader.js","manifest.webmanifest","icons/icon-192.png","icons/icon-512.png","vendor/pdf.mjs","vendor/pdf.worker.mjs","vendor/PDFJS-LICENSE.txt","online.html","online.js"];
 const urls=new Set(names.map(p=>new URL(p,self.registration.scope).href));
 const home=new URL("index.html",self.registration.scope).href;
