@@ -43,6 +43,10 @@ public final class NativeSmoke extends Instrumentation {
         BroadcastReceiver receiver=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){latest.set(i);}};
         Activity activity=null;boolean registered=false;
         try{
+            require(!UpdateProvider.name("../secret.apk")&&!UpdateProvider.name("x.apk"),"reject update path traversal");
+            require(!UpdateCheck.mirror(new java.net.URL("https://release-assets.githubusercontent.com.evil.example/x")),"reject spoofed asset mirror");
+            require(UpdateCheck.mirror(new java.net.URL("https://release-assets.githubusercontent.com/x")),"allow fixed release mirror");
+            require(!UpdateCheck.sameSigners(null,null),"reject absent signing certificates");
             require(UpdateCheck.newer("v1.0.0","1.0.0-rc.33"),"stable newer than RC");
             require(UpdateCheck.newer("v1.10.0","1.9.9"),"numeric version ordering");
             require(!UpdateCheck.newer("v1.0.0","1.0.0")&&!UpdateCheck.newer("v0.9.0","1.0.0"),"no equal/downgrade");

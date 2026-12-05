@@ -7,7 +7,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 
-/** Read-only stable release discovery. Never downloads or launches an APK. */
+/** Fixed-origin stable release discovery and explicit verified APK staging. */
 final class UpdateCheck {
     static final String PAGE="https://github.com/YakeDev/Lisbook/releases";
     private static final String API="https://api.github.com/repos/YakeDev/Lisbook/releases/latest";
@@ -23,19 +23,77 @@ final class UpdateCheck {
         for(int i=0;i<3;i++){int x=Integer.parseInt(a[i]),y=Integer.parseInt(b[i]);if(x!=y)return x>y;}
         return current.contains("-rc.");
     }
-    static String latest() throws Exception{
+    static String latest() throws Exception{return release(metadata());}
+    static JSONObject metadata() throws Exception{
         HttpsURLConnection c=(HttpsURLConnection)new URL(API).openConnection();
         c.setInstanceFollowRedirects(false);c.setConnectTimeout(8000);c.setReadTimeout(8000);
         c.setRequestProperty("User-Agent","Lisbook");c.setRequestProperty("Accept","application/vnd.github+json");
         c.setUseCaches(false);
         long deadline=android.os.SystemClock.elapsedRealtime()+15000;
         try{
-            int code=c.getResponseCode();if(code==404)return "";if(code!=200)throw new java.io.IOException("HTTP "+code);
+            int code=c.getResponseCode();if(code==404)return new JSONObject();if(code!=200)throw new java.io.IOException("HTTP "+code);
             if(c.getContentLengthLong()>262144)throw new java.io.IOException("Response too large");
             try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){if(android.os.SystemClock.elapsedRealtime()>deadline||out.size()+n>262144)throw new java.io.IOException("Response limit");out.write(b,0,n);}
-                return release(new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8)));
+                return new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));
             }
         }finally{c.disconnect();}
+    }
+
+    static final long MAX_APK=200L*1024*1024;
+    static final class Asset {
+        final String tag,digest,url;final long size;
+        Asset(String t,String d,String u,long s){tag=t;digest=d;url=u;size=s;}
+    }
+    static Asset asset(JSONObject j){
+        String tag=release(j);if(tag.isEmpty())return null;
+        org.json.JSONArray assets=j.optJSONArray("assets");if(assets==null)return null;
+        String expected=PAGE+"/download/"+tag+"/Lisbook-android.apk";
+        Asset found=null;
+        for(int i=0;i<assets.length();i++){JSONObject a=assets.optJSONObject(i);if(a==null||!"Lisbook-android.apk".equals(a.optString("name")))continue;
+            String digest=a.optString("digest"),url=a.optString("browser_download_url");long size=a.optLong("size",-1);
+            if(found!=null||!"uploaded".equals(a.optString("state"))||!digest.matches("sha256:[a-f0-9]{64}")||!expected.equals(url)||size<=0||size>MAX_APK)return null;
+            found=new Asset(tag,digest.substring(7),url,size);
+        }return found;
+    }
+    static boolean mirror(URL u){return "https".equals(u.getProtocol())&&u.getPort()==-1&&u.getUserInfo()==null&&u.getRef()==null&&"release-assets.githubusercontent.com".equals(u.getHost());}
+    static String hex(byte[] b){StringBuilder s=new StringBuilder();for(byte v:b)s.append(String.format(java.util.Locale.ROOT,"%02x",v&255));return s.toString();}
+    static long versionCode(android.content.pm.PackageInfo p){return android.os.Build.VERSION.SDK_INT>=28?p.getLongVersionCode():p.versionCode;}
+    static android.content.pm.Signature[] signers(android.content.pm.PackageInfo p){
+        return android.os.Build.VERSION.SDK_INT>=28?(p.signingInfo==null?null:p.signingInfo.getApkContentsSigners()):p.signatures;
+    }
+    static boolean sameSigners(android.content.pm.Signature[] a,android.content.pm.Signature[] b){
+        if(a==null||b==null||a.length==0||a.length!=b.length)return false;
+        return new java.util.HashSet<>(java.util.Arrays.asList(a)).equals(new java.util.HashSet<>(java.util.Arrays.asList(b)));
+    }
+    static void verifyPackage(android.content.Context ctx,java.io.File file,Asset a)throws Exception{
+        android.content.pm.PackageManager pm=ctx.getPackageManager();int flags=android.os.Build.VERSION.SDK_INT>=28?android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES:android.content.pm.PackageManager.GET_SIGNATURES;
+        android.content.pm.PackageInfo installed=pm.getPackageInfo(ctx.getPackageName(),flags),candidate=pm.getPackageArchiveInfo(file.getAbsolutePath(),flags);
+        if(candidate==null||!ctx.getPackageName().equals(candidate.packageName)||!a.tag.substring(1).equals(candidate.versionName)||versionCode(candidate)<=versionCode(installed)||!sameSigners(signers(installed),signers(candidate)))throw new java.io.IOException("APK incompatible : identité, version ou signature différente");
+    }
+    static java.io.File stage(android.content.Context ctx,java.util.concurrent.atomic.AtomicBoolean cancel,java.util.function.LongConsumer progress)throws Exception{
+        Asset a=asset(metadata());if(a==null||!newer(a.tag,BuildConfig.VERSION_NAME))throw new java.io.IOException("Aucune mise à jour compatible disponible");
+        java.io.File dir=new java.io.File(ctx.getCacheDir(),"updates");if(!dir.isDirectory()&&!dir.mkdirs())throw new java.io.IOException("Stockage indisponible");
+        if(dir.getUsableSpace()<a.size+16L*1024*1024)throw new java.io.IOException("Espace insuffisant");
+        java.io.File file=java.io.File.createTempFile("update-",".apk",dir);boolean ok=false;
+        HttpsURLConnection c=null;
+        try{
+            URL url=new URL(a.url);
+            for(int redirect=0;;redirect++){
+                if(cancel.get())throw new java.io.IOException("Annulé");
+                c=(HttpsURLConnection)url.openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setRequestProperty("User-Agent","Lisbook");c.setRequestProperty("Accept-Encoding","identity");
+                int code=c.getResponseCode();if(code==200)break;
+                if(code<300||code>=400||redirect>=3)throw new java.io.IOException("Téléchargement HTTP "+code);
+                String location=c.getHeaderField("Location");if(location==null)throw new java.io.IOException("Redirection manquante");
+                URL next=new URL(url,location);c.disconnect();c=null;if(!mirror(next))throw new java.io.IOException("Redirection non autorisée");url=next;
+            }
+            if(c.getContentLengthLong()>a.size)throw new java.io.IOException("Taille inattendue");
+            java.security.MessageDigest hash=java.security.MessageDigest.getInstance("SHA-256");long bytes=0,deadline=android.os.SystemClock.elapsedRealtime()+600000;
+            try(InputStream in=c.getInputStream();java.io.FileOutputStream out=new java.io.FileOutputStream(file)){
+                byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1){if(cancel.get()||android.os.SystemClock.elapsedRealtime()>deadline||bytes+n>a.size)throw new java.io.IOException("Transfert interrompu");out.write(b,0,n);hash.update(b,0,n);bytes+=n;progress.accept(bytes);}out.getFD().sync();
+            }
+            if(bytes!=a.size||!a.digest.equals(hex(hash.digest())))throw new java.io.IOException("Empreinte SHA-256 incorrecte");
+            verifyPackage(ctx,file,a);if(cancel.get())throw new java.io.IOException("Annulé");ok=true;return file;
+        }finally{if(c!=null)c.disconnect();if(!ok)file.delete();}
     }
 }
