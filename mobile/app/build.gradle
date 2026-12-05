@@ -9,6 +9,9 @@ android {
         if (!(revision ==~ /[a-f0-9]{7}|local/)) revision = "local"
         def buildTime = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'", java.util.Locale.ROOT)
         buildTime.setTimeZone(java.util.TimeZone.getTimeZone("UTC"))
+        def rootKey = new File(rootProject.projectDir.parentFile, "security/update-root.hex").text.trim()
+        if (!(rootKey ==~ /[a-f0-9]{64}/)) rootKey = ""
+        buildConfigField "String", "UPDATE_ROOT_HEX", '"' + rootKey + '"'
         buildConfigField "String", "REVISION", '"' + revision + '"'
         buildConfigField "String", "BUILT_AT", '"' + buildTime.format(new Date()) + '"'
     }

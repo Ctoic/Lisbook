@@ -31,6 +31,9 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/release_gate.py
+      - name: Require embedded Ed25519 public key parity
+        run: |
+          python3 -c 'from pathlib import Path; import sys; sys.path.insert(0,"scripts"); from release_manifest import public_der; assert public_der(Path("security/update-root.pem"))[12:].hex()==Path("security/update-root.hex").read_text().strip()'
       - name: Verify exact draft and artifact checksums
         run: |
           set -eu

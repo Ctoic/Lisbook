@@ -73,6 +73,7 @@ final class UpdateCheck {
     }
     static java.io.File stage(android.content.Context ctx,java.util.concurrent.atomic.AtomicBoolean cancel,java.util.function.LongConsumer progress)throws Exception{
         Asset a=asset(metadata());if(a==null||!newer(a.tag,BuildConfig.VERSION_NAME))throw new java.io.IOException("Aucune mise à jour compatible disponible");
+        verifyManifest(a);
         java.io.File dir=new java.io.File(ctx.getCacheDir(),"updates");if(!dir.isDirectory()&&!dir.mkdirs())throw new java.io.IOException("Stockage indisponible");
         if(dir.getUsableSpace()<a.size+16L*1024*1024)throw new java.io.IOException("Espace insuffisant");
         java.io.File file=java.io.File.createTempFile("update-",".apk",dir);boolean ok=false;
@@ -95,5 +96,39 @@ final class UpdateCheck {
             if(bytes!=a.size||!a.digest.equals(hex(hash.digest())))throw new java.io.IOException("Empreinte SHA-256 incorrecte");
             verifyPackage(ctx,file,a);if(cancel.get())throw new java.io.IOException("Annulé");ok=true;return file;
         }finally{if(c!=null)c.disconnect();if(!ok)file.delete();}
+    }
+
+    static boolean supportsVerifiedUpdates(){return android.os.Build.VERSION.SDK_INT>=33&&BuildConfig.UPDATE_ROOT_HEX.matches("[a-f0-9]{64}")&&!BuildConfig.UPDATE_ROOT_HEX.matches("0{64}");}
+    static byte[] unhex(String s){
+        if(s.length()%2!=0||!s.matches("[a-fA-F0-9]*"))throw new IllegalArgumentException("Invalid hex");
+        byte[] b=new byte[s.length()/2];for(int i=0;i<b.length;i++)b[i]=(byte)Integer.parseInt(s.substring(i*2,i*2+2),16);return b;
+    }
+    static boolean verifyEd25519(byte[] key,byte[] data,byte[] sig)throws Exception{
+        if(key.length!=32||sig.length!=64)return false;
+        byte[] der=new byte[44];System.arraycopy(unhex("302a300506032b6570032100"),0,der,0,12);System.arraycopy(key,0,der,12,32);
+        java.security.PublicKey publicKey=java.security.KeyFactory.getInstance("Ed25519").generatePublic(new java.security.spec.X509EncodedKeySpec(der));
+        java.security.Signature verifier=java.security.Signature.getInstance("Ed25519");verifier.initVerify(publicKey);verifier.update(data);return verifier.verify(sig);
+    }
+    static byte[] smallAsset(String tag,String name,int max)throws Exception{
+        if(!tag.matches("v"+STABLE)||!("release-manifest.json".equals(name)||"release-manifest.sig".equals(name)))throw new java.io.IOException("Metadata path invalid");
+        URL url=new URL(PAGE+"/download/"+tag+"/"+name);
+        for(int i=0;i<4;i++){
+            HttpsURLConnection c=(HttpsURLConnection)url.openConnection();
+            c.setInstanceFollowRedirects(false);c.setConnectTimeout(8000);c.setReadTimeout(8000);c.setRequestProperty("User-Agent","Lisbook");c.setRequestProperty("Accept-Encoding","identity");
+            try{int code=c.getResponseCode();if(code>=300&&code<400){String next=c.getHeaderField("Location");if(next==null)throw new java.io.IOException("Missing redirect");url=new URL(url,next);if(!mirror(url))throw new java.io.IOException("Untrusted metadata redirect");continue;}
+                if(code!=200||c.getContentLengthLong()>max)throw new java.io.IOException("Metadata unavailable");
+                long deadline=android.os.SystemClock.elapsedRealtime()+15000;
+                try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){if(out.size()+n>max||android.os.SystemClock.elapsedRealtime()>deadline)throw new java.io.IOException("Metadata limit");out.write(b,0,n);}if(out.size()==0)throw new java.io.IOException("Empty metadata");return out.toByteArray();}
+            }finally{c.disconnect();}
+        }throw new java.io.IOException("Too many redirects");
+    }
+    static boolean manifestMatches(JSONObject j,Asset a){
+        JSONObject assets=j.optJSONObject("assets"),item=assets==null?null:assets.optJSONObject("Lisbook-android.apk");
+        return j.optInt("schema")==1&&"YakeDev/Lisbook".equals(j.optString("repository"))&&"stable".equals(j.optString("channel"))&&a.tag.substring(1).equals(j.optString("version"))&&j.optString("source_commit").matches("[a-f0-9]{40}")&&item!=null&&a.digest.equals(item.optString("sha256"))&&a.size==item.optLong("size",-1);
+    }
+    static void verifyManifest(Asset a)throws Exception{
+        if(!supportsVerifiedUpdates())throw new java.io.IOException("Clé de production ou Ed25519 indisponible sur cet appareil");
+        byte[] body=smallAsset(a.tag,"release-manifest.json",16384),sig=smallAsset(a.tag,"release-manifest.sig",64);
+        if(!verifyEd25519(unhex(BuildConfig.UPDATE_ROOT_HEX),body,sig)||!manifestMatches(new JSONObject(new String(body,StandardCharsets.UTF_8)),a))throw new java.io.IOException("Manifeste signé incompatible");
     }
 }
