@@ -10,3 +10,6 @@ Strip only exact standard XHTML/NCX declarations before XML parsing; keep DTD ex
 
 ## Remaining
 10.03 double-page pagination with correct logical page anchors, 10.04 reader panels/illustrations, 10.05 orientation/transitions, 10.06 physical acceptance. No stable release implied.
+
+## Navigation settings correction
+A dedicated settings destination is present at the bottom of the landscape rail and as the compact Réglages tab in portrait. It opens native SettingsActivity directly, including from the reader shell. Measure both navigation variants at constrained widths/heights in instrumentation. Physical Samsung A9 confirmation remains pending.

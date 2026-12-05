@@ -67,14 +67,20 @@ final class MobileUi {
         TextView label=heading(title,17);add(box,label,8);TextView sub=text(description,13,MUTED,false);sub.setLineSpacing(dp(2),1f);add(box,sub,6);
         box.setFocusable(true);box.setContentDescription(title+". "+description);box.setOnClickListener(v->click.run());return box;
     }
-    LinearLayout nav(String active,Consumer<String> select){
-        boolean side=rail();LinearLayout bar=side?column():row();bar.setBackgroundColor(SURFACE);pad(bar,side?4:10,side?20:7,side?4:10,6);
-        String[] labels={"Home","Library","Discover","Read"},captions={"Accueil","Bibliothèque","Découvrir","Lecture"},icons={"home","library","discover","book"};
+    LinearLayout nav(String active,Consumer<String> select){return nav(active,select,rail());}
+    // Settings is a destination, not a hidden overflow-menu action.
+    // Keep it reachable even from the embedded reader.
+    LinearLayout nav(String active,Consumer<String> select,boolean side){
+        LinearLayout bar=side?column():row();bar.setBackgroundColor(SURFACE);pad(bar,side?4:4,side?6:4,side?4:4,4);
+        String[] labels={"Home","Library","Discover","Read","Settings"},captions={"Accueil","Bibliothèque","Découvrir","Lecture","Paramètres"},icons={"home","library","discover","book","settings"};
         for(int i=0;i<labels.length;i++){
-            String label=labels[i];boolean selected=label.equals(active);
-            LinearLayout tab=column();tab.setGravity(Gravity.CENTER);pad(tab,3,5,3,4);tab.setMinimumHeight(dp(56));
-            FrameLayout holder=new FrameLayout(c);holder.setBackground(ripple(selected?SOFT:BG,18,0));FrameLayout.LayoutParams glyph=new FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER);holder.addView(new Icon(c,icons[i],selected?ACCENT:MUTED),glyph);tab.addView(holder,new LinearLayout.LayoutParams(dp(54),dp(32)));
-            TextView caption=text(captions[i],11,selected?ACCENT:MUTED,selected);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);cp.topMargin=dp(3);tab.addView(caption,cp);tab.setContentDescription(captions[i]+(selected?", sélectionné":""));tab.setSelected(selected);tab.setFocusable(true);tab.setOnClickListener(v->select.accept(label));if(side){tab.setMinimumHeight(dp(72));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);bar.addView(tab,lp);}else bar.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
+            String label=labels[i];boolean settings=label.equals("Settings"),selected=label.equals(active);
+            if(side&&settings){View spacer=new View(c);bar.addView(spacer,new LinearLayout.LayoutParams(1,0,1));}
+            LinearLayout tab=column();tab.setGravity(Gravity.CENTER);pad(tab,1,3,1,3);tab.setMinimumHeight(dp(side?60:56));
+            FrameLayout holder=new FrameLayout(c);holder.setBackground(ripple(selected?SOFT:BG,18,0));FrameLayout.LayoutParams glyph=new FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER);holder.addView(new Icon(c,icons[i],selected?ACCENT:MUTED),glyph);tab.addView(holder,new LinearLayout.LayoutParams(dp(side?54:44),dp(30)));
+            TextView caption=text(!side&&settings?"Réglages":captions[i],side?11:10,selected?ACCENT:MUTED,selected);caption.setSingleLine(true);caption.setEllipsize(TextUtils.TruncateAt.END);caption.setGravity(Gravity.CENTER);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(3);tab.addView(caption,cp);
+            tab.setContentDescription(captions[i]+(selected?", sélectionné":""));tab.setSelected(selected);tab.setFocusable(true);tab.setOnClickListener(v->{if(settings)c.startActivity(new Intent(c,SettingsActivity.class));else select.accept(label);});
+            if(side){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(settings?0:4);bar.addView(tab,lp);}else bar.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
         }
         return bar;
     }
