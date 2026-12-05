@@ -3,7 +3,20 @@
 window.LisbookWebReader=(()=>{
   const MAX=4*1024*1024,MAX_ARCHIVE=64*1024*1024;
   function xml(text){
-    if(/<!DOCTYPE|<!ENTITY/i.test(text))throw Error("DTD is not supported.");
+    // EPUB 2 commonly declares a standard XHTML/NCX DTD. Strip only a
+    // recognized inert declaration before parsing; never load a DTD or expand
+    // custom entities, including internal subsets and arbitrary SYSTEM URLs.
+    const known=new Set([
+      "<!DOCTYPE html>",
+      '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">',
+      '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">',
+      '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Frameset//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-frameset.dtd">',
+      '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">',
+      '<!DOCTYPE ncx PUBLIC "-//NISO//DTD ncx 2005-1//EN" "http://www.daisy.org/z3986/2005/ncx-2005-1.dtd">'
+    ]);
+    const declaration=/^(\uFEFF?\s*(?:<\?xml\s[^?]*\?>\s*)?)(<!DOCTYPE[^>]*>)/.exec(text);
+    if(declaration&&known.has(declaration[2].replace(/'/g,'"').replace(/\s+/g," ")))text=declaration[1]+text.slice(declaration[0].length);
+    if(/<!DOCTYPE|<!ENTITY/i.test(text))throw Error("Déclaration XML non autorisée.");
     const d=new DOMParser().parseFromString(text,"application/xml");
     if(d.getElementsByTagName("parsererror").length)throw Error("Malformed EPUB XML.");
     return d;

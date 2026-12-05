@@ -16,7 +16,7 @@ try:
         with zipfile.ZipFile(root/"test.epub","w",compression=zipfile.ZIP_DEFLATED) as z:
             z.writestr("META-INF/container.xml","<container><rootfile full-path='OPS/book.opf'/></container>")
             z.writestr("OPS/book.opf","<package><manifest><item id='one' href='one.xhtml' media-type='application/xhtml+xml'/><item id='two' href='two.xhtml' media-type='application/xhtml+xml'/><item id='nav' href='nav.xhtml' media-type='application/xhtml+xml' properties='nav'/></manifest><spine><itemref idref='one'/><itemref idref='two'/></spine></package>")
-            z.writestr("OPS/one.xhtml","<html><body><h1>First chapter</h1><p>Local <em>knowledge</em>.</p><img src='art.png' alt='Local illustration'/><p id='after'>After illustration: <strong>repeat</strong> repeat. <a href='two.xhtml#target'>Jump inside</a></p><img src='https://invalid.example/remote.png'/><script>throw Error('active content')</script></body></html>")
+            z.writestr("OPS/one.xhtml","<!DOCTYPE html PUBLIC '-//W3C//DTD XHTML 1.0 Strict//EN' 'http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd'><html><body><h1>First chapter</h1><p>Local <em>knowledge</em>.</p><img src='art.png' alt='Local illustration'/><p id='after'>After illustration: <strong>repeat</strong> repeat. <a href='two.xhtml#target'>Jump inside</a></p><img src='https://invalid.example/remote.png'/><script>throw Error('active content')</script></body></html>")
             z.writestr("OPS/two.xhtml","<html><body><h1>Second chapter</h1><p id='target'>Read offline.</p></body></html>")
             z.writestr("OPS/nav.xhtml","<html><body><nav><ol><li><a href='one.xhtml'>First chapter</a><ol><li><a href='one.xhtml#after'>After illustration</a></li></ol></li><li><a href='two.xhtml#target'>Second chapter</a></li></ol></nav></body></html>")
             z.writestr("OPS/art.png",base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGOceN+MAQaYGJAAbg4AU8sBrh5wxh8AAAAASUVORK5CYII="))
@@ -24,7 +24,11 @@ try:
             z.writestr("META-INF/container.xml","<container><rootfile full-path='OPS/book.opf'/></container>")
             z.writestr("OPS/book.opf","<package><manifest><item id='a' href='a.xhtml' media-type='application/xhtml+xml'/><item id='ncx' href='toc.ncx' media-type='application/x-dtbncx+xml'/></manifest><spine toc='ncx'><itemref idref='a'/></spine></package>")
             z.writestr("OPS/a.xhtml","<html><body><h1>Legacy</h1><p id='spot'>NCX section</p></body></html>")
-            z.writestr("OPS/toc.ncx","<ncx><navMap><navPoint><navLabel><text>Legacy contents</text></navLabel><content src='a.xhtml#spot'/></navPoint></navMap></ncx>")
+            z.writestr("OPS/toc.ncx","<!DOCTYPE ncx PUBLIC '-//NISO//DTD ncx 2005-1//EN' 'http://www.daisy.org/z3986/2005/ncx-2005-1.dtd'><ncx><navMap><navPoint><navLabel><text>Legacy contents</text></navLabel><content src='a.xhtml#spot'/></navPoint></navMap></ncx>")
+        with zipfile.ZipFile(root/"unsafe.epub","w",compression=zipfile.ZIP_DEFLATED) as z:
+            z.writestr("META-INF/container.xml","<container><rootfile full-path='OPS/book.opf'/></container>")
+            z.writestr("OPS/book.opf","<package><manifest><item id='a' href='a.xhtml' media-type='application/xhtml+xml'/></manifest><spine><itemref idref='a'/></spine></package>")
+            z.writestr("OPS/a.xhtml","<!DOCTYPE html [<!ENTITY bad SYSTEM 'https://invalid.example/external.dtd'>]><html><body>&bad;</body></html>")
         base=f"http://127.0.0.1:{server.server_port}"
         browser=p.chromium.launch();context=browser.new_context(viewport={"width":360,"height":800})
         page=context.new_page();external=[];errors=[]
@@ -61,6 +65,9 @@ try:
         page.locator("#reader-flow").select_option("scroll")
         page.locator("#reader-settings-toggle").click()
         page.set_viewport_size({"width":360,"height":800})
+        page.locator("#reader-file").set_input_files(str(root/"unsafe.epub"))
+        expect(page.locator("#reader-status")).to_contain_text("Déclaration XML non autorisée",timeout=15000)
+        expect(page.locator("#reader-file")).to_be_enabled()
         page.locator("#reader-file").set_input_files(str(root/"test.epub"))
         expect(page.locator("#chapter-text")).to_contain_text("Local knowledge.")
         expect(page.locator("#chapter-text")).not_to_contain_text("active content")

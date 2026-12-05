@@ -10,6 +10,26 @@ const MAX_CHAPTERS:usize=1000;
 #[derive(Serialize)]
 pub struct Chapter{pub title:String,pub text:String}
 fn xml(s:&str)->Result<roxmltree::Document<'_>>{
+    // Accept standard XHTML/NCX declarations only by removing them from
+    // the prologue. The actual parser always has DTD processing disabled.
+    let mut s=s.trim_start_matches('\u{feff}').trim_start();
+    let mut rest=s;
+    if rest.starts_with("<?xml "){if let Some(end)=rest.find("?>"){rest=rest[end+2..].trim_start();}}
+    if rest.starts_with("<!DOCTYPE"){
+        if let Some(end)=rest.find('>'){
+            let decl=rest[..=end].replace('\'',"\"").split_whitespace().collect::<Vec<_>>().join(" ");
+            let known=[
+                "<!DOCTYPE html>",
+                r#"<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">"#,
+                r#"<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">"#,
+                r#"<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Frameset//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-frameset.dtd">"#,
+                r#"<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">"#,
+                r#"<!DOCTYPE ncx PUBLIC "-//NISO//DTD ncx 2005-1//EN" "http://www.daisy.org/z3986/2005/ncx-2005-1.dtd">"#,
+            ];
+            if known.contains(&decl.as_str()){s=rest[end+1..].trim_start();}
+        }
+    }
+    if s.contains("<!DOCTYPE")||s.contains("<!ENTITY"){return Err("Unsupported XML declaration".into());}
     Ok(roxmltree::Document::parse_with_options(s,roxmltree::ParsingOptions{allow_dtd:false,nodes_limit:200_000,..Default::default()})?)
 }
 fn normalize(base:&str,href:&str)->Result<String>{
@@ -87,6 +107,12 @@ pub fn chapter(path:&Path,index:usize)->Result<Chapter>{
 mod tests{
     use super::*;
     #[test]fn path_containment(){assert_eq!(normalize("OEBPS/text","../chapter.xhtml").unwrap(),"OEBPS/chapter.xhtml");assert!(normalize("","../escape").is_err());assert!(normalize("","%2e%2e/chapter.xhtml").is_err());assert!(normalize("","https://example.org/a").is_err());}
+    #[test]fn standard_xhtml_doctype(){
+        let doc=xml(r#"<?xml version="1.0"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd"><html><body><p>Read offline.</p></body></html>"#).unwrap();
+        assert_eq!(doc.descendants().find(|n|n.has_tag_name("p")).unwrap().text(),Some("Read offline."));
+        assert!(xml("<!DOCTYPE html SYSTEM 'https://example.org/external.dtd'><html/>").is_err());
+        assert!(xml("<!DOCTYPE html [<!ENTITY bomb 'bad'>]><html>&bomb;</html>").is_err());
+    }
     #[test]fn rejects_dtd(){assert!(xml("<!DOCTYPE a [<!ENTITY e SYSTEM 'file:///secret'>]><a>&e;</a>").is_err());}
     #[test]fn epub_spine_order(){
         use std::io::{Cursor,Write};
