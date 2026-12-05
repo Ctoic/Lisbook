@@ -13,7 +13,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   }
   function artwork(book){
     const cover=node("div",book.title||"Untitled","online-cover");const url=window.LisbookLibrary.coverURL(book.cover);
-    if(url){const img=document.createElement("img");img.alt="";img.loading="lazy";img.referrerPolicy="no-referrer";img.addEventListener("load",()=>cover.replaceChildren(img),{once:true});img.src=url;}
+    if(url){const img=document.createElement("img");img.alt="";img.decoding="async";img.referrerPolicy="no-referrer";img.addEventListener("load",()=>cover.replaceChildren(img),{once:true});img.src=url;}
     return cover;
   }
   function render(){
