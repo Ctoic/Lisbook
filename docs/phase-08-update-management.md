@@ -37,3 +37,6 @@ Windows uses pinned ed25519-compact verification; Android 13+ uses system Ed2551
 
 ## 09.01 Stabilization
 Android Ed25519 provider import failure addressed by pinned Tink pure-Java public signature verification; retains minSdk 26 with runtime tests pending. TUF repository tooling now supports dual-threshold root rotation and snapshot/timestamp renewal while preserving signed targets bytes, with reference-client regression cases. Native TUF and online metadata hosting/renewal scheduling remain release blockers.
+
+## 09.02 Stabilization fixes
+Windows smoke selectors updated for French workspace and a stable data-action selector without dropping playback/reader checks. Library dialogs and reader messages localized with regression test changes. Added opt-in scheduled TUF online renewal workflow (six-hour cadence) and temporary two-role config helper; requires externally provisioned protected environment, reviewed metadata branch and published stable assets. Production execution not yet validated. Native TUF and seamless same-tab playback remain pending.
