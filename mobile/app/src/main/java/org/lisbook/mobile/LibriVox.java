@@ -121,8 +121,25 @@ final class LibriVox {
     static final int TRANSFER_CONNECT_MS=30000,TRANSFER_READ_MS=90000;
     static final class TransferTimeout extends java.net.SocketTimeoutException{TransferTimeout(String phase,java.net.SocketTimeoutException cause){super(phase);initCause(cause);}}
     interface Progress{void update(long bytes,long total);}
-    static void download(Chapter chapter,File stage,Progress progress,java.util.concurrent.atomic.AtomicBoolean cancelled)throws Exception{
-        URI u=audioUrl(chapter.url);
+    static URI canonicalAudio(String raw)throws Exception{
+        URI u=audioUrl(raw);if("www.archive.org".equalsIgnoreCase(u.getHost())&&u.getRawQuery()==null)return audioUrl("https://archive.org"+u.getRawPath());return u;
+    }
+    static URI alternateAudio(URI original,JSONObject data)throws Exception{
+        String path=original.getPath();if(path==null||!path.startsWith("/download/"))return original;String[] parts=path.split("/",-1);if(parts.length!=4||!parts[2].matches("[A-Za-z0-9_.-]{1,180}")||parts[2].equals(".")||parts[2].equals("..")||parts[3].isEmpty()||parts[3].contains("\\")||parts[3].chars().anyMatch(x->x<32))return original;
+        String id=parts[2],name=parts[3];JSONObject meta=data.optJSONObject("metadata");if(meta==null||!id.equals(meta.optString("identifier"))||"true".equalsIgnoreCase(meta.optString("access_restricted_item")))return original;
+        JSONArray files=data.optJSONArray("files");boolean found=false;if(files!=null)for(int i=0;i<files.length();i++){JSONObject file=files.optJSONObject(i);if(file!=null&&name.equals(file.optString("name"))&&!"true".equalsIgnoreCase(file.optString("private"))){found=true;break;}}
+        if(!found)return original;String dir=data.optString("dir");if(!dir.matches("/(?:[0-9]+/)?items/"+java.util.regex.Pattern.quote(id)))return original;
+        for(String key:new String[]{"d2","d1"}){String host=data.optString(key);if(host.matches("ia[0-9]+(?:\\.[a-z0-9-]+)*\\.archive\\.org"))return audioUrl("https://"+host+dir+"/"+Uri.encode(name));}return original;
+    }
+    static URI alternateAudio(URI original){
+        try{String path=original.getPath();if(path==null||!path.startsWith("/download/"))return original;String[] parts=path.split("/",-1);if(parts.length!=4||!parts[2].matches("[A-Za-z0-9_.-]{1,180}")||parts[2].equals(".")||parts[2].equals(".."))return original;
+            HttpsURLConnection c=connect(new URI("https://archive.org/metadata/"+parts[2]));c.setConnectTimeout(8000);c.setReadTimeout(12000);
+            try{if(c.getResponseCode()!=200)return original;ByteArrayOutputStream out=new ByteArrayOutputStream();try(InputStream in=c.getInputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>MAX_JSON)return original;out.write(buf,0,n);}}return alternateAudio(original,new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8)));}finally{c.disconnect();}
+        }catch(Exception e){return original;}
+    }
+    static void download(Chapter chapter,File stage,Progress progress,java.util.concurrent.atomic.AtomicBoolean cancelled)throws Exception{download(chapter,stage,progress,cancelled,false);}
+    static void download(Chapter chapter,File stage,Progress progress,java.util.concurrent.atomic.AtomicBoolean cancelled,boolean alternate)throws Exception{
+        URI u=canonicalAudio(chapter.url);if(alternate&&!cancelled.get())u=alternateAudio(u);
         for(int hop=0;hop<=5;hop++){
             if(cancelled.get())throw new InterruptedIOException("Download cancelled");
             HttpsURLConnection c=connect(u);c.setConnectTimeout(TRANSFER_CONNECT_MS);c.setReadTimeout(TRANSFER_READ_MS);c.setRequestProperty("Accept","audio/mpeg, application/octet-stream");c.setRequestProperty("Accept-Encoding","identity");String phase="réponse du serveur";

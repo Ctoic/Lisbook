@@ -1,0 +1,20 @@
+name: Live public audio verification
+on:
+  workflow_dispatch:
+  push:
+    branches: ['phase-5/unified-reading-experience']
+    paths:
+      - 'api/**'
+      - 'scripts/live_audio_test.mjs'
+      - '.github/workflows/live-audio.yml'
+permissions:
+  contents: read
+jobs:
+  live-audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node scripts/live_audio_test.mjs
