@@ -98,6 +98,7 @@ final class MobileUi {
                 case "heart":{Path h=new Path();h.moveTo(12,21);h.cubicTo(2,14,1,9,5,5);h.cubicTo(8,2,11,5,12,7);h.cubicTo(14,3,18,2,20,6);h.cubicTo(24,11,19,16,12,21);c.drawPath(h,p);break;}
                 case "trash":line(c,4,6,20,6);path(c,7,6,8,21,16,21,17,6);path(c,9,6,9,3,15,3,15,6);break;
                 case "search":c.drawCircle(10,10,6,p);line(c,14.5f,14.5f,21,21);break;
+                case "settings":c.drawCircle(12,12,4,p);c.drawCircle(12,12,9,p);for(int j=0;j<8;j++){double a=j*Math.PI/4;line(c,12+(float)Math.cos(a)*9,12+(float)Math.sin(a)*9,12+(float)Math.cos(a)*11,12+(float)Math.sin(a)*11);}break;
                 case "more":c.drawCircle(12,5,1,p);c.drawCircle(12,12,1,p);c.drawCircle(12,19,1,p);break;
                 case "grid":c.drawRoundRect(3,3,10,10,1,1,p);c.drawRoundRect(14,3,21,10,1,1,p);c.drawRoundRect(3,14,10,21,1,1,p);c.drawRoundRect(14,14,21,21,1,1,p);break;
                 case "list":for(int j=5;j<=19;j+=7){c.drawCircle(4,j,1,p);line(c,8,j,21,j);}break;

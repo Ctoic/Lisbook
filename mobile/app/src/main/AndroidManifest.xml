@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <application android:label="Lisbook" android:allowBackup="false" android:usesCleartextTraffic="false" android:icon="@mipmap/ic_lisbook" android:roundIcon="@mipmap/ic_lisbook" android:theme="@android:style/Theme.Material.NoActionBar">
         <provider android:name=".DownloadProvider" android:authorities="org.lisbook.mobile.downloads" android:exported="false"/>
+        <activity android:name=".DownloadsActivity" android:exported="false"/>
+        <activity android:name=".SettingsActivity" android:exported="false"/>
         <activity android:name=".PlayerActivity" android:exported="false"/>
         <activity android:name=".EbookActivity" android:exported="false"/>
         <activity android:name=".DiscoverActivity" android:exported="false"/>
