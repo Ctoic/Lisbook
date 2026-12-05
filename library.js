@@ -3,6 +3,8 @@ document.addEventListener("DOMContentLoaded",()=>{
   const el=id=>document.getElementById(id), store=window.LisbookLibrary;
   const title=el("book-title"),author=el("book-author"),collection=el("book-collection"),files=el("book-files"),add=el("add-book"),message=el("library-message"),search=el("library-search"),filter=el("library-filter"),grid=el("library-books"),empty=el("library-empty"),count=el("library-count"),usage=el("library-storage");
   let books=[],busy=false,available=true,refreshGeneration=0;
+  if(new URLSearchParams(location.search).get("filter")==="favorites")filter.value="favorites";
+  const mode=(list)=>{grid.classList.toggle("list-view",list);el("library-grid").setAttribute("aria-pressed",String(!list));el("library-list").setAttribute("aria-pressed",String(list));try{localStorage.setItem("lisbook-library-view",list?"list":"grid");}catch{}};let list=false;try{list=localStorage.getItem("lisbook-library-view")==="list";}catch{}mode(list);el("library-grid").addEventListener("click",()=>mode(false));el("library-list").addEventListener("click",()=>mode(true));
   const toggle=el("toggle-import"),panel=el("import-panel");
   toggle.addEventListener("click",()=>{panel.hidden=!panel.hidden;toggle.setAttribute("aria-expanded",String(!panel.hidden));toggle.textContent=panel.hidden?"+ Add audiobook":"Close import";if(!panel.hidden)title.focus();});
   function sync(){add.disabled=busy||!available||!title.value.trim()||!files.files.length;}
@@ -16,7 +18,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     const total=books.reduce((s,b)=>s+b.bytes,0);usage.textContent=(total/1000000).toFixed(2)+" MB stored in this library.";
     for(const book of shown){
       const card=node("article","","library-card");
-      const mark=node("div",book.title.slice(0,2).toUpperCase(),"book-motif");mark.setAttribute("aria-hidden","true");card.append(mark);
+      const mark=node("div",book.title,"book-motif");mark.setAttribute("aria-hidden","true");card.append(mark);
       card.append(node("h3",book.title),node("p",book.author||"Unknown author","muted"),node("p",(book.collection||"Uncategorized")+" · "+book.files.length+" track(s)"+(book.source?" · Downloaded":""),"micro"));
       const actions=node("div","","library-card-actions"),link=node("a","Open player ↗","action");
       link.href="player.html?book="+encodeURIComponent(book.id);actions.append(link);

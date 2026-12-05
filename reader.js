@@ -8,7 +8,8 @@ document.addEventListener("DOMContentLoaded",async()=>{
   const id=raw&&/^[1-9]\d{0,14}$/.test(raw)?Number(raw):null,invoke=(name,args={})=>core.invoke(name,args);
   let count=0,index=0,pdf=null,pdfTask=null,epub=null,book=null,busy=false,videoUrl=null;
   const prev=el("reader-prev"),next=el("reader-next");
-  function update(){prev.disabled=busy||index<=0;next.disabled=busy||index>=count-1;el("reader-page").textContent=count?(index+1)+" / "+count:"";}
+  const theme=el("reader-theme"),size=el("reader-size");function preferences(){el("reader-text").dataset.theme=theme.value;el("reader-text").dataset.size=size.value;try{localStorage.setItem("lisbook-reader-theme",theme.value);localStorage.setItem("lisbook-reader-size",size.value);}catch{}}try{const t=localStorage.getItem("lisbook-reader-theme"),s=localStorage.getItem("lisbook-reader-size");if(["dark","paper","light"].includes(t))theme.value=t;if(["small","normal","large"].includes(s))size.value=s;}catch{}theme.addEventListener("change",preferences);size.addEventListener("change",preferences);preferences();
+  function update(){theme.disabled=!!pdf;size.disabled=!!pdf;prev.disabled=busy||index<=0;next.disabled=busy||index>=count-1;el("reader-page").textContent=count?(index+1)+" / "+count:"";}
   async function render(){
     if(busy||!book)return;busy=true;update();status.textContent="Loading…";
     try{

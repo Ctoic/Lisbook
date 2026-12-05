@@ -12,16 +12,16 @@ document.addEventListener("DOMContentLoaded",()=>{
     try{const delay=Math.max(0,3500-(Date.now()-last));if(delay)await new Promise(r=>setTimeout(r,delay));last=Date.now();const res=await fetch("api/librivox?"+new URLSearchParams(params),{signal:AbortSignal.timeout(20000)});if(!res.ok)throw Error("Unavailable");const data=await res.json();if(!Array.isArray(data.books))throw Error("Invalid response");return data.books;}catch{status.textContent="Catalogue unavailable. Your local library still works offline.";return null;}finally{busy=false;control();}
   }
   function render(){
-    detail=false;results.replaceChildren();const lang=el("online-language").value;
+    detail=false;results.classList.add("catalogue-grid");results.replaceChildren();const lang=el("online-language").value;
     const shown=books.filter(b=>!lang||b.language===lang);
     if(!shown.length)results.append(node("p","No books found. Try another title or author.","online-empty"));
-    for(const b of shown){const card=node("article","","online-book");const cover=node("div",(b.title||"LB").slice(0,2).toUpperCase(),"online-cover");cover.setAttribute("aria-hidden","true");const info=node("div","","online-info");info.append(node("h2",b.title),node("p",b.author||"Unknown author","muted"),node("p",b.language+" · "+b.duration,"micro"),btn("View chapters",()=>open(b)));card.append(cover,info);results.append(card);}
+    for(const b of shown){const card=node("article","","online-book");const cover=node("div",b.title||"Untitled","online-cover");cover.setAttribute("aria-hidden","true");const info=node("div","","online-info");info.append(node("h2",b.title),node("p",b.author||"Unknown author","muted"),node("p",b.language+" · "+b.duration,"micro"),btn("View chapters",()=>open(b)));card.append(cover,info);results.append(card);}
     status.textContent=shown.length+" results on page "+(offset/20+1)+(shown.length?"":" · Try a different search or page.");control();
   }
   async function browse(){const list=await request({field,q,offset:String(offset)});if(list){books=list;render();}}
   async function open(book){
     const list=await request({id:book.id});if(!list)return;const full=list[0];if(!full){status.textContent="Book unavailable";return;}
-    detail=true;chapterPage=0;await refreshSaved(full);showChapters(full);}
+    detail=true;results.classList.remove("catalogue-grid");chapterPage=0;await refreshSaved(full);showChapters(full);}
   async function refreshSaved(full){
     try{const book=await window.LisbookLibrary.get("librivox-"+full.id);saved=new Set(book?.chapterNumbers||[]);}catch{saved=new Set();}
   }
