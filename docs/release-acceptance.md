@@ -1,0 +1,56 @@
+# Lisbook 1.0.0 — Release acceptance record
+
+Status: OPEN. Do not mark PASS without evidence. A successful candidate build is not proof of a signed, deployed or physically validated stable release.
+
+## 1. Build and integration
+
+Candidate version: 1.0.0-rc.33 (working branch). Before acceptance, assign one immutable candidate commit, and ensure Android versionCode increases for a new distributed build. Record SHA, date, artifact names and SHA-256 checksums. Never replace an existing release with different bytes under the same version.
+
+- [ ] Web tests, responsive checks, dependency audit and packaged asset integrity pass.
+- [ ] Android build, APK permission/signature checks and emulator runtime tests pass.
+- [ ] Windows locked native tests, WebView2 smoke, build, installer install/uninstall smoke, RustSec audit and desktop security pass.
+- [ ] Review live-provider, Lighthouse and screenshots; verify actual production URL, TLS, headers and service worker update after deployment.
+- [ ] Verify exact candidate vs main comparison, document limitations and resolve any critical issues.
+
+Evidence available at review: commit f3b974af5c131ab15141bb6cd33e495dad143f5e passed both [Web/Android](https://github.com/YakeDev/Lisbook/actions/runs/47531789491) and [Desktop](https://github.com/YakeDev/Lisbook/actions/runs/47531789401) workflows. Later native and streaming changes are not covered by that result. The branch was 107 commits ahead of main, zero behind at commit 806f59d; PR #11 mergeable but draft. Do not merge an earlier green SHA as a substitute for latest acceptance.
+
+## 2. Physical-device acceptance
+
+Record device, OS/browser version, candidate SHA, date, tester, PASS/FAIL, observation, and evidence. Use authorized or synthetic media only. Run applicable checks on Windows x64, Web desktop/mobile, Android phone and tablet (portrait and landscape).
+
+| Check | Windows | Web | Android phone | Android tablet |
+| --- | --- | --- | --- | --- |
+| Install/update; version matches; existing library retained | Pending | Pending | Pending | Pending |
+| Navigation, focus, labels, 200% text where supported; no clipped actions | Pending | Pending | Pending | Pending |
+| Open local MP3, seek, chapter, speed, resume | Pending | Pending | Pending | Pending |
+| Browse LibriVox, play chapter, cancel/download, verify offline playback | Pending | Pending | Pending | Pending |
+| Open PDF/EPUB, zoom, page turn, highlight, notes, reopen | Pending | Pending | Pending | Pending |
+| Switch pages during audio; distinguish same-tab interruption from separate-tab playback | Pending | Pending | Native service | Native service |
+| Rotate while playing/reading; notification and lock-screen controls | N/A | Pending mobile | Pending | Pending |
+| Authorized folders, SD card/provider where applicable; unlink without deleting originals | Pending | N/A | Pending | Pending |
+| Offline app restart, saved content, update and data recovery | Pending | Pending | Pending | Pending |
+| Installation/signing verification | Pending | HTTPS | Pending | Pending |
+
+Do not uninstall an existing debug APK merely to make a differently signed release install; private data can be lost. Back up original media and export notes before any migration. Test signature-compatible update and a separate clean installation on a disposable test device. Do not infer real-device PASS from emulator screenshots or video feedback.
+
+## 3. Signing and distribution
+
+Android: existing manually dispatched [Signed Android candidate](../.github/workflows/android-signed.yml) runs on main with protected environment android-release. The maintainer provisions the authorized existing keystore (or an approved new release identity with a documented migration) using protected secrets LISBOOK_KEYSTORE_BASE64, LISBOOK_STORE_PASSWORD, LISBOOK_KEY_ALIAS and LISBOOK_KEY_PASSWORD. Do not send keys/passwords in chat, source or issue. Keep backup offline. Verify APK with Android SDK apksigner verify --verbose --print-certs, compare expected certificate fingerprint, verify version and hashes. A debug-signed APK is not a public release.
+
+Windows: current NSIS installer and exe are unsigned. Obtain an authorized code-signing identity through a supported signing provider (hardware/cloud or approved signing environment). Sign the production exe before packaging, then sign the final NSIS installer with the same approved identity and trusted timestamp. Verify both with Windows SDK SignTool verify /pa /all /v, review signer identity and timestamp, and test installation on a clean trusted Windows machine. Do not publish a self-signed or untrusted certificate as publicly trusted. Do not export protected private keys or weaken SmartScreen. No authorized signing identity or signed output has been verified here.
+
+Web: HTTPS/TLS, secure origin and deployment integrity are the relevant controls; do not describe the PWA as having an APK/EXE signing certificate.
+
+## 4. Merge and publication
+
+- [ ] Physical acceptance recorded and blockers reviewed.
+- [ ] Latest candidate exact-SHA CI green, including security checks.
+- [ ] Confirm branch integration strategy: PR #11 is stacked on #10; compare ancestry of older PRs before integrating, never duplicate or silently discard work.
+- [ ] Integrate code to main after candidate gate; main CI green. Main integration is distinct from publishing a stable tag.
+- [ ] Prepare final version metadata and signed artifacts for the same final source commit; validate update/installation.
+- [ ] Create annotated v1.0.0 tag and stable release only after release checks, with artifact checksums, signing status, release notes and limitations. Publish Web separately and verify production.
+- [ ] Attach evidence links to release notes; record rollback procedure.
+
+## Open limitations
+
+Full French coverage of legacy and current pages is not yet independently verified. Native layout parity requires physical testing. Audio is continuous when the audio tab stays open; same-tab navigation unloads the document and is not seamless. Streaming position recovery is not equivalent to a persistent audio engine. Signed release assets and physical-device acceptance are not yet evidenced.

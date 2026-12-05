@@ -66,3 +66,6 @@ Reconstructed the desktop audit from its last valid baseline after detecting a s
 
 ### RC33 follow-up — native labels and streaming continuity
 Native Discover, Player, MobileUi and notification labels translated to French, keeping internal English playback-state tokens intact. The Web/Windows catalogue streaming dock offers an explicit separate-tab reader link, and stores the current chapter position in sessionStorage (no media URL or persistent cross-device history). Explicit same-chapter re-selection restores position after metadata load, subject to source availability. A full persistent same-tab audio shell remains unimplemented; existing frame restrictions and CSP are retained. Link regression added; runtime resume and device acceptance still require verification. Android native audio service is already independent of native screens.
+
+### Release acceptance evidence
+See [release acceptance record](release-acceptance.md) for exact-commit CI evidence, physical-device matrix, authorized Android/Windows signing and main/tag gates. Native storage and ebook labels and square audiobook artwork were improved after the green f3b974a candidate; final validation still required.

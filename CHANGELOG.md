@@ -16,6 +16,7 @@ Changes are recorded by release candidate; entries describe implemented code, no
 - Translate visible catalogue filters and labels into French while retaining provider filter values.
 
 ### Verification
+- Add physical-device acceptance matrix, authorized signing instructions and separate main integration/publication gates; no unverified PASS claims.
 - Add exact application-package version and Android artifact version checks, plus CRC dependency-name regression guard.
 - Prior reader/catalogue revision 5b97ad6 passed Web, Android build and Android runtime CI; Windows failed before native tests. Corrected revision requires its own successful checks.
 - Stable publication requires physical-device acceptance, integration and exact-commit CI evidence.
