@@ -74,7 +74,7 @@ final class MobileUi {
             String label=labels[i];boolean selected=label.equals(active);
             LinearLayout tab=column();tab.setGravity(Gravity.CENTER);pad(tab,3,5,3,4);tab.setMinimumHeight(dp(56));
             FrameLayout holder=new FrameLayout(c);holder.setBackground(ripple(selected?SOFT:BG,18,0));FrameLayout.LayoutParams glyph=new FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER);holder.addView(new Icon(c,icons[i],selected?ACCENT:MUTED),glyph);tab.addView(holder,new LinearLayout.LayoutParams(dp(54),dp(32)));
-            TextView caption=text(captions[i],11,selected?ACCENT:MUTED,selected);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);cp.topMargin=dp(3);tab.addView(caption,cp);tab.setContentDescription(label+(selected?", sélectionné":""));tab.setSelected(selected);tab.setFocusable(true);tab.setOnClickListener(v->select.accept(label));if(side){tab.setMinimumHeight(dp(72));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);bar.addView(tab,lp);}else bar.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
+            TextView caption=text(captions[i],11,selected?ACCENT:MUTED,selected);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);cp.topMargin=dp(3);tab.addView(caption,cp);tab.setContentDescription(captions[i]+(selected?", sélectionné":""));tab.setSelected(selected);tab.setFocusable(true);tab.setOnClickListener(v->select.accept(label));if(side){tab.setMinimumHeight(dp(72));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);bar.addView(tab,lp);}else bar.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
         }
         return bar;
     }

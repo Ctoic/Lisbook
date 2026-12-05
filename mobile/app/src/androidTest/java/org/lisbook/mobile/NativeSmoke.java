@@ -43,6 +43,12 @@ public final class NativeSmoke extends Instrumentation {
         BroadcastReceiver receiver=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){latest.set(i);}};
         Activity activity=null;boolean registered=false;
         try{
+            require(UpdateCheck.newer("v1.0.0","1.0.0-rc.33"),"stable newer than RC");
+            require(UpdateCheck.newer("v1.10.0","1.9.9"),"numeric version ordering");
+            require(!UpdateCheck.newer("v1.0.0","1.0.0")&&!UpdateCheck.newer("v0.9.0","1.0.0"),"no equal/downgrade");
+            require(!UpdateCheck.newer("v2.0.0-rc.1","1.0.0"),"stable channel excludes RC");
+            require(UpdateCheck.release(new org.json.JSONObject().put("draft",false).put("prerelease",false).put("tag_name","v1.0.0")).equals("v1.0.0"),"stable release parsing");
+            require(UpdateCheck.release(new org.json.JSONObject().put("draft",true).put("prerelease",false).put("tag_name","v1.0.0")).isEmpty(),"reject draft");
             require("audio".equals(LibraryStore.kind("chapter.M4B","application/octet-stream")),"M4B classification");
             require("pdf".equals(LibraryStore.kind("notes.pdf","application/octet-stream")),"PDF classification");
             require(LibraryStore.kind("unsafe.exe","application/octet-stream")==null,"unsupported extension");
@@ -91,12 +97,12 @@ public final class NativeSmoke extends Instrumentation {
             IntentFilter filter=new IntentFilter(AudioService.STATE);
             if(Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null);registered=true;
             activity=startActivitySync(new Intent(c,MainActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(activity,"Lire, écouter");visibleText(activity,"Explorer le catalogue");visibleText(activity,"Continuer l’écoute");visibleText(activity,"Découvrir des livres");visibleText(activity,"Home, selected");Thread.sleep(500);capture(c,activity,"mobile-home");
+            visibleText(activity,"Lire, écouter");visibleText(activity,"Explorer le catalogue");visibleText(activity,"Continuer l’écoute");visibleText(activity,"Découvrir des livres");visibleText(activity,"Accueil, sélectionné");Thread.sleep(500);capture(c,activity,"mobile-home");
             Activity homeScreen=activity;runOnMainSync(()->{android.view.ViewGroup root=(android.view.ViewGroup)homeScreen.getWindow().getDecorView();java.util.ArrayList<android.view.View> buttons=new java.util.ArrayList<>();root.findViewsWithText(buttons,"Rechercher",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);require(!buttons.isEmpty(),"home search action");});
             Activity lib=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("tab","Library").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(lib,"Ma bibliothèque");visibleText(lib,"Library, selected");Thread.sleep(1200);visibleText(lib,"Offline regression book");visibleText(lib,"6 éléments");visibleText(lib,"Affichage grille");visibleText(lib,"Affichage liste");capture(c,lib,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
+            visibleText(lib,"Ma bibliothèque");visibleText(lib,"Bibliothèque, sélectionné");Thread.sleep(1200);visibleText(lib,"Offline regression book");visibleText(lib,"6 éléments");visibleText(lib,"Affichage grille");visibleText(lib,"Affichage liste");capture(c,lib,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
             Activity discover=startActivitySync(new Intent(c,DiscoverActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(discover,"Discover, selected");visibleText(discover,"Livres audio, ebooks et documents.");Thread.sleep(300);capture(c,discover,"mobile-discover");runOnMainSync(discover::finish);waitForIdleSync();Thread.sleep(400);
+            visibleText(discover,"Découvrir, sélectionné");visibleText(discover,"Livres audio, ebooks et documents.");Thread.sleep(300);capture(c,discover,"mobile-discover");runOnMainSync(discover::finish);waitForIdleSync();Thread.sleep(400);
             Activity saved=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("offline",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(saved,"Offline regression book");runOnMainSync(saved::finish);waitForIdleSync();
             Activity fav=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("favorites",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(fav,"Offline regression book");runOnMainSync(fav::finish);waitForIdleSync();
             Uri source=Uri.parse("content://org.lisbook.mobile.fixture/sample.wav");
