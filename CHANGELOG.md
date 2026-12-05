@@ -4,6 +4,12 @@ Changes are recorded by release candidate; entries describe implemented code, no
 
 ## Unreleased — stabilization of 1.0.0-rc.33
 
+### Added — Phase 08 update implementation
+- Native explicit verified APK/NSIS updates: fixed GitHub asset URL, SHA-256, size, stable version and installed signing identity; system installer consent on Android.
+- Web waiting worker, explicit activation and multi-tab guard; real Chromium migration regression.
+- Signed draft distribution and separate stable promotion workflows; exact version and CI gates.
+- In-place Windows installer and same-signer Android reinstall data-marker checks. Production signing and physical signed upgrade remain open.
+
 ### Added — Phase 08 discovery
 - Native stable release checks via a fixed HTTPS GitHub endpoint, explicit release-page action, installed version and optional settings-open checks.
 - Web settings cache update check with user-controlled reload; no forced reload on worker activation.

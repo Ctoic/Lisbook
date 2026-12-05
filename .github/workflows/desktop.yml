@@ -72,6 +72,8 @@ jobs:
           $original = (Get-FileHash desktop/src-tauri/target/release/lisbook.exe).Hash
           if ((Get-FileHash "$dest/lisbook.exe").Hash -ne $original) { throw 'Installed binary mismatch' }
           Set-Content "$dest/keep-user-data.txt" 'keep'
+          $again = Start-Process -FilePath $setup -ArgumentList @('/S',"/D=$dest") -Wait -PassThru
+          if ($again.ExitCode -ne 0 -or !(Test-Path "$dest/keep-user-data.txt") -or (Get-Content "$dest/keep-user-data.txt") -ne 'keep' -or (Get-FileHash "$dest/lisbook.exe").Hash -ne $original) { throw 'In-place reinstall did not preserve data' }
           $u = Start-Process -FilePath "$dest/Uninstall.exe" -ArgumentList @('/S',"_?=$dest") -Wait -PassThru
           if ($u.ExitCode -ne 0 -or (Test-Path "$dest/lisbook.exe") -or !(Test-Path "$dest/keep-user-data.txt")) { throw 'Uninstall verification failed' }
       - name: Prepare portable development artifact

@@ -66,7 +66,7 @@ Local media, notes and progress remain on the device; optional discovery and str
 
 ## Updates
 
-The current development branch adds stable release discovery in Windows and Android settings, with optional checks on opening settings. Web settings can check the registered offline worker and offer an explicit reload. These features require CI validation; automatic signed binary download/installation is not yet implemented. See [update management architecture](docs/phase-08-update-management.md).
+The current development branch adds stable release discovery in Windows and Android settings, with optional checks on opening settings. Web settings can check the registered offline worker and offer an explicit reload. Explicit verified native download and installer handoff are implemented, with signature-compatible installed versions required. Windows uses existing NSIS/Authenticode; Android requires OS consent. Web waits for user activation. Production signing and exact-commit validation remain pending. See [update management architecture](docs/phase-08-update-management.md).
 
 ## Architecture and history
 

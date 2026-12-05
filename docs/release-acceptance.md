@@ -61,3 +61,6 @@ Full French coverage of legacy and current pages is not yet independently verifi
 - [ ] Android release key and monotonic versionCode; verify package identity, signer and downloaded hash before invoking the OS installer; consent and denial tested.
 - [ ] Web worker change with no forced page reload; verify offline cache upgrade and preservation of IndexedDB.
 - [ ] Physical upgrade from a signed previous build to the next signed build, including rollback/recovery and data retention. No PASS until evidence is available.
+
+### Phase 08 implementation update
+The native download paths now exist. Windows intentionally uses existing NSIS plus Authenticode same-signer verification instead of Tauri updater plugin in this increment; update the earlier Tauri-specific gate to require the implemented Authenticode path, or explicitly approve a future migration. Android stages verified APK and requests OS consent. The stable distribution workflow creates a draft only and a separate promotion workflow requires the exact draft source/checksums and explicit acceptance. Production secrets, signing provider, protected environment reviewers and physical version-to-version upgrade evidence remain unverified.
