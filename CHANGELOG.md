@@ -4,6 +4,11 @@ Changes are recorded by release candidate; entries describe implemented code, no
 
 ## Unreleased — stabilization of 1.0.0-rc.33
 
+### Added — Native manifest and TUF groundwork
+- Require independently pinned Ed25519 manifest before native installer download; Android API 33+ only for in-app installation.
+- Standard python-tuf offline metadata preparation and reference-client verification, threshold/rollback/expiry/tamper regression tests, promotion gate.
+- Production root keys and native TUF integration remain pending.
+
 ### Added — Supply-chain hardening
 - Independent Ed25519 release manifest and negative tests; production root key must be provisioned.
 - Per-platform CycloneDX dependency inventories and pinned build/SBOM attestations; verify source and workflow identity before draft and promotion.

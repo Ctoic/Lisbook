@@ -23,6 +23,8 @@ jobs:
       - run: .venv/bin/python scripts/web_reader_test.py
       - run: .venv/bin/python scripts/web_update_test.py
       - run: python3 scripts/release_manifest_test.py
+      - run: .venv/bin/python -m pip install -r requirements-tuf.txt
+      - run: .venv/bin/python scripts/tuf_repository_test.py
       - run: .venv/bin/python scripts/responsive_review.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
