@@ -12,7 +12,7 @@ server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,dire
 Thread(target=server.serve_forever,daemon=True).start()
 try:
     with tempfile.TemporaryDirectory() as t,sync_playwright() as p:
-        root=Path(t);pdf(root/"test.pdf");video(root/"test.webm")
+        root=Path(t);pdf(root/"test.pdf",pages=2);video(root/"test.webm")
         with zipfile.ZipFile(root/"test.epub","w",compression=zipfile.ZIP_DEFLATED) as z:
             z.writestr("META-INF/container.xml","<container><rootfile full-path='OPS/book.opf'/></container>")
             z.writestr("OPS/book.opf","<package><manifest><item id='one' href='one.xhtml' media-type='application/xhtml+xml'/><item id='two' href='two.xhtml' media-type='application/xhtml+xml'/><item id='nav' href='nav.xhtml' media-type='application/xhtml+xml' properties='nav'/></manifest><spine><itemref idref='one'/><itemref idref='two'/></spine></package>")
@@ -47,6 +47,15 @@ try:
         expect(page.locator("#reader-pdf-text mark")).to_contain_text("Lisbook PDF smoke")
         assert page.locator("#reader-pdf-selection span").count()>0
         assert page.locator("#reader-pdf-overlay .pdf-highlight").count()>0
+        page.set_viewport_size({"width":1440,"height":900})
+        page.locator("#reader-settings-toggle").click()
+        page.locator("#reader-flow").select_option("pages")
+        expect(page.locator("#reader-second-page")).to_be_visible(timeout=20000)
+        page.locator("#reader-second-page").click()
+        expect(page.locator("#reader-page")).to_have_text("2 / 2")
+        page.locator("#reader-flow").select_option("scroll")
+        page.locator("#reader-settings-toggle").click()
+        page.set_viewport_size({"width":360,"height":800})
         page.locator("#reader-file").set_input_files(str(root/"test.epub"))
         expect(page.locator("#chapter-text")).to_contain_text("Local knowledge.")
         expect(page.locator("#chapter-text")).not_to_contain_text("active content")
@@ -56,6 +65,10 @@ try:
         expect(page.locator("#chapter-text img")).to_have_count(1)
         assert page.locator("#chapter-text img").evaluate("(e)=>e.nextSibling===null && e.parentElement.nextSibling!==null")
         page.locator("#reader-settings-toggle").click()
+        page.locator("#reader-flow").select_option("pages")
+        expect(page.locator("#reader-horizontal")).to_be_visible()
+        expect(page.locator("#reader-text")).to_have_attribute("data-flow","pages")
+        page.locator("#reader-flow").select_option("scroll")
         for theme in ["light","paper","dark"]:
             page.locator("#reader-theme").select_option(theme)
             assert page.locator("#chapter-text").evaluate("(e)=>getComputedStyle(e).color===getComputedStyle(e.parentElement).color")

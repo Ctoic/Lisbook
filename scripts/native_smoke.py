@@ -22,15 +22,18 @@ def identity(path):
         if not k.GetFileInformationByHandle(h,C.byref(i)):raise C.WinError(C.get_last_error())
         return f"{i.volume:08x}:{(i.index_hi<<32)|i.index_lo:016x}"
     finally:k.CloseHandle(h)
-def pdf(path):
+def pdf(path,pages=1):
     stream=b"BT /F1 20 Tf 30 100 Td (Lisbook PDF smoke) Tj ET"
     objects=[b"<< /Type /Catalog /Pages 2 0 R >>",b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 150] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",b"<< /Length "+str(len(stream)).encode()+b" >>\nstream\n"+stream+b"\nendstream"]
+    if pages==2:
+        objects[1]=b"<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>"
+        objects.append(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 150] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>")
     data=bytearray(b"%PDF-1.4\n");offsets=[]
     for i,o in enumerate(objects,1):
         offsets.append(len(data));data.extend(f"{i} 0 obj\n".encode()+o+b"\nendobj\n")
-    xref=len(data);data.extend(b"xref\n0 6\n0000000000 65535 f \n")
+    xref=len(data);data.extend(f"xref\n0 {len(objects)+1}\n0000000000 65535 f \n".encode())
     for n in offsets:data.extend(f"{n:010d} 00000 n \n".encode())
-    data.extend(f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode());path.write_bytes(data)
+    data.extend(f"trailer\n<< /Size {len(objects)+1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode());path.write_bytes(data)
 def fixtures(folder):
     with wave.open(str(folder/"audio.wav"),"wb") as w:w.setnchannels(1);w.setsampwidth(2);w.setframerate(8000);w.writeframes(b"\0\0"*8000*12)
     from synthetic_video import video
