@@ -60,6 +60,11 @@ public final class NativeSmoke extends Instrumentation {
             org.json.JSONObject draft=new org.json.JSONObject().put("draft",true).put("prerelease",true).put("tag_name","v9.0.0-rc.1");
             require(UpdateCheck.release(candidate).isEmpty()&&UpdateCheck.release(candidate,true).equals("v1.0.0-rc.34")&&UpdateCheck.release(draft,true).isEmpty(),"strict beta eligibility");
             require(UpdateCheck.asset(candidate)==null,"beta must not enter stable installer");
+            candidate.put("assets",new org.json.JSONArray().put(new org.json.JSONObject().put("name","Lisbook-android.apk").put("state","uploaded").put("size",1024).put("digest","sha256:"+new String(new char[64]).replace('\0','a')).put("browser_download_url",UpdateCheck.PAGE+"/download/v1.0.0-rc.34/Lisbook-android.apk")));
+            UpdateCheck.Asset betaAsset=UpdateCheck.asset(candidate,true);require(betaAsset!=null&&UpdateCheck.asset(candidate)==null,"explicit beta asset selection only");
+            org.json.JSONObject betaManifest=new org.json.JSONObject().put("schema",1).put("repository","YakeDev/Lisbook").put("version","1.0.0-rc.34").put("channel","beta").put("source_commit",new String(new char[40]).replace('\0','b')).put("assets",new org.json.JSONObject().put("Lisbook-android.apk",new org.json.JSONObject().put("sha256",betaAsset.digest).put("size",betaAsset.size)));
+            require(UpdateCheck.manifestMatches(betaManifest,betaAsset),"beta manifest binds asset");
+            betaManifest.put("channel","stable");require(!UpdateCheck.manifestMatches(betaManifest,betaAsset),"reject wrong channel manifest");
             require(UpdateCheck.select(new org.json.JSONArray().put(older).put(draft).put(candidate),true)==candidate,"select highest eligible beta independent of listing order");
             require(UpdateCheck.select(new org.json.JSONArray().put(candidate),false).length()==0,"stable list ignores beta");
             require(UpdateCheck.release(new org.json.JSONObject().put("draft",false).put("prerelease",false).put("tag_name","v1.0.0")).equals("v1.0.0"),"stable release parsing");

@@ -63,11 +63,11 @@ pub async fn choose_root(app:AppHandle,mode:String)->Cmd<Option<i64>>{
 #[tauri::command] pub fn installed_version()->String{env!("CARGO_PKG_VERSION").into()}
 #[tauri::command] pub async fn open_releases()->Cmd<()>{tauri::async_runtime::spawn_blocking(||open::that(crate::online::RELEASE_PAGE).map_err(err)).await.map_err(err)?}
 
-#[tauri::command] pub async fn install_update(app:AppHandle)->Cmd<()>{
+#[tauri::command] pub async fn install_update(app:AppHandle,beta:Option<bool>,expected_tag:String)->Cmd<()>{
  use std::sync::atomic::{AtomicBool,Ordering};
  static INSTALLING:AtomicBool=AtomicBool::new(false);
  if INSTALLING.swap(true,Ordering::AcqRel){return Err("Update already in progress".into())}
- let result=tauri::async_runtime::spawn_blocking(crate::online::install_stable).await.map_err(err).and_then(|r|r);
+ let result=tauri::async_runtime::spawn_blocking(move||crate::online::install_release(beta.unwrap_or(false),&expected_tag)).await.map_err(err).and_then(|r|r);
  if let Err(e)=result{INSTALLING.store(false,Ordering::Release);return Err(e)}
  app.exit(0);Ok(())
 }

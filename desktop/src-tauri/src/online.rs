@@ -89,16 +89,18 @@ fn beta_tag(raw:&Value)->Option<&str>{
 fn beta_select(raw:&Value)->Option<&Value>{
  raw.as_array()?.iter().take(30).filter_map(|r|Some((candidate_version(beta_tag(r)?.strip_prefix('v')?)?,r))).max_by_key(|(version,_)|*version).map(|(_,r)|r)
 }
-pub fn beta_release()->R<Value>{
- let current=env!("CARGO_PKG_VERSION");let u=Url::parse("https://api.github.com/repos/YakeDev/Lisbook/releases?per_page=30").unwrap();
+fn beta_metadata()->R<Value>{
+ let u=Url::parse("https://api.github.com/repos/YakeDev/Lisbook/releases?per_page=30").unwrap();
  let (status,_,body)=one(&u,1024*1024,20,false)?;
- if status==404{return Ok(json!({"current":current,"latest":null,"available":false,"installer":false}))}
+ if status==404{return Ok(Value::Null)}
  if status!=200{return Err(format!("Release HTTP {status}"))}
- let raw:Value=serde_json::from_slice(&body).map_err(|_|"Invalid release response")?;
- let selected=beta_select(&raw);let tag=selected.and_then(beta_tag);
+ let raw:Value=serde_json::from_slice(&body).map_err(|_|"Invalid release response")?;Ok(beta_select(&raw).cloned().unwrap_or(Value::Null))
+}
+pub fn beta_release()->R<Value>{
+ let current=env!("CARGO_PKG_VERSION");let raw=beta_metadata()?;let selected=Some(&raw);let tag=selected.and_then(beta_tag);
  let available=tag.and_then(|t|candidate_version(&t[1..])).zip(candidate_version(current)).is_some_and(|(a,b)|a>b);
- // Keep RC discovery separate from the trusted stable installation path.
- let installer=selected.is_some_and(|r|release_tag(r).is_some()&&manifest_key().is_some()&&windows_asset(r).is_some());
+ // A beta still needs the independently signed manifest and matching platform signer.
+ let installer=manifest_key().is_some()&&windows_asset_for(&raw,true).is_some();
  Ok(json!({"current":current,"latest":tag,"available":available,"installer":installer,"prerelease":selected.is_some_and(|r|r["prerelease"].as_bool()==Some(true))}))
 }
 pub fn stable_release()->R<Value>{
@@ -130,8 +132,9 @@ mod update_tests{
 const MAX_INSTALLER:usize=200*1024*1024;
 const WINDOWS_ASSET:&str="Lisbook-windows-x64-setup.exe";
 struct WindowsAsset{tag:String,url:Url,size:usize,digest:String}
-fn windows_asset(raw:&Value)->Option<WindowsAsset>{
- let tag=release_tag(raw)?;let mut found=None;
+fn windows_asset(raw:&Value)->Option<WindowsAsset>{windows_asset_for(raw,false)}
+fn windows_asset_for(raw:&Value,beta:bool)->Option<WindowsAsset>{
+ let tag=if beta{beta_tag(raw)?}else{release_tag(raw)?};let mut found=None;
  let expected=format!("{RELEASE_PAGE}/download/{tag}/{WINDOWS_ASSET}");
  for a in raw["assets"].as_array()?{
   if a["name"].as_str()!=Some(WINDOWS_ASSET){continue}
@@ -167,10 +170,11 @@ fn authenticode(current:&std::path::Path,candidate:Option<(&std::path::Path,&str
  if !cmd.status().map_err(|_|"Windows signature verification unavailable")?.success(){return Err("Signature or version incompatible. Use the official release and verify its publisher.".into())}Ok(())
 }
 #[cfg(windows)]
-pub fn install_stable()->R<()>{
+pub fn install_release(beta:bool,expected:&str)->R<()>{
  use std::io::Write;
- let raw=release_metadata()?;let a=windows_asset(&raw).ok_or("No verified installer metadata")?;
- if !newer_stable(&a.tag,env!("CARGO_PKG_VERSION")){return Err("No newer stable release".into())}
+ let raw=if beta{beta_metadata()?}else{release_metadata()?};let a=windows_asset_for(&raw,beta).ok_or("No verified installer metadata")?;
+ let newer=if beta{candidate_version(&a.tag[1..]).zip(candidate_version(env!("CARGO_PKG_VERSION"))).is_some_and(|(a,b)|a>b)}else{newer_stable(&a.tag,env!("CARGO_PKG_VERSION"))};
+ if !newer||a.tag!=expected{return Err("Release changed or is not newer; check again".into())}
  let current=std::env::current_exe().map_err(|_|"Installed executable unavailable")?;
  authenticode(&current,None)?;
  verify_release_manifest(&a)?;
@@ -187,7 +191,7 @@ pub fn install_stable()->R<()>{
  if result.is_err(){let _=std::fs::remove_file(&path);let _=std::fs::remove_dir(&dir);}result
 }
 #[cfg(not(windows))]
-pub fn install_stable()->R<()>{Err("Windows only".into())}
+pub fn install_release(_beta:bool,_expected:&str)->R<()>{Err("Windows only".into())}
 #[cfg(test)]
 mod installer_tests{
  use super::*;
@@ -195,6 +199,9 @@ mod installer_tests{
   let url=format!("{RELEASE_PAGE}/download/v1.0.0/{WINDOWS_ASSET}");
   let mut j=json!({"draft":false,"prerelease":false,"tag_name":"v1.0.0","assets":[{"name":WINDOWS_ASSET,"state":"uploaded","size":1024,"digest":format!("sha256:{}","a".repeat(64)),"browser_download_url":url}]});
   assert!(windows_asset(&j).is_some());j["assets"][0]["browser_download_url"]=json!("https://evil.example/update.exe");assert!(windows_asset(&j).is_none());
+  j["tag_name"]=json!("v1.0.0-rc.35");j["prerelease"]=json!(true);
+  j["assets"][0]["browser_download_url"]=json!(format!("{RELEASE_PAGE}/download/v1.0.0-rc.35/{WINDOWS_ASSET}"));
+  assert!(windows_asset(&j).is_none()&&windows_asset_for(&j,true).is_some());
   assert!(!release_mirror(&Url::parse("https://release-assets.githubusercontent.com.evil.example/a").unwrap()));
  }
 }
@@ -211,7 +218,7 @@ fn verify_ed25519(key:&[u8],body:&[u8],sig:&[u8])->R<()>{
  pk.verify(body,&signature).map_err(|_|"Manifest signature refused".into())
 }
 fn small_release_asset(tag:&str,name:&str,max:usize)->R<Vec<u8>>{
- if !["release-manifest.json","release-manifest.sig"].contains(&name)||stable_version(tag.strip_prefix('v').unwrap_or("")).is_none(){return Err("Invalid metadata path".into())}
+ if !["release-manifest.json","release-manifest.sig"].contains(&name)||candidate_version(tag.strip_prefix('v').unwrap_or("")).is_none(){return Err("Invalid metadata path".into())}
  let mut url=Url::parse(&format!("{RELEASE_PAGE}/download/{tag}/{name}")).map_err(|_|"Invalid release URL")?;
  for _ in 0..4{let(code,next,body)=one(&url,max,20,false)?;
   if (300..400).contains(&code){url=url.join(&next).map_err(|_|"Invalid redirect")?;if !release_mirror(&url){return Err("Unsafe metadata redirect".into())}continue}
@@ -222,7 +229,7 @@ fn manifest_matches(body:&[u8],a:&WindowsAsset)->R<()>{
  let m:Value=serde_json::from_slice(body).map_err(|_|"Invalid signed manifest")?;
  let source=m["source_commit"].as_str().unwrap_or("");
  let item=&m["assets"][WINDOWS_ASSET];
- if m["schema"].as_u64()!=Some(1)||m["repository"].as_str()!=Some("YakeDev/Lisbook")||m["channel"].as_str()!=Some("stable")||m["version"].as_str()!=Some(&a.tag[1..])||source.len()!=40||!source.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b))||item["sha256"].as_str()!=Some(a.digest.as_str())||item["size"].as_u64()!=Some(a.size as u64){return Err("Manifest artifact identity mismatch".into())}Ok(())
+ if m["schema"].as_u64()!=Some(1)||m["repository"].as_str()!=Some("YakeDev/Lisbook")||m["channel"].as_str()!=Some(if a.tag.contains("-rc."){"beta"}else{"stable"})||m["version"].as_str()!=Some(&a.tag[1..])||source.len()!=40||!source.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b))||item["sha256"].as_str()!=Some(a.digest.as_str())||item["size"].as_u64()!=Some(a.size as u64){return Err("Manifest artifact identity mismatch".into())}Ok(())
 }
 fn verify_release_manifest(a:&WindowsAsset)->R<()>{
  let key=manifest_key().ok_or("Production update key not configured")?;
@@ -241,6 +248,6 @@ mod manifest_client_tests{
  #[test]fn artifact_binding(){
   let a=WindowsAsset{tag:"v1.0.0".into(),url:Url::parse(RELEASE_PAGE).unwrap(),size:100,digest:"a".repeat(64)};
   let mut m=json!({"schema":1,"repository":"YakeDev/Lisbook","channel":"stable","version":"1.0.0","source_commit":"b".repeat(40),"assets":{(WINDOWS_ASSET):{"sha256":a.digest.clone(),"size":100}}});
-  assert!(manifest_matches(&serde_json::to_vec(&m).unwrap(),&a).is_ok());m["assets"][WINDOWS_ASSET]["size"]=json!(101);assert!(manifest_matches(&serde_json::to_vec(&m).unwrap(),&a).is_err());
+  assert!(manifest_matches(&serde_json::to_vec(&m).unwrap(),&a).is_ok());let beta=WindowsAsset{tag:"v1.0.0-rc.35".into(),url:a.url.clone(),size:a.size,digest:a.digest.clone()};m["version"]=json!("1.0.0-rc.35");assert!(manifest_matches(&serde_json::to_vec(&m).unwrap(),&beta).is_err());m["channel"]=json!("beta");assert!(manifest_matches(&serde_json::to_vec(&m).unwrap(),&beta).is_ok());m["version"]=json!("1.0.0");m["channel"]=json!("stable");m["assets"][WINDOWS_ASSET]["size"]=json!(101);assert!(manifest_matches(&serde_json::to_vec(&m).unwrap(),&a).is_err());
  }
 }

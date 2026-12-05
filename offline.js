@@ -33,22 +33,23 @@ document.addEventListener("DOMContentLoaded",()=>{
  const status=el("update-status"),check=el("update-check"),open=el("update-open"),reload=el("update-reload"),automatic=el("update-auto"),install=el("update-install"),native=window.__TAURI__?.core;
  center.hidden=false;
  if(native){
-  const channel=el("update-channel");let installed="";
+  const channel=el("update-channel");let installed="",detectedTag="";
   el("update-channel-label").hidden=false;
   try{channel.value=localStorage.getItem("lisbook-update-channel")==="beta"?"beta":"stable";}catch{}
   const label=()=>el("update-version").textContent=(installed?"Version installée : "+installed+" · ":"")+"Canal "+(channel.value==="beta"?"Bêta":"stable")+" · Windows";
   label();native.invoke("installed_version").then(v=>{installed=v;label();}).catch(()=>{});
-  channel.addEventListener("change",()=>{install.hidden=true;try{localStorage.setItem("lisbook-update-channel",channel.value);}catch{}label();verify();});
+  channel.addEventListener("change",()=>{install.hidden=true;detectedTag="";try{localStorage.setItem("lisbook-update-channel",channel.value);}catch{}label();verify();});
   open.hidden=false;el("update-auto-label").hidden=false;
   open.addEventListener("click",()=>native.invoke("open_releases").catch(()=>{status.textContent="Impossible d’ouvrir le navigateur.";}));
-  async function verify(){if(check.disabled)return;check.disabled=channel.disabled=true;install.hidden=true;const beta=channel.value==="beta";status.textContent=beta?"Recherche de versions bêta et stables…":"Recherche d’une version stable…";try{const info=await native.invoke("check_updates",{beta});install.hidden=!(info.available&&info.installer);status.textContent=!info.latest?(beta?"Aucune version bêta ou stable publiée.":"Aucune release stable disponible."):info.available?"Nouvelle version : "+info.latest+(info.prerelease?" · Version de test. Installation intégrée non activée.":". Consultez les releases officielles."):"Vous disposez déjà de cette version ou d’une version plus récente.";}catch{install.hidden=true;status.textContent="Vérification indisponible. Réessayez avec Internet.";}finally{check.disabled=channel.disabled=false;}}
+  async function verify(){if(check.disabled)return;check.disabled=channel.disabled=true;install.hidden=true;detectedTag="";const beta=channel.value==="beta";status.textContent=beta?"Recherche de versions bêta et stables…":"Recherche d’une version stable…";try{const info=await native.invoke("check_updates",{beta});install.hidden=!(info.available&&info.installer);detectedTag=info.available&&info.installer?info.latest:"";status.textContent=!info.latest?(beta?"Aucune version bêta ou stable publiée.":"Aucune release stable disponible."):info.available?"Nouvelle version : "+info.latest+(info.prerelease?(info.installer?" · Version de test signée. Vérification requise avant installation.":" · Version de test. Installation vérifiée indisponible."):". Consultez les releases officielles."):"Vous disposez déjà de cette version ou d’une version plus récente.";}catch{install.hidden=true;status.textContent="Vérification indisponible. Réessayez avec Internet.";}finally{check.disabled=channel.disabled=false;}}
   install.addEventListener("click",()=>{
+   if(!detectedTag||check.disabled)return;const expectedTag=detectedTag,beta=channel.value==="beta";
    const dialog=document.createElement("dialog");dialog.className="lisbook-reader-dialog";dialog.setAttribute("aria-label","Installer la mise à jour");
-   const h=document.createElement("h2");h.textContent="Installer la mise à jour ?";
-   const p=document.createElement("p");p.textContent="Enregistrez vos notes et terminez votre lecture. Lisbook se fermera après la vérification et l’ouverture de l’installateur. Une signature incompatible sera refusée.";
+   const h=document.createElement("h2");h.textContent="Installer "+expectedTag+" ?";
+   const p=document.createElement("p");p.textContent=(expectedTag.includes("-rc.")?"Cette version Bêta peut présenter des anomalies. ":"")+"Enregistrez vos notes et terminez votre lecture. Lisbook se fermera après la vérification et l’ouverture de l’installateur. Une signature incompatible sera refusée.";
    const actions=document.createElement("div");actions.className="actions";const cancel=document.createElement("button"),ok=document.createElement("button");cancel.textContent="Annuler";ok.textContent="Continuer";ok.className="action";actions.append(cancel,ok);dialog.append(h,p,actions);document.body.append(dialog);
    cancel.onclick=()=>dialog.close();dialog.addEventListener("close",()=>dialog.remove(),{once:true});
-   ok.onclick=async()=>{dialog.close();check.disabled=install.disabled=channel.disabled=true;status.textContent="Téléchargement et vérification de la signature…";try{await native.invoke("install_update");}catch{status.textContent="Installation refusée ou indisponible. Vérifiez la signature de votre version et consultez les releases officielles.";}finally{check.disabled=install.disabled=channel.disabled=false;}};
+   ok.onclick=async()=>{dialog.close();check.disabled=install.disabled=channel.disabled=true;status.textContent="Téléchargement et vérification de la signature…";try{await native.invoke("install_update",{beta,expectedTag});}catch{status.textContent="Installation refusée ou indisponible. Vérifiez la signature de votre version et consultez les releases officielles.";}finally{check.disabled=install.disabled=channel.disabled=false;}};
    dialog.showModal();cancel.focus();
   });
   check.addEventListener("click",verify);

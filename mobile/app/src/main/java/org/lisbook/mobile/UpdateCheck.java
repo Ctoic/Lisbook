@@ -66,8 +66,9 @@ final class UpdateCheck {
         final String tag,digest,url;final long size;
         Asset(String t,String d,String u,long s){tag=t;digest=d;url=u;size=s;}
     }
-    static Asset asset(JSONObject j){
-        String tag=release(j);if(tag.isEmpty())return null;
+    static Asset asset(JSONObject j){return asset(j,false);}
+    static Asset asset(JSONObject j,boolean beta){
+        String tag=release(j,beta);if(tag.isEmpty())return null;
         org.json.JSONArray assets=j.optJSONArray("assets");if(assets==null)return null;
         String expected=PAGE+"/download/"+tag+"/Lisbook-android.apk";
         Asset found=null;
@@ -92,8 +93,8 @@ final class UpdateCheck {
         android.content.pm.PackageInfo installed=pm.getPackageInfo(ctx.getPackageName(),flags),candidate=pm.getPackageArchiveInfo(file.getAbsolutePath(),flags);
         if(candidate==null||!ctx.getPackageName().equals(candidate.packageName)||!a.tag.substring(1).equals(candidate.versionName)||versionCode(candidate)<=versionCode(installed)||!sameSigners(signers(installed),signers(candidate)))throw new java.io.IOException("APK incompatible : identité, version ou signature différente");
     }
-    static java.io.File stage(android.content.Context ctx,java.util.concurrent.atomic.AtomicBoolean cancel,java.util.function.LongConsumer progress)throws Exception{
-        Asset a=asset(metadata());if(a==null||!newer(a.tag,BuildConfig.VERSION_NAME))throw new java.io.IOException("Aucune mise à jour compatible disponible");
+    static java.io.File stage(android.content.Context ctx,boolean beta,String expectedTag,java.util.concurrent.atomic.AtomicBoolean cancel,java.util.function.LongConsumer progress)throws Exception{
+        Asset a=asset(metadata(beta),beta);if(a==null||!a.tag.equals(expectedTag)||!newer(a.tag,BuildConfig.VERSION_NAME,beta))throw new java.io.IOException("Aucune mise à jour compatible disponible");
         verifyManifest(a);
         java.io.File dir=new java.io.File(ctx.getCacheDir(),"updates");if(!dir.isDirectory()&&!dir.mkdirs())throw new java.io.IOException("Stockage indisponible");
         if(dir.getUsableSpace()<a.size+16L*1024*1024)throw new java.io.IOException("Espace insuffisant");
@@ -130,7 +131,7 @@ final class UpdateCheck {
         catch(java.security.GeneralSecurityException e){return false;}
     }
     static byte[] smallAsset(String tag,String name,int max)throws Exception{
-        if(!tag.matches("v"+STABLE)||!("release-manifest.json".equals(name)||"release-manifest.sig".equals(name)))throw new java.io.IOException("Metadata path invalid");
+        if(!(tag.matches("v"+STABLE)||tag.matches("v"+RC))||!("release-manifest.json".equals(name)||"release-manifest.sig".equals(name)))throw new java.io.IOException("Metadata path invalid");
         URL url=new URL(PAGE+"/download/"+tag+"/"+name);
         for(int i=0;i<4;i++){
             HttpsURLConnection c=(HttpsURLConnection)url.openConnection();
@@ -144,7 +145,7 @@ final class UpdateCheck {
     }
     static boolean manifestMatches(JSONObject j,Asset a){
         JSONObject assets=j.optJSONObject("assets"),item=assets==null?null:assets.optJSONObject("Lisbook-android.apk");
-        return j.optInt("schema")==1&&"YakeDev/Lisbook".equals(j.optString("repository"))&&"stable".equals(j.optString("channel"))&&a.tag.substring(1).equals(j.optString("version"))&&j.optString("source_commit").matches("[a-f0-9]{40}")&&item!=null&&a.digest.equals(item.optString("sha256"))&&a.size==item.optLong("size",-1);
+        return j.optInt("schema")==1&&"YakeDev/Lisbook".equals(j.optString("repository"))&&(a.tag.matches("v"+RC)?"beta":"stable").equals(j.optString("channel"))&&a.tag.substring(1).equals(j.optString("version"))&&j.optString("source_commit").matches("[a-f0-9]{40}")&&item!=null&&a.digest.equals(item.optString("sha256"))&&a.size==item.optLong("size",-1);
     }
     static void verifyManifest(Asset a)throws Exception{
         if(!supportsVerifiedUpdates())throw new java.io.IOException("Clé de production ou Ed25519 indisponible sur cet appareil");
