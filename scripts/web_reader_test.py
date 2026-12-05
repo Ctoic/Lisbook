@@ -124,7 +124,7 @@ try:
         page.goto(base+"/online.html")
         expect(page.locator("#online-results")).to_contain_text("Test book",timeout=20000)
         assert page.locator(".app-nav").evaluate("(e)=>getComputedStyle(e).position")=="fixed"
-        page.get_by_role("button",name="View chapters").click()
+        page.get_by_role("button",name="View chapters:").click()
         expect(page.locator("#online-results")).to_contain_text("Chapter one",timeout=15000)
         expect(page.locator("#online-search-panel")).to_be_hidden()
         expect(page.locator("#online-results")).not_to_contain_text("Rejected")

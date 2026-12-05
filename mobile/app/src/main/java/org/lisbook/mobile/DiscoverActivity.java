@@ -63,11 +63,11 @@ public final class DiscoverActivity extends Activity{
     private void renderBooks(){
         detailMode=false;savedMode=false;catalogueHeader.setVisibility(View.VISIBLE);searchPanel.setVisibility(View.VISIBLE);pager.setVisibility(View.VISIBLE);results.removeAllViews();String lang=new String[]{"","English","French"}[language.getSelectedItemPosition()];int shown=0;int columns=ui.contentWidth()>=840?5:ui.contentWidth()>=600?4:ui.contentWidth()>=450?3:2;LinearLayout gridRow=null;
         for(LibriVox.Book b:books){if(!lang.isEmpty()&&!lang.equalsIgnoreCase(b.language))continue;shown++;
-            LinearLayout card=ui.column();ui.pad(card,4,4,4,8);
-            FrameLayout cover=new EditorialUi(this,ui).cover(b.title,"audio",b.id,b.cover,true);int width=(ui.dp(ui.contentWidth()-(ui.rail()?48:32)-(columns-1)*12))/columns;card.addView(cover,new LinearLayout.LayoutParams(-1,Math.max(ui.dp(130),width*5/4)));
-            LinearLayout info=ui.column();ui.pad(info,2,8,2,0);TextView title=ui.heading(b.title,16);title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);info.addView(title);
+            LinearLayout card=ui.column();ui.pad(card,0,0,0,8);
+            FrameLayout cover=new EditorialUi(this,ui).cover(b.title,"audio",b.id,b.cover,true);int width=(ui.dp(ui.contentWidth()-(ui.rail()?48:32)-(columns-1)*12))/columns;card.addView(cover,new LinearLayout.LayoutParams(-1,Math.max(ui.dp(100),width-ui.dp(8))));
+            LinearLayout info=ui.column();ui.pad(info,0,8,0,0);TextView title=ui.heading(b.title,16);title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);info.addView(title);
             TextView author=ui.text(b.author,13,MobileUi.MUTED,false);author.setMaxLines(1);author.setEllipsize(android.text.TextUtils.TruncateAt.END);ui.add(info,author,5);ui.add(info,ui.text(b.language+" · "+b.duration,11,MobileUi.MUTED,false),5);
-            card.addView(info,new LinearLayout.LayoutParams(-1,-2));card.setContentDescription(b.title+", "+b.author+", View chapters");card.setFocusable(true);card.setOnClickListener(v->detail(b));if((shown-1)%columns==0){gridRow=ui.row();gridRow.setGravity(Gravity.TOP);ui.add(results,gridRow,12);}ui.weight(gridRow,card,(shown-1)%columns==0?0:12);
+            card.addView(info,new LinearLayout.LayoutParams(-1,-2));card.setContentDescription(b.title+", "+b.author+", View chapters");card.setFocusable(true);card.setOnClickListener(v->detail(b));if((shown-1)%columns==0){gridRow=ui.row();gridRow.setGravity(Gravity.TOP);ui.add(results,gridRow,20);}ui.weight(gridRow,card,(shown-1)%columns==0?0:12);
         }
         if(gridRow!=null&&shown%columns!=0)for(int i=shown%columns;i<columns;i++)ui.weight(gridRow,new View(this),12);
         status.setText(shown+" livres audio vérifiés · page "+(offset/LibriVox.PAGE+1)+(shown==0?" · Aucun audio confirmé. Essayez une autre page ou réessayez.":""));setBusy(false);

@@ -36,12 +36,19 @@ try:
                     assert page.locator(".personal-nav").is_visible()==(width>=1000)
                 page.screenshot(path=str(out/f"{file[:-5]}-{width}.png"),full_page=True)
                 if file=="online.html" and width in (360,768,1440):
-                    page.get_by_role("button",name="View chapters").first.click()
+                    page.get_by_role("button",name="View chapters:").first.click()
                     page.locator(".detail-chapters .online-chapter").wait_for(timeout=15000)
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")
                     info=page.locator(".detail-summary").bounding_box();chapters=page.locator(".detail-chapters").bounding_box()
-                    assert (chapters["x"]>=info["x"]+info["width"]-2) if width>=1100 else (chapters["y"]>=info["y"]+info["height"]-2)
+                    assert chapters["y"]>=info["y"]+info["height"]-2
+                    assert page.locator(".editorial-grid").is_visible()==(width>=1280)
+                    if width>=1280:
+                        grid=page.locator(".editorial-grid").bounding_box();detail=page.locator(".editorial-detail").bounding_box()
+                        assert detail["x"]>=grid["x"]+grid["width"]-2
                     page.screenshot(path=str(out/f"book-detail-{width}.png"),full_page=True)
+                    page.get_by_role("button",name="Retour au catalogue").click()
+                    assert page.locator(".editorial-grid .online-book").count()==6
+                    assert page.locator(".catalogue-pick").first.evaluate("(e)=>document.activeElement===e")
             page.close()
         browser.close()
 finally:server.shutdown()
