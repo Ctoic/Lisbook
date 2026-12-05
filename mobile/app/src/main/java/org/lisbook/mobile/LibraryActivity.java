@@ -76,29 +76,29 @@ public final class LibraryActivity extends Activity {
         }
     }
     private void setGrid(boolean mode){gridMode=mode;getSharedPreferences("library-ui",MODE_PRIVATE).edit().putBoolean("grid",mode).apply();gridButton.setBackground(ui.ripple(mode?MobileUi.SOFT:MobileUi.ELEVATED,12,MobileUi.LINE));listButton.setBackground(ui.ripple(mode?MobileUi.ELEVATED:MobileUi.SOFT,12,MobileUi.LINE));render();}
-    private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception e){status.setText("Playback service unavailable");}}
+    private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception e){status.setText("Service audio indisponible");}}
     private void pick(int code){
         if(busy)return;
         Intent intent=new Intent(code==AUDIO?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT_TREE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         if(code==AUDIO){intent.setType("audio/*");intent.addCategory(Intent.CATEGORY_OPENABLE);}
         if(code==MANAGED)intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-        try{startActivityForResult(intent,code);}catch(Exception e){status.setText("No document picker available");}
+        try{startActivityForResult(intent,code);}catch(Exception e){status.setText("Sélecteur de documents indisponible");}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;
         Uri uri=data.getData();if(!"content".equals(uri.getScheme()))return;
         int flags=data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         if(request!=MANAGED)flags &= Intent.FLAG_GRANT_READ_URI_PERMISSION;
-        try{getContentResolver().takePersistableUriPermission(uri,flags);}catch(Exception e){status.setText("Persistent permission unavailable. Select another local provider.");return;}
-        if(request==AUDIO){String name="Local audiobook";try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst()&&c.getString(0)!=null)name=c.getString(0);}catch(Exception ignored){}play(uri,name);return;}
+        try{getContentResolver().takePersistableUriPermission(uri,flags);}catch(Exception e){status.setText("Autorisation permanente indisponible. Sélectionnez un autre fournisseur local.");return;}
+        if(request==AUDIO){String name="Livre audio local";try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst()&&c.getString(0)!=null)name=c.getString(0);}catch(Exception ignored){}play(uri,name);return;}
         if(request!=MANAGED&&request!=REFERENCED)return;
-        busy=true;status.setText("Preparing authorized folder…");
-        worker.execute(()->{String message;try{store.register(uri,request==MANAGED);message="Folder saved";}catch(Exception e){message="Folder setup failed: "+e.getMessage();}
+        busy=true;status.setText("Préparation du dossier autorisé…");
+        worker.execute(()->{String message;try{store.register(uri,request==MANAGED);message="Dossier enregistré";}catch(Exception e){message="Impossible de préparer le dossier : "+e.getMessage();}
             final String m=message;runOnUiThread(()->{if(destroyed)return;busy=false;status.setText(m);reload(true);});});
     }
     private void play(Uri uri,String name){
-        try{startForegroundService(new Intent(this,AudioService.class).setAction(AudioService.OPEN).setData(uri).putExtra("title",name));status.setText("Opening "+name);}
+        try{startForegroundService(new Intent(this,AudioService.class).setAction(AudioService.OPEN).setData(uri).putExtra("title",name));status.setText("Ouverture : "+name);}
         catch(Exception e){status.setText("Unable to start playback: "+e.getClass().getSimpleName());}
     }
     private void open(LibraryStore.Item item){
@@ -106,12 +106,12 @@ public final class LibraryActivity extends Activity {
         if(item.kind.equals("audio")){play(uri,item.name);return;}
         if(item.kind.equals("pdf")||item.kind.equals("epub")){MainActivity.openLinked(this,item);return;}
         String type=item.kind.equals("pdf")?"application/pdf":item.kind.equals("epub")?"application/epub+zip":item.mime.startsWith("video/")?item.mime:"video/*";
-        new LisbookDialog.Builder(this).setTitle("Open in another app?").setMessage("The linked file will be shared only with the selected viewer. You can also open it in Lisbook's integrated reader using Home / Readers.").setNegativeButton("Cancel",null).setPositiveButton("Choose viewer",(d,w)->{
-            try{Intent i=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(i,"Open file"));}catch(Exception e){status.setText("No compatible viewer available");}
+        new LisbookDialog.Builder(this).setTitle("Ouvrir dans une autre application ?").setMessage("Le fichier lié sera partagé uniquement avec le lecteur sélectionné. Utilisez le lecteur intégré de Lisbook pour les formats compatibles.").setNegativeButton("Annuler",null).setPositiveButton("Choisir un lecteur",(d,w)->{
+            try{Intent i=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(i,"Ouvrir le fichier"));}catch(Exception e){status.setText("Aucun lecteur compatible disponible");}
         }).show();
     }
     private void reload(boolean scan){
-        if(busy||destroyed)return;busy=true;refresh.setEnabled(false);status.setText(scan?"Checking authorized folders…":"Loading index…");
+        if(busy||destroyed)return;busy=true;refresh.setEnabled(false);status.setText(scan?"Vérification des dossiers autorisés…":"Chargement de l’index…");
         worker.execute(()->{
             List<LibraryStore.Root> roots=new ArrayList<>();List<LibraryStore.Item> result=new ArrayList<>();Map<String,Boolean> availability=new HashMap<>();int failed=0;
             try{
@@ -121,12 +121,12 @@ public final class LibraryActivity extends Activity {
             }catch(Exception e){failed++;}
             final List<LibraryStore.Root> rr=roots;final List<LibraryStore.Item> ii=result;final Map<String,Boolean> aa=availability;final int errors=failed;
             runOnUiThread(()->{if(destroyed)return;items=ii;online=aa;rootPanel.removeAllViews();
-                ui.add(rootPanel,ui.text("Manage folders without moving or deleting your original files.",13,MobileUi.MUTED,false),8);
-                pair(rootPanel,button("Create folder",()->pick(MANAGED)),button("Link folder",()->pick(REFERENCED)));
-                if(rr.isEmpty()){ui.add(rootPanel,text("No folders linked yet.",13),12);}
+                ui.add(rootPanel,ui.text("Gérez vos dossiers sans déplacer ni supprimer vos fichiers originaux.",13,MobileUi.MUTED,false),8);
+                pair(rootPanel,button("Créer un dossier",()->pick(MANAGED)),button("Lier un dossier",()->pick(REFERENCED)));
+                if(rr.isEmpty()){ui.add(rootPanel,text("Aucun dossier lié.",13),12);}
                 for(LibraryStore.Root r:rr){
                     LinearLayout line=ui.row();line.addView(ui.icon("folder",MobileUi.ACCENT,24));LinearLayout labels=ui.column();ui.pad(labels,10,0,8,0);TextView name=ui.heading(r.name,15);name.setMaxLines(2);labels.addView(name);ui.add(labels,text(r.mode+" · "+(Boolean.TRUE.equals(aa.get(r.uri))?"Available":"Unavailable"),12),4);line.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-                    Button unlink=button("Unlink",()->new LisbookDialog.Builder(this).setTitle("Unlink library?").setMessage("Only the index and permission are removed. Original files are not deleted.").setNegativeButton("Cancel",null).setPositiveButton("Unlink",(d,w)->{
+                    Button unlink=button("Délier",()->new LisbookDialog.Builder(this).setTitle("Délier ce dossier ?").setMessage("Seuls l’index et l’autorisation sont retirés. Les fichiers originaux ne sont pas supprimés.").setNegativeButton("Annuler",null).setPositiveButton("Délier",(d,w)->{
                         if(busy)return;busy=true;worker.execute(()->{try{store.unlink(r);}finally{runOnUiThread(()->{if(destroyed)return;busy=false;reload(false);});}});}).show());
                     line.addView(unlink);ui.add(rootPanel,line,12);
                 }

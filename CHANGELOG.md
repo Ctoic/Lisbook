@@ -5,6 +5,7 @@ Changes are recorded by release candidate; entries describe implemented code, no
 ## Unreleased — stabilization of 1.0.0-rc.33
 
 ### Fixed
+- Localize Android folder-management and ebook discovery messages; use square audiobook artwork in native book detail, consistent with the shared audio layout.
 - Harmonize Android native catalogue, player and accessibility labels in French; preserve internal playback-state identifiers.
 - Add a separate-tab reader link to the streaming dock and remember the selected chapter position in the current browser session. Explicitly reselect the same chapter to resume; no autoplay on navigation.
 - Reconstruct the desktop audit after a Python syntax error, preserving locked dependency checks.
