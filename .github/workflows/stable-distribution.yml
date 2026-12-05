@@ -33,7 +33,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          for workflow in desktop.yml web-mobile.yml; do
+          for workflow in desktop.yml web-mobile.yml tuf-native-interop.yml; do
             gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$GITHUB_SHA&branch=main&event=push&status=success" --jq '.workflow_runs | length' | grep -E '^[1-9][0-9]*$'
           done
   android:
@@ -107,7 +107,9 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: stable-android
-          path: signed/Lisbook-android.apk
+          path: |
+            signed/Lisbook-android.apk
+            signed/android.sbom.cdx.json
           if-no-files-found: error
   windows:
     needs: gate
@@ -179,7 +181,9 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: stable-windows
-          path: signed/Lisbook-windows-x64-setup.exe
+          path: |
+            signed/Lisbook-windows-x64-setup.exe
+            signed/windows.sbom.cdx.json
           if-no-files-found: error
   draft:
     needs: [gate,android,windows]
@@ -206,6 +210,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
+          for inventory in signed/android.sbom.cdx.json signed/windows.sbom.cdx.json; do
+            test -s "$inventory"
+            gh attestation verify "$inventory" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/stable-distribution.yml" --source-digest "$GITHUB_SHA"
+          done
           for asset in signed/Lisbook-android.apk signed/Lisbook-windows-x64-setup.exe; do
             gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/stable-distribution.yml" --source-digest "$GITHUB_SHA"
             gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/stable-distribution.yml" --source-digest "$GITHUB_SHA" --predicate-type https://cyclonedx.org/bom

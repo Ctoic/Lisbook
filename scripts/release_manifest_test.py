@@ -15,6 +15,15 @@ class ManifestTest(unittest.TestCase):
             with self.assertRaises(ValueError):verify(d,"1.0.1",sha,public)
             with self.assertRaises(ValueError):verify(d,"1.0.0","b"*40,public)
             with self.assertRaises(subprocess.CalledProcessError):verify(d,"1.0.0",sha,other)
+            for name in ("android.sbom.cdx.json","windows.sbom.cdx.json"):
+                inventory=d/name
+                original=inventory.read_bytes()
+                inventory.unlink()
+                with self.assertRaises(ValueError):verify(d,"1.0.0",sha,public)
+                inventory.write_bytes(b"replaced inventory")
+                with self.assertRaises(ValueError):verify(d,"1.0.0",sha,public)
+                inventory.write_bytes(original)
+                verify(d,"1.0.0",sha,public)
             (d/ASSETS[0]).write_bytes(b"modified")
             with self.assertRaises(ValueError):verify(d,"1.0.0",sha,public)
             (d/ASSETS[0]).write_bytes(ASSETS[0].encode())

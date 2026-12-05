@@ -1,5 +1,7 @@
 name: Native TUF interoperability
 on:
+  push:
+    branches: [main, 'phase-6/**']
   pull_request:
     paths:
       - 'native/tuf-verifier/**'
