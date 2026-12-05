@@ -1,13 +1,35 @@
-# Lisbook Android RC2
-Android uses the common web frontend with a native Library activity and foreground MediaPlayer/MediaSession service. Choose managed or referenced storage with ACTION_OPEN_DOCUMENT_TREE; persistent grants; managed folder initialization; SQLite index, visible-library rescan every 30 seconds, manual refresh, search and filter, unlink without deleting media. Supports SD-card folders where the provider grants access; Android may prohibit storage roots. Audio opened via indexed content URI or individual ACTION_OPEN_DOCUMENT uses native background playback, resume, audio focus, noisy-headphone pause, lock-screen/notification controls, 15s rewind/30s forward. Web audio is still a foreground-only separate player. Linked video/PDF/EPUB can open in a chosen external app, or be selected again in the integrated web reader. No JavaScript native bridge, Internet or broad filesystem permission. No automatic cross-provider rename recovery. Progress keyed by content URI. API 26+, target 35. Debug signature only; real SD-card, process lifecycle, lock-screen, storage permission and codec tests remain necessary. No iOS build.
+# Lisbook for Android — 1.0.0-rc.33
 
-## Runtime and signing gates
-CI adds Android 15 emulator instrumentation: real native WAV decoding, pause/resume, background progress, saved position. It does not substitute for a physical SD-card/lock-screen test or SAF picker/provider compatibility testing. Release-signing workflow only runs by manual dispatch on main; configure protected environment secrets locally in GitHub, not in chat: LISBOOK_KEYSTORE_BASE64, LISBOOK_STORE_PASSWORD, LISBOOK_KEY_ALIAS, LISBOOK_KEY_PASSWORD. Keep the original keystore offline. Never use the debug signing key for public updates.
+Development candidate; Android 8.0+ (API 26), target API 35. No iOS build.
 
-The native mini-player is available on both the main screen and the native library. Playback-state broadcasts are app-scoped and protected by a signature permission. Native file selection remains independent of the temporary web player.
+## Architecture and features
 
-## Mobile UI refresh
-Native Home dashboard, shared dark Quiet Knowledge theme, drawn vector navigation icons, compact media rows, collapsible storage management, filter chips and reusable now-playing card with progress. Android reader removes the duplicate website header/footer. This update preserves native SAF and audio service behavior, and does not introduce a JavaScript native bridge.
+Native Home, Library, Discover and audio player use local storage, a SQLite index, MediaPlayer/MediaSession foreground service, and app-scoped playback broadcasts protected by a signature permission. The bundled WebView provides the shared PDF/EPUB reader. No general-purpose JavaScript native bridge or broad filesystem permission.
 
-## RC4: optional online catalogue
-Internet permission is now present for native LibriVox HTTPS catalogue requests and bounded MP3 downloads. No network access from the bundled WebView; no automatic online queries. Downloaded chapters appear in Discover → Downloads and are opened with the existing background audio service. See docs/content-discovery.md. Previous statements about absence of Internet permission apply only to RC1–RC3.
+- Select managed or referenced folders using Android's Storage Access Framework (SAF). Persist authorized grants; rescan and filter indexed items; unlink without deleting source files. SD-card and provider compatibility varies.
+- Native audio supports background playback, resume, audio focus, noisy-headphone pause, notification and lock-screen controls, previous/next downloaded chapter and 15s/30s seek.
+- Optional LibriVox catalogue uses HTTPS, validated source URLs and bounded MP3 downloads. Downloaded files are app-private and removed on uninstall. Internet permission is required for optional online features.
+- Open linked PDF/EPUB internally using an ID-scoped reader endpoint for authorized roots (32 MiB PDF / 64 MiB EPUB). Unsupported files may need an external viewer; no arbitrary network navigation in the bundled reader.
+- Portrait uses bottom navigation. Landscape rail requires >=720dp width, >=400dp height and width > height. Application-owned dialogs and choices are styled; OS file and permission pickers remain native. No guarantee of desktop-identical layout.
+
+## Build a test APK
+
+Use JDK 17, Gradle 8.9, Android SDK platform 35 and build tools 35.0.0, plus Node.js/npm. From repository root:
+
+```sh
+npm ci --prefix desktop --ignore-scripts --omit=optional
+node scripts/build_web.cjs
+mkdir -p mobile/app/src/main/assets/web
+cp -r web-dist/. mobile/app/src/main/assets/web/
+gradle -p mobile --no-daemon assembleDebug
+```
+
+Output: mobile/app/build/outputs/apk/debug/app-debug.apk. CI provides a versioned APK, SHA256SUMS.txt and BUILD-INFO.txt. The debug signing key is not for public updates.
+
+## Acceptance and signing
+
+[Web and Android CI](../.github/workflows/web-mobile.yml) builds the APK and runs Android 15 emulator playback/persistence tests. Physical tests must cover phone/tablet orientations, SAF/SD card, screen lock, background audio, updates without loss of data, and offline reader annotations. The latest stable release is not yet approved.
+
+Release-signing workflow is manually dispatched on main. Configure protected GitHub environment secrets LISBOOK_KEYSTORE_BASE64, LISBOOK_STORE_PASSWORD, LISBOOK_KEY_ALIAS and LISBOOK_KEY_PASSWORD outside chat. Keep the original keystore securely offline; never publish it.
+
+See [user guide](../docs/user-guide.md), [content discovery history](../docs/content-discovery.md) and [release gates](../docs/phase-06-adaptive-premium-experience.md).

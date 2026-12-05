@@ -1,0 +1,34 @@
+# Changelog
+
+Changes are recorded by release candidate; entries describe implemented code, not proof of deployment or device acceptance. No stable 1.0.0 release has been published.
+
+## Unreleased — stabilization of 1.0.0-rc.33
+
+### Fixed
+- Restore five crc32fast references in Cargo.lock corrupted by a version substitution; retain locked Rust builds.
+- Match both PDF spread pages to the selected zoom mode; show format-specific reader settings.
+- Translate visible catalogue filters and labels into French while retaining provider filter values.
+
+### Verification
+- Add exact application-package version and Android artifact version checks, plus CRC dependency-name regression guard.
+- Prior reader/catalogue revision 5b97ad6 passed Web, Android build and Android runtime CI; Windows failed before native tests. Corrected revision requires its own successful checks.
+- Stable publication requires physical-device acceptance, integration and exact-commit CI evidence.
+
+## 1.0.0-rc.33
+- Compact catalogue detail, chapter position and reader footer; local Lucide icons and native vector navigation/playback icons.
+- Short viewport responsive coverage and shared interface polish.
+
+## 1.0.0-rc.30–rc.32
+- Integrated Android linked-document reading, landscape audio controls, cover thumbnails, pagination and orientation-aware navigation.
+- Shared reader/player polish, local cover persistence and application-owned dialogs/menus.
+- Compact catalogue actions and tablet landscape navigation rail.
+
+## 1.0.0-rc.24–rc.29
+- Adaptive layouts, editorial catalogue, local collections, reading workspace, theme preferences, annotation filtering and QA.
+- Offline shell identity, text scaling and responsive regression coverage.
+
+## Earlier candidates
+- Native Windows Tauri foundation, folder indexing, local-first library, Web/PWA and Android packaging.
+- Optional LibriVox discovery, playback and downloads; integrated PDF/EPUB reading and active reading tools.
+
+See [detailed development history](docs/phase-06-adaptive-premium-experience.md) and [content discovery history](docs/content-discovery.md) for more context and limitations.
