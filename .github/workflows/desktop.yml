@@ -1,7 +1,7 @@
 name: Desktop foundation
 on:
   push:
-    branches: [main, 'phase-4/**']
+    branches: [main, 'phase-4/**', 'phase-5/**']
   pull_request:
     branches: [main]
 permissions:
@@ -51,8 +51,14 @@ jobs:
       - name: Build unsigned NSIS release candidate installer
         shell: pwsh
         run: |
-          $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
-          if (!(Test-Path $nsis)) { throw 'NSIS is missing from the runner image' }
+          $candidates = @((Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'),(Join-Path $env:ProgramFiles 'NSIS\makensis.exe'))
+          $nsis = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$nsis) {
+            choco install nsis.install --version=3.12.0 --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'NSIS installation failed' }
+            $nsis = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (!$nsis) { throw 'NSIS executable not found' }
           & $nsis /VERSION
           Push-Location desktop/installer
           try { & $nsis lisbook.nsi; if ($LASTEXITCODE -ne 0) { throw 'NSIS build failed' } } finally { Pop-Location }

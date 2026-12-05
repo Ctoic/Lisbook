@@ -18,7 +18,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     const total=books.reduce((s,b)=>s+b.bytes,0);usage.textContent=(total/1000000).toFixed(2)+" MB stored in this library.";
     for(const book of shown){
       const card=node("article","","library-card");
-      const mark=node("div",book.title,"book-motif");mark.setAttribute("aria-hidden","true");card.append(mark);
+      const mark=node("div",book.title,"book-motif");mark.setAttribute("aria-hidden","true");store.localCover(mark,book);card.append(mark);
       card.append(node("h3",book.title),node("p",book.author||"Unknown author","muted"),node("p",(book.collection||"Uncategorized")+" · "+book.files.length+" track(s)"+(book.source?" · Downloaded":""),"micro"));
       const actions=node("div","","library-card-actions"),link=node("a","Open player ↗","action");
       link.href="player.html?book="+encodeURIComponent(book.id);actions.append(link);
