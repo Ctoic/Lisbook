@@ -98,16 +98,15 @@ final class UpdateCheck {
         }finally{if(c!=null)c.disconnect();if(!ok)file.delete();}
     }
 
-    static boolean supportsVerifiedUpdates(){return android.os.Build.VERSION.SDK_INT>=33&&BuildConfig.UPDATE_ROOT_HEX.matches("[a-f0-9]{64}")&&!BuildConfig.UPDATE_ROOT_HEX.matches("0{64}");}
+    static boolean supportsVerifiedUpdates(){return BuildConfig.UPDATE_ROOT_HEX.matches("[a-f0-9]{64}")&&!BuildConfig.UPDATE_ROOT_HEX.matches("0{64}");}
     static byte[] unhex(String s){
         if(s.length()%2!=0||!s.matches("[a-fA-F0-9]*"))throw new IllegalArgumentException("Invalid hex");
         byte[] b=new byte[s.length()/2];for(int i=0;i<b.length;i++)b[i]=(byte)Integer.parseInt(s.substring(i*2,i*2+2),16);return b;
     }
     static boolean verifyEd25519(byte[] key,byte[] data,byte[] sig)throws Exception{
         if(key.length!=32||sig.length!=64)return false;
-        byte[] der=new byte[44];System.arraycopy(unhex("302a300506032b6570032100"),0,der,0,12);System.arraycopy(key,0,der,12,32);
-        java.security.PublicKey publicKey=java.security.KeyFactory.getInstance("Ed25519").generatePublic(new java.security.spec.X509EncodedKeySpec(der));
-        java.security.Signature verifier=java.security.Signature.getInstance("Ed25519");verifier.initVerify(publicKey);verifier.update(data);return verifier.verify(sig);
+        try{new com.google.crypto.tink.subtle.Ed25519Verify(key).verify(sig,data);return true;}
+        catch(java.security.GeneralSecurityException e){return false;}
     }
     static byte[] smallAsset(String tag,String name,int max)throws Exception{
         if(!tag.matches("v"+STABLE)||!("release-manifest.json".equals(name)||"release-manifest.sig".equals(name)))throw new java.io.IOException("Metadata path invalid");

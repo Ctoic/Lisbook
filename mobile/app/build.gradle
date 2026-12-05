@@ -32,3 +32,6 @@ android {
         }
     }
 }
+
+// Explicit provider for public Ed25519 verification; no AndroidKeyStore key import.
+dependencies { implementation "com.google.crypto.tink:tink-android:1.24.0" }
