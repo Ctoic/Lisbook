@@ -5,6 +5,9 @@ Changes are recorded by release candidate; entries describe implemented code, no
 ## Unreleased — stabilization of 1.0.0-rc.33
 
 ### Fixed
+- Reconstruct the desktop audit after a Python syntax error, preserving locked dependency checks.
+- Replace catalogue download confirmation with an accessible application dialog; test cancel and confirm flows.
+- Translate catalogue status messages and handle cover-download errors within transfer cleanup.
 - Restore five crc32fast references in Cargo.lock corrupted by a version substitution; retain locked Rust builds.
 - Match both PDF spread pages to the selected zoom mode; show format-specific reader settings.
 - Translate visible catalogue filters and labels into French while retaining provider filter values.
