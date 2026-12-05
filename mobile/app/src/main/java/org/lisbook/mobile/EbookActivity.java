@@ -10,12 +10,12 @@ import java.util.concurrent.*;
 
 public final class EbookActivity extends Activity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
-    private MobileUi ui;private LinearLayout results;private EditText search;private Spinner source,language;private TextView status;private ProgressBar progress;private Button go,prev,next;private boolean busy,dead;private int page=1;private String query="",lang="";private boolean archive=false;
+    private MobileUi ui;private LinearLayout results;private EditText search;private MobileUi.Choice source,language;private TextView status;private ProgressBar progress;private Button go,prev,next;private boolean busy,dead;private int page=1;private String query="",lang="";private boolean archive=false;
     @Override public void onCreate(Bundle state){super.onCreate(state);ui=new MobileUi(this);LinearLayout shell=ui.column();shell.setBackgroundColor(MobileUi.BG);setContentView(shell);ui.systemInsets(shell);
         ScrollView scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout body=ui.column();ui.pad(body,16,14,16,24);ui.content(scroll,body);
         EditorialUi visual=new EditorialUi(this,ui);LinearLayout brand=visual.brand();brand.addView(ui.iconAction("download","Téléchargements",false,()->startActivity(new Intent(this,DownloadsActivity.class))));body.addView(brand);ui.add(body,ui.text("EXPLORER LES CATALOGUES",10,MobileUi.ACCENT,true),14);ui.add(body,ui.heading("Découvrir",29),5);LinearLayout tabs=ui.row();ui.weight(tabs,ui.button("Audio",false,this::finish),0);ui.weight(tabs,ui.button("PDF / EPUB",true,()->{}),8);ui.add(body,tabs,12);
-        source=new Spinner(this);source.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Project Gutenberg · EPUB","Internet Archive · PDF / EPUB"}));ui.add(body,source,12);
-        language=new Spinner(this);language.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Toutes les langues","Anglais","Français"}));ui.add(body,language,8);
+        source=ui.new Choice("Catalogue",new String[]{"Project Gutenberg · EPUB","Internet Archive · PDF / EPUB"});ui.add(body,source,12);
+        language=ui.new Choice("Langue",new String[]{"Toutes les langues","Anglais","Français"});ui.add(body,language,8);
         search=new EditText(this);search.setSingleLine(true);search.setHint("Titre ou auteur");search.setBackground(ui.shape(MobileUi.ELEVATED,14,MobileUi.LINE));ui.pad(search,12,12,12,12);search.setTextColor(MobileUi.INK);search.setHintTextColor(MobileUi.MUTED);ui.add(body,search,8);
         go=ui.button("Rechercher",true,()->{page=1;query=search.getText().toString().trim();if(query.length()>100){status.setText("Search is too long");return;}archive=source.getSelectedItemPosition()==1;lang=language.getSelectedItemPosition()==1?"en":language.getSelectedItemPosition()==2?"fr":"";load();});ui.add(body,go,8);
         status=ui.text("Choose a catalogue. Check copyright in your country.",13,MobileUi.MUTED,false);ui.add(body,status,12);

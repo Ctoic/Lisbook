@@ -16,14 +16,16 @@ final class MobileUi {
     static final int BG=0xff080f0b,SURFACE=0xff111c14,ELEVATED=0xff18231b,INK=0xfff3f5ee,MUTED=0xffb2beb5,ACCENT=0xff91df36,SOFT=0xff1b3318,LINE=0xff29382c,DARK=0xff10200c;
     private final Context c;
     private LinearLayout mountedRoot,mountedBody;
-    static boolean railFor(int width,int height){return width>=600&&height>=400;}
+    static boolean railFor(int width,int height){return width>=720&&height>=400&&width>height;}
     boolean rail(){android.content.res.Configuration cfg=c.getResources().getConfiguration();return mountedRoot!=null&&railFor(cfg.screenWidthDp,cfg.screenHeightDp);}
     void mountShell(android.app.Activity activity,LinearLayout body){mountedBody=body;mountedRoot=row();mountedRoot.setGravity(Gravity.TOP);mountedRoot.setBackgroundColor(BG);mountedRoot.addView(body,new LinearLayout.LayoutParams(0,-1,1));activity.setContentView(mountedRoot);}
     void placeNav(LinearLayout body,LinearLayout previous,LinearLayout next){if(previous!=null&&previous.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)previous.getParent()).removeView(previous);if(rail()&&mountedRoot!=null){mountedRoot.addView(next,0,new LinearLayout.LayoutParams(dp(88),-1));}else body.addView(next,new LinearLayout.LayoutParams(-1,-2));}
     MobileUi(Context context){c=context;}
-    static int contentWidth(int widthDp){return Math.min(widthDp,920);}
-    int contentWidth(){android.content.res.Configuration config=c.getResources().getConfiguration();return contentWidth(Math.max(0,Math.min(config.screenWidthDp,Math.round(c.getResources().getDisplayMetrics().widthPixels/c.getResources().getDisplayMetrics().density))-(rail()?88:0)));}
-    boolean wide(){return contentWidth()>=840;}
+    static int contentWidth(int widthDp){return Math.min(widthDp,1280);}
+    static int contentLimit(int width,int height){return railFor(width,height)?1280:720;}
+    private int contentLimit(){android.content.res.Configuration cfg=c.getResources().getConfiguration();return contentLimit(cfg.screenWidthDp,cfg.screenHeightDp);}
+    int contentWidth(){android.content.res.Configuration config=c.getResources().getConfiguration();return Math.min(contentLimit(),Math.max(0,Math.min(config.screenWidthDp,Math.round(c.getResources().getDisplayMetrics().widthPixels/c.getResources().getDisplayMetrics().density))-(rail()?88:0)));}
+    boolean wide(){android.content.res.Configuration cfg=c.getResources().getConfiguration();return railFor(cfg.screenWidthDp,cfg.screenHeightDp)&&contentWidth()>=700;}
     static int boundedWidth(int available,int maximum){return Math.max(0,Math.min(available,maximum));}
     void content(ScrollView scroll,LinearLayout body){
         // ScrollView must never receive a fixed-width direct child. Use its actual measure spec.
@@ -31,7 +33,7 @@ final class MobileUi {
             @Override protected void onMeasure(int widthSpec,int heightSpec){
                 int width=MeasureSpec.getSize(widthSpec);
                 FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)body.getLayoutParams();
-                lp.width=MeasureSpec.getMode(widthSpec)==MeasureSpec.UNSPECIFIED?LayoutParams.MATCH_PARENT:boundedWidth(width,dp(920));
+                lp.width=MeasureSpec.getMode(widthSpec)==MeasureSpec.UNSPECIFIED?LayoutParams.MATCH_PARENT:boundedWidth(width,dp(contentLimit()));
                 super.onMeasure(widthSpec,heightSpec);
             }
         };
@@ -75,6 +77,15 @@ final class MobileUi {
             TextView caption=text(captions[i],11,selected?ACCENT:MUTED,selected);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);cp.topMargin=dp(3);tab.addView(caption,cp);tab.setContentDescription(label+(selected?", selected":""));tab.setSelected(selected);tab.setFocusable(true);tab.setOnClickListener(v->select.accept(label));if(side){tab.setMinimumHeight(dp(72));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);bar.addView(tab,lp);}else bar.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
         }
         return bar;
+    }
+    /** Lisbook-owned dropdown: no Spinner popup or platform AlertDialog. */
+    final class Choice extends TextView {
+        private final String title;private final String[] options;private int selected;private Runnable changed;
+        Choice(String title,String[] options){super(c);this.title=title;this.options=options.clone();setTextSize(14);setTextColor(INK);setGravity(Gravity.CENTER_VERTICAL);setMinimumHeight(dp(48));pad(this,12,8,12,8);setBackground(ripple(ELEVATED,12,LINE));setFocusable(true);setMaxLines(1);setEllipsize(TextUtils.TruncateAt.END);refresh();setOnClickListener(v->new LisbookDialog.Builder(c).setTitle(title).setItems(this.options,(d,i)->{selected=i;refresh();if(changed!=null)changed.run();}).setNegativeButton("Fermer",null).show());}
+        private void refresh(){setText(options[selected]+"  ▾");setContentDescription(title+" : "+options[selected]);}
+        int getSelectedItemPosition(){return selected;}
+        void onChange(Runnable action){changed=action;}
+        @Override public void setEnabled(boolean enabled){super.setEnabled(enabled);setAlpha(enabled?1f:.5f);}
     }
     void systemInsets(View root){
         if(root==mountedBody&&mountedRoot!=null)root=mountedRoot;
