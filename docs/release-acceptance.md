@@ -90,3 +90,5 @@ A later CI run of the otherwise green RC34 intermittently lost the selection/edi
 ## Real Android upgrade regression gate
 
 CI builds a disposable APK with a genuinely increased versionCode and the same local CI signing certificate, then a copy re-signed with a different disposable key. On an Android 15 emulator, the mismatched signer must fail, the legitimate upgrade must succeed while retaining a private data marker, and installing the older APK without downgrade permission must fail. Fixtures are never published or included in a distribution artifact. This tests Android package-manager behavior, not production signing, a complete library migration, or a physical device. Only mark PASS once the exact commit's runtime job succeeds.
+
+The local maintainer helper `scripts/prepare_update_public_key.py` derives only the public trust-anchor files from an existing offline Ed25519 private PEM, refuses overwriting and rejects unreviewed key rotation. CI tests use ephemeral keys. The production identity ceremony remains an owner action; a blank anchor is an intentional fail-closed condition.

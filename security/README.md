@@ -24,3 +24,7 @@ The `tuf-renewal.yml` workflow runs every six hours on main only when repository
 ## First persistent Android signing identity
 
 The previously distributed debug builds may use different disposable runner certificates. A new maintainer keystore cannot update those installations unless it contains their exact signing key; never attempt to bypass Android package-manager checks. Preserve user media and export notes where possible, and verify migration on a disposable device. If private debug data cannot be exported by the installed version, treat it as a migration blocker; do not instruct users to uninstall blindly. Once the authorized persistent signer is selected, keep it stable across beta and stable releases. The new runtime CI fixtures test real increasing versionCode, same-signer upgrade, different-signer rejection, and downgrade rejection without using production secrets.
+
+### Local public-key preparation
+
+Use `python scripts/prepare_update_public_key.py PATH_TO_PRIVATE_PEM NEW_REVIEW_DIRECTORY` on the owner's machine. Both paths must be outside the checkout; the output directory must not already exist. This derives only the two public files, checks Ed25519 format and rejects changing an already pinned key. Review the public files before committing them; never upload the private PEM here. Configure the private signing material through protected GitHub environments, not by sending it in chat. The script does not generate or install production keys, recover an old Android debug key, or authorize publication.
