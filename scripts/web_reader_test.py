@@ -3,7 +3,7 @@ from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from functools import partial
 from threading import Thread
-import tempfile,zipfile,subprocess
+import tempfile,zipfile,subprocess,base64
 from playwright.sync_api import sync_playwright,expect
 from native_smoke import pdf
 from synthetic_video import video
@@ -15,9 +15,16 @@ try:
         root=Path(t);pdf(root/"test.pdf");video(root/"test.webm")
         with zipfile.ZipFile(root/"test.epub","w",compression=zipfile.ZIP_DEFLATED) as z:
             z.writestr("META-INF/container.xml","<container><rootfile full-path='OPS/book.opf'/></container>")
-            z.writestr("OPS/book.opf","<package><manifest><item id='one' href='one.xhtml' media-type='application/xhtml+xml'/><item id='two' href='two.xhtml' media-type='application/xhtml+xml'/></manifest><spine><itemref idref='one'/><itemref idref='two'/></spine></package>")
-            z.writestr("OPS/one.xhtml","<html><body><h1>First chapter</h1><p>Local <em>knowledge</em>.</p><script>throw Error('active content')</script></body></html>")
-            z.writestr("OPS/two.xhtml","<html><body><h1>Second chapter</h1><p>Read offline.</p></body></html>")
+            z.writestr("OPS/book.opf","<package><manifest><item id='one' href='one.xhtml' media-type='application/xhtml+xml'/><item id='two' href='two.xhtml' media-type='application/xhtml+xml'/><item id='nav' href='nav.xhtml' media-type='application/xhtml+xml' properties='nav'/></manifest><spine><itemref idref='one'/><itemref idref='two'/></spine></package>")
+            z.writestr("OPS/one.xhtml","<html><body><h1>First chapter</h1><p>Local <em>knowledge</em>.</p><img src='art.png' alt='Local illustration'/><p id='after'>After illustration: <strong>repeat</strong> repeat. <a href='two.xhtml#target'>Jump inside</a></p><img src='https://invalid.example/remote.png'/><script>throw Error('active content')</script></body></html>")
+            z.writestr("OPS/two.xhtml","<html><body><h1>Second chapter</h1><p id='target'>Read offline.</p></body></html>")
+            z.writestr("OPS/nav.xhtml","<html><body><nav><ol><li><a href='one.xhtml'>First chapter</a><ol><li><a href='one.xhtml#after'>After illustration</a></li></ol></li><li><a href='two.xhtml#target'>Second chapter</a></li></ol></nav></body></html>")
+            z.writestr("OPS/art.png",base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0ioAAAAASUVORK5CYII="))
+        with zipfile.ZipFile(root/"legacy.epub","w",compression=zipfile.ZIP_DEFLATED) as z:
+            z.writestr("META-INF/container.xml","<container><rootfile full-path='OPS/book.opf'/></container>")
+            z.writestr("OPS/book.opf","<package><manifest><item id='a' href='a.xhtml' media-type='application/xhtml+xml'/><item id='ncx' href='toc.ncx' media-type='application/x-dtbncx+xml'/></manifest><spine toc='ncx'><itemref idref='a'/></spine></package>")
+            z.writestr("OPS/a.xhtml","<html><body><h1>Legacy</h1><p id='spot'>NCX section</p></body></html>")
+            z.writestr("OPS/toc.ncx","<ncx><navMap><navPoint><navLabel><text>Legacy contents</text></navLabel><content src='a.xhtml#spot'/></navPoint></navMap></ncx>")
         base=f"http://127.0.0.1:{server.server_port}"
         browser=p.chromium.launch();context=browser.new_context(viewport={"width":360,"height":800})
         page=context.new_page();external=[];errors=[]
@@ -44,6 +51,10 @@ try:
         expect(page.locator("#chapter-text")).to_contain_text("Local knowledge.")
         expect(page.locator("#chapter-text")).not_to_contain_text("active content")
         expect(page.locator("#chapter-text em")).to_have_text("knowledge")
+        expect(page.locator("#chapter-text strong")).to_have_text("repeat")
+        assert page.locator("#chapter-text [data-anchor=after]").count()==1
+        expect(page.locator("#chapter-text img")).to_have_count(1)
+        assert page.locator("#chapter-text img").evaluate("(e)=>e.nextSibling===null && e.parentElement.nextSibling!==null")
         page.locator("#reader-settings-toggle").click()
         for theme in ["light","paper","dark"]:
             page.locator("#reader-theme").select_option(theme)
@@ -52,6 +63,7 @@ try:
         page.locator("#reader-settings-toggle").click()
         page.locator("#reader-toc-toggle").click()
         expect(page.locator("#reader-toc-list")).to_contain_text("Second chapter")
+        expect(page.locator("#reader-toc-list [data-depth='1']")).to_have_text("After illustration")
         page.locator("#reader-toc-toggle").click()
         page.locator("#reader-search-toggle").click()
         page.locator("#reader-search-query").fill("Read offline")
@@ -83,6 +95,11 @@ try:
         expect(page.locator("#reader-bookmark")).to_have_attribute("aria-pressed","true")
         assert "EPUB note" in page.locator("#reader-notes-export").input_value()
         print("Offline PDF extracted-text annotations, EPUB highlights, bookmarks and reopen persistence passed")
+        page.locator("#reader-file").set_input_files(str(root/"legacy.epub"))
+        expect(page.locator("#chapter-title")).to_have_text("Legacy")
+        page.locator("#reader-toc-toggle").click()
+        expect(page.locator("#reader-toc-list")).to_contain_text("Legacy contents")
+        page.locator("#reader-toc-toggle").click()
         page.locator("#reader-file").set_input_files(str(root/"test.webm"))
         media=page.locator("#reader-video")
         expect(media).to_be_visible()
