@@ -118,6 +118,8 @@ jobs:
             python3 -c 'import pathlib; assert pathlib.Path("mobile-ui-review/mobile-library.png").read_bytes().startswith(bytes([137,80,78,71]))'
             adb exec-out run-as org.lisbook.mobile cat cache/mobile-discover.png > mobile-ui-review/mobile-discover.png
             python3 -c 'import pathlib; assert pathlib.Path("mobile-ui-review/mobile-discover.png").read_bytes().startswith(bytes([137,80,78,71]))'
+            adb exec-out run-as org.lisbook.mobile cat cache/mobile-full-player.png > mobile-ui-review/mobile-full-player.png
+            python3 -c 'import pathlib; assert pathlib.Path("mobile-ui-review/mobile-full-player.png").read_bytes().startswith(bytes([137,80,78,71]))'
             adb exec-out run-as org.lisbook.mobile cat cache/mobile-now-playing.png > mobile-ui-review/mobile-now-playing.png
             python3 -c 'import pathlib; assert pathlib.Path("mobile-ui-review/mobile-now-playing.png").read_bytes().startswith(bytes([137,80,78,71]))'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

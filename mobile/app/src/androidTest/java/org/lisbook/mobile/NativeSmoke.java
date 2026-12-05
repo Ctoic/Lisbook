@@ -87,7 +87,7 @@ public final class NativeSmoke extends Instrumentation {
             int paused=latest.get().getIntExtra("position",0);
             require(paused>0,"nonzero resume position");
             require(AudioService.validSpeed(1.25f)&&!AudioService.validSpeed(Float.NaN),"speed allowlist");
-            Activity playerScreen=startActivitySync(new Intent(c,PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(playerScreen,"Now playing");visibleText(playerScreen,"Sleep timer");capture(c,"mobile-full-player");runOnMainSync(playerScreen::finish);waitForIdleSync();
+            Activity playerScreen=startActivitySync(new Intent(c,PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(playerScreen,"Now playing");visibleText(playerScreen,"Sleep timer");Thread.sleep(350);capture(c,"mobile-full-player");runOnMainSync(playerScreen::finish);waitForIdleSync();
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.SPEED).putExtra("speed",1.25f)));
             waitFor(()->latest.get()!=null&&latest.get().getFloatExtra("speed",0)==1.25f&&"Paused".equals(latest.get().getStringExtra("state")),"speed change while paused");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.TIMER).putExtra("minutes",15)));

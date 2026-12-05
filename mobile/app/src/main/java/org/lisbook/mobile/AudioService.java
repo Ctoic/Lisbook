@@ -22,7 +22,7 @@ public final class AudioService extends Service {
     private String title="Lisbook",bookId="",coverUrl="";private float speed=1f;private long sleepDeadline=0;private final Runnable sleep=()->{sleepDeadline=0;pause(false);publish(true);};
     private boolean ready=false,foreground=false,focusHeld=false,resumeOnGain=false;
     private String state="Stopped";
-    private final Runnable tick=new Runnable(){public void run(){if(ready){save();publish(false);}handler.postDelayed(this,2000);}};
+    private final Runnable tick=new Runnable(){public void run(){if(sleepDeadline>0&&SystemClock.elapsedRealtime()>=sleepDeadline){handler.removeCallbacks(sleep);sleep.run();}if(ready){save();publish(false);}handler.postDelayed(this,2000);}};
     private final BroadcastReceiver noisy=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){pause(false);}};
     @Override public void onCreate(){
         super.onCreate();speed=getSharedPreferences("audio-settings",MODE_PRIVATE).getFloat("speed",1f);if(!validSpeed(speed))speed=1f;

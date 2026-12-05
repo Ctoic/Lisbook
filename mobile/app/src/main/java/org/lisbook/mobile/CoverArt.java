@@ -62,13 +62,13 @@ final class CoverArt {
         if(!DownloadStore.valid(id))return;Bitmap b=read(cached(c,id));if(b!=null)try{write(saved(c,id),b);}catch(IOException ignored){}finally{b.recycle();}
     }
     static void bind(Context context,ImageView image,String id,String url,boolean network){
-        if(!DownloadStore.valid(id))return;Context c=context.getApplicationContext();
+        if(!DownloadStore.valid(id))return;Context c=context.getApplicationContext();final Object request=new Object();image.setTag(request);
         java.lang.ref.WeakReference<ImageView> target=new java.lang.ref.WeakReference<>(image);
         IO.execute(()->{Bitmap b=read(saved(c,id));if(b==null)b=read(cached(c,id));
             if(b==null&&network&&!url.isEmpty())try{b=fetch(url);if(b!=null){File f=cached(c,id);write(f,b);trim(f.getParentFile());}}catch(Exception ignored){}
             if(b==null)return;
             if(new File(new DownloadStore(c).root(),id).isDirectory())try{write(saved(c,id),b);}catch(Exception ignored){}
-            ImageView view=target.get();if(view==null){b.recycle();return;}final Bitmap result=b;view.post(()->{ImageView v=target.get();if(v!=null){v.setImageBitmap(result);v.setScaleType(ImageView.ScaleType.FIT_CENTER);}});
+            ImageView view=target.get();if(view==null){b.recycle();return;}final Bitmap result=b;view.post(()->{ImageView v=target.get();if(v!=null&&v.getTag()==request){v.setImageBitmap(result);v.setScaleType(ImageView.ScaleType.FIT_CENTER);}else result.recycle();});
         });
     }
 }
