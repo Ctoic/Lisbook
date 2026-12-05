@@ -18,7 +18,7 @@ public final class LibraryActivity extends Activity {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final int bg=Color.rgb(16,21,19),surface=Color.rgb(25,33,29),ink=Color.rgb(243,245,238),accent=Color.rgb(143,209,79);
     private LibraryStore store;
-    private LinearLayout rootPanel,itemPanel;
+    private LinearLayout rootPanel,itemPanel,offlinePanel;private ReadingState reading;private DownloadStore downloads;private boolean favoritesOnly=false,offlineOnly=false;private final Set<String> expanded=new HashSet<>();
     private TextView status, countLabel;
     private MobileUi ui;
     private MobileUi.MiniPlayer mini;
@@ -33,6 +33,7 @@ public final class LibraryActivity extends Activity {
     private int page=0;
     private boolean busy=false,destroyed=false,visible=false;
     private final Runnable periodic=new Runnable(){public void run(){if(visible&&!busy)reload(true);if(visible)handler.postDelayed(this,30000);}};
+    private final Runnable offlineRefresh=new Runnable(){public void run(){if(visible&&offlinePanel!=null&&search!=null){renderOffline(search.getText().toString().toLowerCase(Locale.ROOT).trim());handler.postDelayed(this,3000);}}};
     private final BroadcastReceiver updates=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
         mini.update(i);
     }};
@@ -46,7 +47,7 @@ public final class LibraryActivity extends Activity {
     private LinearLayout outer,nav;
     private void rebuildNav(){if(nav!=null)outer.removeView(nav);nav=ui.nav(activeTab,this::switchTab);outer.addView(nav);}
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);store=new LibraryStore(this);ui=new MobileUi(this);
+        super.onCreate(state);store=new LibraryStore(this);ui=new MobileUi(this);reading=new ReadingState(this);downloads=new DownloadStore(this);offlineOnly=getIntent().getBooleanExtra("offline",false);favoritesOnly=getIntent().getBooleanExtra("favorites",false);
         activeTab=getIntent().getStringExtra("tab");kindFilter="Listen".equals(activeTab)?"audio":"all";activeTab="Library";
         if(state!=null){activeTab=state.getString("tab",activeTab);kindFilter=state.getString("kind",kindFilter);openedPicker=state.getBoolean("openedPicker");}
         outer=ui.column();outer.setBackgroundColor(MobileUi.BG);setContentView(outer);ui.systemInsets(outer);
@@ -55,7 +56,7 @@ public final class LibraryActivity extends Activity {
         LinearLayout heading=ui.row();heading.addView(ui.tileIcon("library",MobileUi.ACCENT,40));LinearLayout labels=ui.column();ui.pad(labels,12,0,0,0);labels.addView(ui.text("YOUR KNOWLEDGE SPACE",10,MobileUi.ACCENT,true));ui.add(labels,ui.heading("My library",28),5);heading.addView(labels,new LinearLayout.LayoutParams(0,-2,1));body.addView(heading);
         ui.add(body,ui.text("Your files, organized and ready whenever you are.",14,MobileUi.MUTED,false),12);
         ui.add(body,ui.button("Open audio file",true,()->pick(AUDIO)),18);
-        ui.add(body,ui.button("Downloaded audiobooks",false,()->startActivity(new Intent(this,DiscoverActivity.class).putExtra("downloads",true))),8);
+        LinearLayout views=ui.row();ui.weight(views,ui.button("All files",!offlineOnly&&!favoritesOnly,()->{offlineOnly=false;favoritesOnly=false;render();}),0);ui.weight(views,ui.button("Offline",offlineOnly,()->{offlineOnly=true;favoritesOnly=false;kindFilter="all";paintChips();render();}),6);ui.weight(views,ui.button("Favorites",favoritesOnly,()->{favoritesOnly=true;offlineOnly=false;kindFilter="all";paintChips();render();}),6);ui.add(body,views,8);
         locationSection=ui.column();locationSection.setBackground(ui.shape(MobileUi.SURFACE,18,MobileUi.LINE));ui.pad(locationSection,14,12,14,14);
         LinearLayout storageHeader=ui.row();storageHeader.addView(ui.icon("folder",MobileUi.ACCENT,22));TextView storageTitle=ui.heading("Storage locations",15);ui.pad(storageTitle,10,0,0,0);storageHeader.addView(storageTitle,new LinearLayout.LayoutParams(0,-2,1));Button manage=button("Manage",()->{boolean show=rootPanel.getVisibility()!=View.VISIBLE;rootPanel.setVisibility(show?View.VISIBLE:View.GONE);});storageHeader.addView(manage,new LinearLayout.LayoutParams(-2,ui.dp(48)));locationSection.addView(storageHeader);
         rootPanel=ui.column();rootPanel.setVisibility(View.GONE);locationSection.addView(rootPanel);
@@ -65,7 +66,7 @@ public final class LibraryActivity extends Activity {
         HorizontalScrollView filterScroll=new HorizontalScrollView(this);filterScroll.setHorizontalScrollBarEnabled(false);chips=ui.row();filterScroll.addView(chips);ui.add(body,filterScroll,12);paintChips();
         countLabel=ui.text("",12,MobileUi.MUTED,false);ui.add(body,countLabel,16);
         status=ui.text("Loading your library…",12,MobileUi.MUTED,false);ui.add(body,status,6);
-        itemPanel=ui.column();ui.add(body,itemPanel,8);
+        offlinePanel=ui.column();ui.add(body,offlinePanel,8);itemPanel=ui.column();ui.add(body,itemPanel,8);
         previous=button("Previous",()->{page--;render();});next=button("Next",()->{page++;render();});pair(body,previous,next);
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){page=0;render();}public void afterTextChanged(Editable e){}});
         mini=ui.new MiniPlayer(this::control);outer.addView(mini);rebuildNav();
@@ -134,14 +135,43 @@ public final class LibraryActivity extends Activity {
                 busy=false;refresh.setEnabled(true);status.setText(errors>0?errors+" scan errors · previous index retained":"Folders up to date");render();});
         });
     }
+    private void renderOffline(String q){
+        offlinePanel.removeAllViews();
+        if(!kindFilter.equals("all")&&!kindFilter.equals("audio"))return;
+        Map<String,List<org.json.JSONObject>> groups=new LinkedHashMap<>();
+        for(org.json.JSONObject item:downloads.list()){
+            String id=item.optString("book");
+            if(favoritesOnly&&!reading.favorite("book:"+id))continue;
+            groups.computeIfAbsent(id,k->new ArrayList<>()).add(item);
+        }
+        int visibleGroups=0;
+        for(Map.Entry<String,List<org.json.JSONObject>> group:groups.entrySet()){
+            String id=group.getKey();List<org.json.JSONObject> entries=group.getValue();org.json.JSONObject first=entries.get(0);
+            String title=first.optString("bookTitle");String author=first.optString("author");
+            boolean matches=(title+" "+author).toLowerCase(Locale.ROOT).contains(q);
+            if(!matches)for(org.json.JSONObject item:entries)if(item.optString("title").toLowerCase(Locale.ROOT).contains(q)){matches=true;break;}
+            if(!matches)continue;visibleGroups++;
+            LinearLayout box=ui.column();ui.pad(box,12,10,12,10);box.setBackground(ui.shape(MobileUi.SURFACE,14,MobileUi.LINE));
+            LinearLayout top=ui.row();top.addView(ui.tileIcon("audio",MobileUi.ACCENT,40));LinearLayout labels=ui.column();ui.pad(labels,10,0,6,0);TextView titleView=ui.heading(title,16);titleView.setMaxLines(2);labels.addView(titleView);ui.add(labels,text(entries.size()+" offline chapter(s)",12),5);top.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+            top.addView(ui.iconAction("heart",(reading.favorite("book:"+id)?"Remove favorite ":"Add favorite ")+title,reading.favorite("book:"+id),()->{reading.toggle("book:"+id);render();}));
+            box.addView(top);ui.add(box,ui.button(expanded.contains(id)?"Hide chapters":"Chapters",false,()->{if(!expanded.remove(id))expanded.add(id);render();}),6);
+            if(expanded.contains(id))for(org.json.JSONObject item:entries){
+                String number=item.optString("number"),name=item.optString("title");LinearLayout line=ui.row();TextView label=ui.heading(number+". "+name,14);label.setMaxLines(2);line.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+                line.addView(ui.iconAction("play","Play offline "+name,true,()->play(downloads.uri(id,number),title+" · "+name)));
+                line.addView(ui.iconAction("trash","Remove download "+name,false,()->new AlertDialog.Builder(this).setTitle("Remove chapter?").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{try{downloads.remove(id,number);render();}catch(Exception e){status.setText("Unable to remove download");}}).show()));ui.add(box,line,6);
+            }
+            ui.add(offlinePanel,box,8);
+        }
+        if(visibleGroups==0&&offlineOnly)ui.add(offlinePanel,text("No saved audiobooks. Download chapters in Discover.",14),8);
+    }
     private void render(){
         if(itemPanel==null||search==null||previous==null)return;
         String q=search.getText().toString().toLowerCase(Locale.ROOT).trim();
         List<LibraryStore.Item> shown=new ArrayList<>();
-        for(LibraryStore.Item item:items)if((kindFilter.equals("all")||kindFilter.equals(item.kind))&&item.name.toLowerCase(Locale.ROOT).contains(q))shown.add(item);
+        renderOffline(q);for(LibraryStore.Item item:items)if(!offlineOnly&&(!favoritesOnly||reading.favorite(item.uri))&&(kindFilter.equals("all")||kindFilter.equals(item.kind))&&item.name.toLowerCase(Locale.ROOT).contains(q))shown.add(item);
         page=Math.max(0,Math.min(page,Math.max(0,(shown.size()-1)/25)));itemPanel.removeAllViews();
-        countLabel.setText(shown.size()+" "+(shown.size()==1?"file":"files")+(shown.size()>25?" · page "+(page+1):""));
-        if(shown.isEmpty()){
+        countLabel.setText((offlineOnly?"Offline audiobooks":shown.size()+" local "+(shown.size()==1?"file":"files"))+(shown.size()>25?" · page "+(page+1):""));
+        if(shown.isEmpty()&&!offlineOnly&&offlinePanel.getChildCount()==0){
             LinearLayout empty=ui.column();empty.setGravity(Gravity.CENTER_HORIZONTAL);ui.pad(empty,18,24,18,24);empty.setBackground(ui.shape(MobileUi.SURFACE,18,MobileUi.LINE));empty.addView(ui.tileIcon("library",MobileUi.ACCENT,52));TextView title=ui.heading(items.isEmpty()?"Make it yours":"No matching files",18);title.setGravity(Gravity.CENTER);ui.add(empty,title,16);TextView hint=text(items.isEmpty()?"Find free audiobooks, link a folder or open a local file.":"Try another search or media type.",14);hint.setGravity(Gravity.CENTER);ui.add(empty,hint,8);if(items.isEmpty()){ui.add(empty,ui.button("Find free audiobooks",true,()->startActivity(new Intent(this,DiscoverActivity.class))),16);ui.add(empty,ui.button("Link a folder",false,()->pick(REFERENCED)),8);}ui.add(itemPanel,empty,8);
         }
         for(int i=page*25;i<Math.min(shown.size(),(page+1)*25);i++){
@@ -149,13 +179,13 @@ public final class LibraryActivity extends Activity {
             LinearLayout row=ui.row();ui.pad(row,12,12,12,12);row.setMinimumHeight(ui.dp(76));row.setBackground(ui.ripple(MobileUi.SURFACE,16,MobileUi.LINE));
             row.addView(ui.tileIcon(item.kind.equals("epub")?"book":item.kind,available?MobileUi.ACCENT:MobileUi.MUTED,44));
             LinearLayout labels=ui.column();ui.pad(labels,12,0,8,0);TextView name=ui.heading(item.name,15);name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);labels.addView(name);
-            ui.add(labels,text(item.kind.toUpperCase(Locale.ROOT)+(available?" · On device":" · Unavailable"),12),5);row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));row.addView(ui.icon("chevron",MobileUi.MUTED,20));
-            row.setContentDescription(item.name+", "+item.kind+(available?", open":", unavailable"));row.setEnabled(available);row.setFocusable(available);if(available)row.setOnClickListener(v->open(item));else row.setAlpha(.6f);ui.add(itemPanel,row,8);
+            ui.add(labels,text(item.kind.toUpperCase(Locale.ROOT)+(available?" · On device":" · Unavailable"),12),5);row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));row.addView(ui.iconAction("heart",(reading.favorite(item.uri)?"Remove favorite ":"Add favorite ")+item.name,reading.favorite(item.uri),()->{reading.toggle(item.uri);render();}));
+            row.setContentDescription(item.name+", "+item.kind+(available?", open":", unavailable"));row.setEnabled(true);row.setFocusable(available);if(available)row.setOnClickListener(v->open(item));else row.setAlpha(.6f);ui.add(itemPanel,row,8);
         }
         previous.setVisibility(shown.size()>25?View.VISIBLE:View.GONE);next.setVisibility(shown.size()>25?View.VISIBLE:View.GONE);
         previous.setEnabled(page>0);next.setEnabled((page+1)*25<shown.size());
     }
-    @Override protected void onStart(){super.onStart();visible=true;IntentFilter f=new IntentFilter(AudioService.STATE);if(Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f,AudioService.STATE_PERMISSION,null);reload(true);control(AudioService.STATE);handler.postDelayed(periodic,30000);}
-    @Override protected void onStop(){visible=false;handler.removeCallbacks(periodic);unregisterReceiver(updates);super.onStop();}
+    @Override protected void onStart(){super.onStart();visible=true;IntentFilter f=new IntentFilter(AudioService.STATE);if(Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f,AudioService.STATE_PERMISSION,null);reload(true);control(AudioService.STATE);handler.postDelayed(periodic,30000);handler.postDelayed(offlineRefresh,3000);}
+    @Override protected void onStop(){visible=false;handler.removeCallbacks(periodic);handler.removeCallbacks(offlineRefresh);unregisterReceiver(updates);super.onStop();}
     @Override protected void onDestroy(){destroyed=true;worker.shutdown();super.onDestroy();}
 }

@@ -30,6 +30,9 @@ final class MobileUi {
     Button button(String value,boolean primary,Runnable click){
         Button b=new Button(c);b.setAllCaps(false);b.setText(value);b.setTextSize(14);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{0xff829087,primary?DARK:INK}));b.setBackground(ripple(primary?ACCENT:ELEVATED,12,primary?0:LINE));b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setMinWidth(0);b.setMinimumWidth(0);pad(b,12,10,12,10);b.setOnClickListener(v->click.run());return b;
     }
+    FrameLayout iconAction(String name,String label,boolean active,Runnable click){
+        FrameLayout b=new FrameLayout(c);b.setBackground(ripple(active?SOFT:ELEVATED,12,LINE));b.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER);b.addView(new Icon(c,name,active?ACCENT:INK),p);b.setContentDescription(label);b.setFocusable(true);b.setOnClickListener(v->click.run());return b;
+    }
     View icon(String name,int color,int size){Icon v=new Icon(c,name,color);v.setLayoutParams(new LinearLayout.LayoutParams(dp(size),dp(size)));v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);return v;}
     View tileIcon(String name,int tint,int size){FrameLayout wrap=new FrameLayout(c);wrap.setBackground(shape(SOFT,14,0));FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(size-16),dp(size-16),Gravity.CENTER);wrap.addView(new Icon(c,name,tint),p);wrap.setLayoutParams(new LinearLayout.LayoutParams(dp(size),dp(size)));wrap.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);return wrap;}
     LinearLayout card(String title,String description,String icon,Runnable click){
@@ -88,6 +91,11 @@ final class MobileUi {
                 case "folder":path(c,3,7,10,7,12,10,21,10,21,20,3,20,3,7);break;
                 case "video":c.drawRoundRect(3,5,21,19,3,3,p);path(c,10,9,15,12,10,15,10,9);break;
                 case "pdf":path(c,6,3,15,3,20,8,20,21,6,21,6,3,15,3,15,8,20,8);line(c,9,12,17,12);line(c,9,16,17,16);break;
+                case "play":path(c,8,4,20,12,8,20,8,4);break;
+                case "download":line(c,12,3,12,15);path(c,7,10,12,15,17,10);path(c,4,16,4,21,20,21,20,16);break;
+                case "check":path(c,5,12,10,17,20,7);break;
+                case "heart":{Path h=new Path();h.moveTo(12,21);h.cubicTo(2,14,1,9,5,5);h.cubicTo(8,2,11,5,12,7);h.cubicTo(14,3,18,2,20,6);h.cubicTo(24,11,19,16,12,21);c.drawPath(h,p);break;}
+                case "trash":line(c,4,6,20,6);path(c,7,6,8,21,16,21,17,6);path(c,9,6,9,3,15,3,15,6);break;
                 case "chevron":path(c,9,6,15,12,9,18);break;
                 default:c.drawCircle(12,12,7,p);break;
             }c.restore();

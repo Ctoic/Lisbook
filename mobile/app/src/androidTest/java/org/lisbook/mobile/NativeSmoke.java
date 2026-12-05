@@ -52,13 +52,18 @@ public final class NativeSmoke extends Instrumentation {
             require(!DownloadStore.valid("../secret"),"reject traversal");
             DownloadStore downloads=new DownloadStore(c);
             require("content".equals(downloads.uri("123","1").getScheme()),"private content URI");
+            File fixture=downloads.folder("123","1");require(fixture.mkdirs()||fixture.isDirectory(),"download fixture directory");
+            wav(downloads.audio("123","1"));
+            try(FileOutputStream out=new FileOutputStream(new File(fixture,"metadata.json"))){out.write("{\"book\":\"123\",\"number\":\"1\",\"bookTitle\":\"Offline regression book\",\"title\":\"Chapter one\",\"author\":\"Test author\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+            require(new DownloadStore(c).list().stream().anyMatch(o->"123".equals(o.optString("book"))),"saved chapter survives store recreation");
+            ReadingState reading=new ReadingState(c);if(reading.favorite("book:123"))reading.toggle("book:123");require(reading.toggle("book:123"),"favorite added");require(new ReadingState(c).favorite("book:123"),"favorite persists");
             wav(new File(c.getCacheDir(),"smoke.wav"));
             IntentFilter filter=new IntentFilter(AudioService.STATE);
             if(Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null);registered=true;
             activity=startActivitySync(new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
             visibleText(activity,"Find your next listen.");visibleText(activity,"Discover audiobooks");visibleText(activity,"Home, selected");Thread.sleep(500);capture(c,"mobile-home");
             Activity lib=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("tab","Library").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(lib,"My library");visibleText(lib,"Library, selected");Thread.sleep(1200);capture(c,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
+            visibleText(lib,"My library");visibleText(lib,"Library, selected");Thread.sleep(1200);visibleText(lib,"Offline regression book");capture(c,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
             Activity discover=startActivitySync(new Intent(c,DiscoverActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
             visibleText(discover,"Discover, selected");visibleText(discover,"Free audiobooks");Thread.sleep(300);capture(c,"mobile-discover");runOnMainSync(discover::finish);waitForIdleSync();Thread.sleep(400);
             Uri source=Uri.parse("content://org.lisbook.mobile.fixture/sample.wav");
@@ -77,7 +82,7 @@ public final class NativeSmoke extends Instrumentation {
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&latest.get().getIntExtra("position",0)>paused+1000,"background progress");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.STOP)));
             waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"stop");
-            require(c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).getInt(source.toString(),0)>0,"persisted position");
+            require(c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).getInt(source.toString(),0)>0,"persisted position");require(new ReadingState(c).recent().stream().anyMatch(o->source.toString().equals(o.optString("uri"))),"recent playback persists");downloads.remove("123","1");
             result.putString("stream","PASS: classification, real WAV, pause/resume, background progress and persistence\n");finish(Activity.RESULT_OK,result);
         }catch(Throwable e){result.putString("stream","FAIL: "+android.util.Log.getStackTraceString(e));finish(Activity.RESULT_CANCELED,result);}
         finally{c.stopService(new Intent(c,AudioService.class));if(registered)c.unregisterReceiver(receiver);if(activity!=null){Activity a=activity;runOnMainSync(a::finish);}}
