@@ -38,3 +38,7 @@ Voir les [conditions de publication](phase-06-adaptive-premium-experience.md#pha
 
 ### Continuité audio Web
 Pour continuer à écouter en consultant un document, utilisez « Lire dans un autre onglet » depuis le lecteur audio en ligne ou local et conservez l’onglet audio ouvert. Si vous naviguez dans le même onglet, l’audio s’interrompt : la position de streaming est mémorisée dans la session du navigateur et restaurée lors de la sélection explicite du même chapitre, si la source reste accessible. Aucune lecture automatique après navigation. Cette reprise n’est pas une lecture continue dans une application monopage.
+
+## Mises à jour (phase 08)
+Windows et Android : ouvrez Paramètres → Mises à jour. La vérification consulte uniquement les releases stables officielles. Vous pouvez activer la vérification à l’ouverture des paramètres. Une nouvelle version ouvre la page officielle sur demande ; aucune installation automatique ni signature vérifiée n’est annoncée. Ne désinstallez pas une application pour contourner un conflit de signature.
+Web : si le mode hors ligne est activé, vérifiez le cache puis choisissez d’actualiser après avoir sauvegardé votre travail. Sans mode hors ligne, les ressources sont chargées en ligne. Les fonctions de mise à jour sont en validation CI.

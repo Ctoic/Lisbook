@@ -45,9 +45,9 @@ document.addEventListener("DOMContentLoaded",()=>{
  }
  el("update-version").textContent="Application Web · Cache hors ligne";
  if(!navigator.serviceWorker||!window.isSecureContext){check.disabled=true;status.textContent="Vérification du cache indisponible sur ce navigateur.";return;}
- const worker=navigator.serviceWorker;let available=false;
+ const worker=navigator.serviceWorker;let available=false,hadController=!!worker.controller;
  function notify(){available=true;reload.hidden=false;status.textContent="Nouvelle version du cache détectée. Terminez votre lecture avant d’actualiser.";}
- worker.addEventListener("controllerchange",notify);
+ worker.addEventListener("controllerchange",()=>{const previous=hadController;hadController=!!worker.controller;if(previous&&hadController)notify();});
  reload.addEventListener("click",()=>{if(available)location.reload();});
  check.addEventListener("click",async()=>{check.disabled=true;try{const reg=await worker.getRegistration();if(!reg){status.textContent="Mode hors ligne non activé. Le site charge les ressources en ligne.";return;}status.textContent="Vérification du cache…";if(reg.installing||reg.waiting)notify();await reg.update();if(reg.installing||reg.waiting)notify();if(!available)status.textContent="Aucune nouvelle version détectée pour le moment.";}catch{status.textContent="Vérification indisponible hors ligne.";}finally{check.disabled=false;}});
 });

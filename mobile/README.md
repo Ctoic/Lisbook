@@ -33,3 +33,6 @@ Output: mobile/app/build/outputs/apk/debug/app-debug.apk. CI provides a versione
 Release-signing workflow is manually dispatched on main. Configure protected GitHub environment secrets LISBOOK_KEYSTORE_BASE64, LISBOOK_STORE_PASSWORD, LISBOOK_KEY_ALIAS and LISBOOK_KEY_PASSWORD outside chat. Keep the original keystore securely offline; never publish it.
 
 See [user guide](../docs/user-guide.md), [content discovery history](../docs/content-discovery.md) and [release gates](../docs/phase-06-adaptive-premium-experience.md).
+
+## Update discovery (Phase 08)
+Settings shows the installed version, checks the fixed public GitHub stable-release endpoint, and opens the official releases page on request. Automatic checks on settings opening are opt-in. No APK is downloaded or installed by the app, no new installation permission is requested, and no release-signature verification is claimed. See [update management](../docs/phase-08-update-management.md).

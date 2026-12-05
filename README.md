@@ -64,6 +64,10 @@ CI also runs native Windows playback/reader and installer smoke checks, Android 
 
 Local media, notes and progress remain on the device; optional discovery and streaming make network requests. Browser storage is not a permanent backup. LibriVox recordings and source artwork have their own rights; check your jurisdiction. See [SECURITY.md](SECURITY.md), [MEDIA_RIGHTS.md](MEDIA_RIGHTS.md), [DEPENDENCY_AUDIT.md](DEPENDENCY_AUDIT.md).
 
+## Updates
+
+The current development branch adds stable release discovery in Windows and Android settings, with optional checks on opening settings. Web settings can check the registered offline worker and offer an explicit reload. These features require CI validation; automatic signed binary download/installation is not yet implemented. See [update management architecture](docs/phase-08-update-management.md).
+
 ## Architecture and history
 
 - [Tauri local-first architecture](docs/adr/001-tauri-local-first.md)

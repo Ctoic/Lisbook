@@ -54,3 +54,10 @@ Web: HTTPS/TLS, secure origin and deployment integrity are the relevant controls
 ## Open limitations
 
 Full French coverage of legacy and current pages is not yet independently verified. Native layout parity requires physical testing. Audio is continuous when the audio tab stays open; same-tab navigation unloads the document and is not seamless. Streaming position recovery is not equivalent to a persistent audio engine. Signed release assets and physical-device acceptance are not yet evidenced.
+
+## 5. Update acceptance (Phase 08)
+- [ ] Stable discovery: no release, newer/equal/older, RC excluded, HTTP errors and offline tested; no arbitrary URL or forced installer execution.
+- [ ] Windows production signing identity plus Tauri updater public key and independently signed update artifact; verify invalid signature rejection and compatible upgrade.
+- [ ] Android release key and monotonic versionCode; verify package identity, signer and downloaded hash before invoking the OS installer; consent and denial tested.
+- [ ] Web worker change with no forced page reload; verify offline cache upgrade and preservation of IndexedDB.
+- [ ] Physical upgrade from a signed previous build to the next signed build, including rollback/recovery and data retention. No PASS until evidence is available.

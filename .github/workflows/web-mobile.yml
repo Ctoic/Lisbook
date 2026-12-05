@@ -128,7 +128,7 @@ jobs:
             adb install -r mobile/app/build/outputs/apk/debug/app-debug.apk
             adb install -r mobile/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w org.lisbook.mobile.test/org.lisbook.mobile.NativeSmoke | tee native-smoke.txt
-            grep -F 'PASS: classification, real WAV, pause/resume, background progress and persistence' native-smoke.txt
+            grep -F 'PASS: classification, real WAV, pause/resume, background progress and persistence' native-smoke.txt || { adb logcat -d -t 500; exit 1; }
             mkdir -p mobile-ui-review
             adb exec-out run-as org.lisbook.mobile cat cache/mobile-home.png > mobile-ui-review/mobile-home.png
             python3 -c 'import pathlib; assert pathlib.Path("mobile-ui-review/mobile-home.png").read_bytes().startswith(bytes([137,80,78,71]))'
