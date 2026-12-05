@@ -176,7 +176,7 @@ try:
         expect(page.locator("#library-books")).to_contain_text("Test book")
         page.locator("#library-filter").select_option("all")
         page.locator("#library-collection").select_option("")
-        page.get_by_role("link",name="Écouter").click()
+        page.locator("#library-books .library-card-actions>a").first.click()
         expect(page.locator("#tracks option")).to_have_count(2)
         wait(lambda:page.locator("#audio").evaluate("(m)=>m.readyState>=2&&Number.isFinite(m.duration)"))
         expect(page.locator("#premium-queue .queue-track")).to_have_count(2)
