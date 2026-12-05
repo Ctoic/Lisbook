@@ -56,6 +56,22 @@ final class MobileUi {
         frame.addView(body,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
         scroll.addView(frame,new ScrollView.LayoutParams(-1,-2));
     }
+    /** Keep a compact toolbar outside the scroll viewport, inside system insets. */
+    void pinHeader(ScrollView scroll,View header){
+        if(!(scroll.getParent() instanceof LinearLayout))throw new IllegalArgumentException("Header needs a vertical scroll host");
+        LinearLayout parent=(LinearLayout)scroll.getParent();
+        if(parent.getOrientation()!=LinearLayout.VERTICAL)throw new IllegalArgumentException("Header needs a vertical host");
+        FrameLayout frame=new FrameLayout(c){
+            @Override protected void onMeasure(int w,int h){
+                FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)header.getLayoutParams();
+                lp.width=MeasureSpec.getMode(w)==MeasureSpec.UNSPECIFIED?-1:boundedWidth(Math.max(0,MeasureSpec.getSize(w)-getPaddingLeft()-getPaddingRight()),dp(contentLimit()));
+                super.onMeasure(w,h);
+            }
+        };
+        frame.setBackgroundColor(BG);pad(frame,rail()?24:16,6,rail()?24:16,6);
+        frame.addView(header,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER_HORIZONTAL));
+        parent.addView(frame,parent.indexOfChild(scroll),new LinearLayout.LayoutParams(-1,-2));
+    }
     void action(LinearLayout row,View child,int gap){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(48),dp(48));lp.leftMargin=dp(gap);row.addView(child,lp);}
 
     void boundedAction(LinearLayout parent,View view,int top){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(wide()?dp(300):-1,-2);lp.topMargin=dp(top);lp.gravity=parent.getGravity()&Gravity.HORIZONTAL_GRAVITY_MASK;parent.addView(view,lp);}

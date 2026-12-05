@@ -19,3 +19,6 @@ Owner approved visual concept on 5 Dec 2026. Implemented width-dependent labelle
 
 ## 10.04 — Landscape EPUB spread (initial implementation)
 Reading page count and navigation now derive from measured column width; two-column spreads when >=560 CSS px of actual reading area fits in landscape, otherwise one column. Shared reader works across platform shells; CSS preserves the existing text DOM and annotations. Regression test rotates an Android reader mock between portrait and landscape and turns spreads in both directions. Physical rendering, exact text-anchor restoration during reflow, and contextual notes/settings panel still require acceptance. The contextual home pane is excluded from the width calculation for resume-card side-by-side placement.
+
+## Sticky native headers
+Fixed toolbar outside scrolling content for Home, Discover, Library, Settings, Downloads, Ebook catalogue and Player, preserving native safe insets and responsive width. Only body scrolls; existing reader web toolbar is separate. Instrumentation verifies real scrolling with unchanged toolbar position at two widths. Detailed catalogue book summary and reader contextual panel remain separate refinements. Physical validation pending.
