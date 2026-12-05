@@ -3,7 +3,7 @@ on:
   push:
     branches: ['phase-4/**', 'phase-5/**', main]
   pull_request:
-    branches: [main, 'phase-4/web-mobile']
+    branches: [main, 'phase-4/library-workspace', 'phase-4/web-mobile']
 permissions:
   contents: read
 jobs:
@@ -57,7 +57,13 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
-          gradle -p mobile --no-daemon assembleDebug
+          # Retry only confirmed transient Maven rate limits; preserve actual build failures.
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if gradle -p mobile --no-daemon assembleDebug 2>&1 | tee gradle-build.log; then break; fi
+            if [ "$attempt" -eq 3 ] || ! grep -Eqi 'Received status code 429|HTTP[^[:alnum:]]*429|429 Too Many Requests' gradle-build.log; then exit 1; fi
+            sleep "$((attempt * 30))"
+          done
       - name: Check APK signature, assets and absence of broad storage permissions
         run: |
           APK=mobile/app/build/outputs/apk/debug/app-debug.apk
@@ -98,7 +104,13 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
-          gradle -p mobile --no-daemon assembleDebug assembleDebugAndroidTest
+          # Retry only confirmed transient Maven rate limits; preserve actual build failures.
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if gradle -p mobile --no-daemon assembleDebug assembleDebugAndroidTest 2>&1 | tee gradle-build.log; then break; fi
+            if [ "$attempt" -eq 3 ] || ! grep -Eqi 'Received status code 429|HTTP[^[:alnum:]]*429|429 Too Many Requests' gradle-build.log; then exit 1; fi
+            sleep "$((attempt * 30))"
+          done
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
