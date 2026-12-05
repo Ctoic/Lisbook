@@ -65,9 +65,10 @@ pub fn chapter(path:&Path,index:usize)->Result<Chapter>{
     let title=body.descendants().find(|n|n.has_tag_name("h1")||n.has_tag_name("h2")).and_then(|n|n.text()).unwrap_or(name).chars().take(200).collect();
     let mut text=String::new();
     let blocks=["p","div","section","article","h1","h2","h3","h4","h5","h6","li","blockquote","pre","tr","dt","dd"];
-    for edge in body.traverse(){
-        let (node,enter)=match edge{roxmltree::NodeEdge::Open(n)=>(n,true),roxmltree::NodeEdge::Close(n)=>(n,false)};
-        if node.ancestors().any(|n|["script","style","svg","math","iframe","object","head","noscript"].contains(&n.tag_name().name())){continue;}
+    let mut stack=vec![(body,true)];
+    while let Some((node,enter))=stack.pop(){
+        if ["script","style","svg","math","iframe","object","head","noscript"].contains(&node.tag_name().name()){continue;}
+        if enter&&node.is_element(){stack.push((node,false));for child in node.children().rev(){stack.push((child,true));}}
         if node.is_element()&&blocks.contains(&node.tag_name().name()){text.push_str("\n\n");}
         else if enter&&node.has_tag_name("br"){text.push('\n');}
         else if enter&&node.is_text(){if let Some(t)=node.text(){let mut space=false;for ch in t.chars(){if ch.is_whitespace(){if !space{text.push(' ');space=true;}}else{text.push(ch);space=false;}}}}
