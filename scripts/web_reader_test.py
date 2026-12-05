@@ -320,6 +320,14 @@ try:
         expect(tp.locator("#reader-horizontal-status")).to_contain_text("Pages 3–4")
         tp.locator("#reader-horizontal-prev").click()
         expect(tp.locator("#reader-horizontal-status")).to_contain_text("Pages 1–2")
+        # Settings is a real side panel rather than an expanding top toolbar.
+        tp.locator("#reader-settings-toggle").click()
+        expect(tp.locator("#reader-settings")).to_be_visible()
+        assert tp.locator("#reader-settings").evaluate("(e)=>e.parentElement.classList.contains('reader-layout')")
+        assert tp.locator("#reader-settings").evaluate("(e)=>getComputedStyle(e).position")=="sticky"
+        assert tp.locator("#reader-settings").evaluate("(e)=>e.getBoundingClientRect().left>=document.querySelector('.reader-main').getBoundingClientRect().right-2")
+        tp.locator("#reader-settings-toggle").click()
+        expect(tp.locator("#reader-settings")).to_be_hidden()
         tp.set_viewport_size({"width":800,"height":1100})
         expect(tp.locator("#chapter-text")).to_have_attribute("data-columns","1")
         expect(tp.locator("#chapter-title")).to_have_text("Long section")

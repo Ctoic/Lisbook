@@ -339,3 +339,17 @@ body:has(.app-header) :focus-visible{outline:2px solid var(--focus);outline-offs
 html body.reading-mode #reader-text[data-flow=pages] #chapter-text[data-columns="1"]{column-count:1;column-rule:0}
 html body.reading-mode #reader-text[data-flow=pages] #chapter-text[data-columns="2"]{column-count:2;column-gap:24px;column-rule:1px solid #80808044}
 html body.reading-mode #reader-text[data-flow=pages]:not(.illustration-only) .epub-illustration img{max-height:min(180px,30dvh);max-width:100%;height:auto;object-fit:contain}
+
+/* Contextual reader settings: only one side panel at a time. */
+.reading-mode #reader-settings[hidden],.reading-mode #reader-notebook[hidden]{display:none!important}
+.reading-mode #reader-settings{position:fixed;z-index:31;right:12px;top:76px;width:min(290px,calc(100% - 24px));max-height:calc(100dvh - 160px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--border);border-radius:12px;padding:14px;background:var(--surface);box-shadow:0 12px 48px #0008}
+.reading-mode #reader-settings h2{font-size:1rem;margin:0 0 12px}
+.reading-mode #reader-settings .reader-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.reading-mode #reader-settings .reader-tools select{width:100%;min-width:0;min-height:44px;margin:0 0 6px}
+.reading-mode #reader-settings .reader-tools label[hidden],.reading-mode #reader-settings .reader-tools select[hidden]{display:none!important}
+@media(min-width:760px) and (orientation:landscape){
+  html body.reading-mode .reader-layout{display:flex;align-items:flex-start;gap:12px;min-width:0}
+  html body.reading-mode .reader-main{flex:1 1 0;width:auto;min-width:0}
+  html body.reading-mode #reader-settings,html body.reading-mode #reader-panel #reader-notebook,html body.reading-mode #reader-sidebar{position:sticky;top:76px;left:auto;right:auto;flex:0 0 clamp(208px,25vw,260px);width:clamp(208px,25vw,260px);max-height:calc(100dvh - 160px);margin:0;box-shadow:none;overflow:auto}
+}
+@media(max-width:600px){.reading-mode #reader-settings{top:112px;max-height:calc(100dvh - 210px)}}

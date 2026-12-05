@@ -25,3 +25,6 @@ Fixed toolbar outside scrolling content for Home, Discover, Library, Settings, D
 
 ## Reader and auxiliary navigation refinement
 Settings, Downloads and Ebook catalogue use shared native navigation and subscribe to the existing service-backed dock while visible. Full Player landscape uses cover/title at left, downloaded chapters at right and fixed transport below the scrolling body. Shared dock balances metadata and options around centered transport. Existing stream playback remains supported; complete online queue and independently scrolling fixed book summary are still pending. No physical validation claimed.
+
+## Shared document reader refinements
+Settings moves into the reading layout; wide landscape uses a sticky right pane and smaller screens use a dismissible overlay. Settings, notes and contents/search are mutually exclusive. PDF fit-page height subtracts measured toolbars/footer and defaults to fit-page on Android when no preference exists. Width changes trigger PDF refit. Tests cover panel placement and return to portrait. PDF rotation and full native immersive-shell synchronization remain pending; native audio continues while reading via MainActivity.
