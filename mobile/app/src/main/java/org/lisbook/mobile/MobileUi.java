@@ -62,11 +62,12 @@ final class MobileUi {
             super(c);control=action;setOrientation(VERTICAL);pad(this,12,7,12,5);setVisibility(GONE);
             LinearLayout panel=column();panel.setBackground(shape(ELEVATED,16,LINE));pad(panel,12,10,10,8);addView(panel,new LinearLayout.LayoutParams(-1,-2));
             LinearLayout top=row();top.addView(tileIcon("audio",ACCENT,40));LinearLayout labels=column();pad(labels,10,0,5,0);
+            labels.setOnClickListener(v->c.startActivity(new Intent(c,PlayerActivity.class)));labels.setFocusable(true);labels.setContentDescription("Open full audio player");
             title=text("Now playing",14,INK,true);title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);labels.addView(title);
             subtitle=text("",11,MUTED,false);subtitle.setMaxLines(1);add(labels,subtitle,4);top.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
             toggle=text("▶",21,DARK,true);toggle.setGravity(Gravity.CENTER);toggle.setBackground(ripple(ACCENT,22,0));toggle.setContentDescription("Play or pause");toggle.setFocusable(true);toggle.setOnClickListener(v->control.accept(AudioService.TOGGLE));top.addView(toggle,new LinearLayout.LayoutParams(dp(44),dp(44)));panel.addView(top);
             progress=new ProgressBar(c,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(1000);progress.setProgressTintList(ColorStateList.valueOf(ACCENT));progress.setProgressBackgroundTintList(ColorStateList.valueOf(LINE));progress.setContentDescription("Playback progress");panel.addView(progress,new LinearLayout.LayoutParams(-1,dp(5)));
-            LinearLayout tools=row();for(String[] spec:new String[][]{{"−15 s",AudioService.BACK},{"+30 s",AudioService.FORWARD},{"Stop",AudioService.STOP}}){TextView b=text(spec[0],12,MUTED,true);b.setGravity(Gravity.CENTER);b.setMinimumHeight(dp(48));b.setBackground(ripple(ELEVATED,8,0));b.setFocusable(true);b.setContentDescription(spec[0]);b.setOnClickListener(v->control.accept(spec[1]));tools.addView(b,new LinearLayout.LayoutParams(0,-2,1));}panel.addView(tools);
+            
         }
         void update(Intent i){
             String state=i.getStringExtra("state");setVisibility(state==null||state.equals("Stopped")?GONE:VISIBLE);

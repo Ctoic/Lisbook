@@ -92,7 +92,7 @@ public final class DiscoverActivity extends Activity{
     private void stream(LibriVox.Chapter c){
         if(busy)return;
         setBusy(true);status.setText("Connecting to audio…");
-        worker.execute(()->{try{String url=LibriVox.resolveStream(c.url);runOnUiThread(()->{if(destroyed)return;setBusy(false);try{startForegroundService(new Intent(this,AudioService.class).setAction(AudioService.OPEN).setData(Uri.parse(url)).putExtra("title",c.bookTitle+" · "+c.title));status.setText("Online playback");}catch(Exception e){status.setText("Online playback unavailable");}});}catch(Exception e){runOnUiThread(()->{if(!destroyed){setBusy(false);status.setText("Online audio unavailable. Try downloading instead.");}});}});
+        worker.execute(()->{try{String url=LibriVox.resolveStream(c.url);runOnUiThread(()->{if(destroyed)return;setBusy(false);try{startForegroundService(new Intent(this,AudioService.class).setAction(AudioService.OPEN).setData(Uri.parse(url)).putExtra("title",c.bookTitle+" · "+c.title).putExtra("book_id",c.book).putExtra("cover_url",c.cover));status.setText("Online playback");}catch(Exception e){status.setText("Online playback unavailable");}});}catch(Exception e){runOnUiThread(()->{if(!destroyed){setBusy(false);status.setText("Online audio unavailable. Try downloading instead.");}});}});
     }
     private void confirm(LibriVox.Chapter c,Runnable after){if(busy)return;new AlertDialog.Builder(this).setTitle("Save chapter offline?").setMessage("Download from Internet Archive. Up to 100 MiB per chapter. Check copyright in your country.").setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->download(c,after)).show();}
     private void download(LibriVox.Chapter c,Runnable after){
