@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc.34 — Candidate, not published
+
+- Adaptive landscape navigation, fixed headers, contextual book details and centered audio transport.
+- EPUB legacy XHTML support and responsive spreads; PDF fit, rotation and contextual settings.
+- Native chapter queue, explicit selection, automatic advancement and validated last-book restoration.
+- Optional stable/beta discovery on Android and Windows; beta installation remains gated.
+- Regression coverage for rotation, layout, queue and playback. Candidate validation is pending; this entry is not a release announcement.
+
+
 Changes are recorded by release candidate; entries describe implemented code, not proof of deployment or device acceptance. No stable 1.0.0 release has been published.
 
 ## Unreleased — stabilization of 1.0.0-rc.33

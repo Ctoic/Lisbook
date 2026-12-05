@@ -64,3 +64,18 @@ Full French coverage of legacy and current pages is not yet independently verifi
 
 ### Phase 08 implementation update
 The native download paths now exist. Windows intentionally uses existing NSIS plus Authenticode same-signer verification instead of Tauri updater plugin in this increment; update the earlier Tauri-specific gate to require the implemented Authenticode path, or explicitly approve a future migration. Android stages verified APK and requests OS consent. The stable distribution workflow creates a draft only and a separate promotion workflow requires the exact draft source/checksums and explicit acceptance. Production secrets, signing provider, protected environment reviewers and physical version-to-version upgrade evidence remain unverified.
+
+## RC34 mandatory regression matrix
+
+Candidate builds are test artifacts, not a signed beta release. Record exact commit, device/OS, orientation, actual result and evidence for each case. No percentage or sign-off based only on code being committed. Any failure blocks promotion; unavailable physical devices remain pending.
+
+| Scope | Required scenarios | Evidence |
+|---|---|---|
+| Adaptive UI | Phone portrait/landscape; A9 portrait/landscape; split screen; Windows resizes; system insets and keyboard; large font; sticky headers; settings/downloads navigation; no clipping or overlap | CI + physical screenshots |
+| Audio | Local MP3/M4B/WAV; online stream; downloaded fallback; pause/resume; seek endpoints; speed; timer; queue first/middle/last; auto-next; rapid selection; stop while resolving; failed URL; network loss; focus loss; background; restart and restored position | Native instrumented fixtures + real-device tests |
+| EPUB | Legacy XHTML, malformed XML/DTD, large chapters, illustrations, notes, page spreads, rotation, narrow panes, restored location, immersive exit | Chromium/native tests + actual books |
+| PDF | Portrait/landscape source pages, fit width/page, rotation 0/90/180/270, notes/highlights, zoom limits, page navigation, panel changes, low viewport, immersive exit | Chromium/native tests + actual documents |
+| Updates | Stable/RC ordering, draft rejection, equal/older versions, offline, malformed metadata, expired/rollback TUF metadata, invalid hash, signer mismatch, interrupted download, insufficient space, install/upgrade preserves library | Automated fixtures + signed upgrade acceptance |
+| Release | Exact-commit CI all green, locked dependencies, signed binaries, pinned keys, TUF native install-path integration, protected renewal, backup/restore, owner physical acceptance | Release gate and owner sign-off |
+
+Production signing keys and pinned trust roots are not provisioned here. Do not publish unsigned candidates as trusted updates. CI debug artifacts may have a different signing certificate from an installed APK; back up before any migration. Stable versionCode must exceed 34. No claims of exhaustive coverage: device/vendor, network and filesystem combinations require risk-based testing.
