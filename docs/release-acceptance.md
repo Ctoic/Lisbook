@@ -4,7 +4,7 @@ Status: OPEN. Do not mark PASS without evidence. A successful candidate build is
 
 ## 1. Build and integration
 
-Candidate version: 1.0.0-rc.33 (working branch). Before acceptance, assign one immutable candidate commit, and ensure Android versionCode increases for a new distributed build. Record SHA, date, artifact names and SHA-256 checksums. Never replace an existing release with different bytes under the same version.
+Candidate version: 1.0.0-rc.34 (working branch). Before acceptance, assign one immutable candidate commit, and ensure Android versionCode increases for a new distributed build. Record SHA, date, artifact names and SHA-256 checksums. Never replace an existing release with different bytes under the same version.
 
 - [ ] Web tests, responsive checks, dependency audit and packaged asset integrity pass.
 - [ ] Android build, APK permission/signature checks and emulator runtime tests pass.
@@ -86,3 +86,7 @@ The candidate at `327a5f08bb9da61bcceb0a2f901e03b79a59c6dc` passed all eight rep
 
 ## PDF annotation regression
 A later CI run of the otherwise green RC34 intermittently lost the selection/editor during a deferred PDF geometry refit. Initial document setup no longer schedules a redundant refit; layout refits compare measured geometry and defer while text is selected or a note is being drafted. The regression test resizes the viewport with a typed unsaved note. Exact-commit validation remains required.
+
+## Real Android upgrade regression gate
+
+CI builds a disposable APK with a genuinely increased versionCode and the same local CI signing certificate, then a copy re-signed with a different disposable key. On an Android 15 emulator, the mismatched signer must fail, the legitimate upgrade must succeed while retaining a private data marker, and installing the older APK without downgrade permission must fail. Fixtures are never published or included in a distribution artifact. This tests Android package-manager behavior, not production signing, a complete library migration, or a physical device. Only mark PASS once the exact commit's runtime job succeeds.

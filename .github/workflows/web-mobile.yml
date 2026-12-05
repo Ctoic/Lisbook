@@ -115,6 +115,37 @@ jobs:
             if [ "$attempt" -eq 3 ] || ! grep -Eqi 'Received status code 429|HTTP[^[:alnum:]]*429|429 Too Many Requests' gradle-build.log; then exit 1; fi
             sleep "$((attempt * 30))"
           done
+      - name: Build genuine upgrade and incompatible-signer fixtures
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          fixtures="$RUNNER_TEMP/lisbook-upgrade-test"
+          mkdir -p "$fixtures"
+          cp mobile/app/build/outputs/apk/debug/app-debug.apk "$fixtures/installed.apk"
+          cp mobile/app/build.gradle "$fixtures/build.gradle"
+          trap 'cp "$fixtures/build.gradle" mobile/app/build.gradle; cp "$fixtures/installed.apk" mobile/app/build/outputs/apk/debug/app-debug.apk; rm -f "$fixtures/foreign.p12"' EXIT
+          python3 - <<'PY'
+          import pathlib,re
+          p=pathlib.Path("mobile/app/build.gradle")
+          s=p.read_text()
+          pattern=r"versionCode (\d+); versionName '([^']+)'"
+          m=re.search(pattern,s)
+          assert m, "Missing version identity"
+          s=re.sub(pattern,lambda x: f"versionCode {int(x[1])+1}; versionName '{x[2]}-upgrade-fixture'",s,count=1)
+          p.write_text(s)
+          PY
+          gradle -p mobile --no-daemon assembleDebug
+          cp mobile/app/build/outputs/apk/debug/app-debug.apk "$fixtures/upgrade.apk"
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$signer" verify --verbose --print-certs "$fixtures/installed.apk" > "$fixtures/installed-cert.txt"
+          "$signer" verify --verbose --print-certs "$fixtures/upgrade.apk" > "$fixtures/upgrade-cert.txt"
+          diff <(grep 'certificate SHA-256 digest:' "$fixtures/installed-cert.txt") <(grep 'certificate SHA-256 digest:' "$fixtures/upgrade-cert.txt")
+          # This random, disposable fixture key is not an application release key.
+          keytool -genkeypair -keystore "$fixtures/foreign.p12" -storetype PKCS12 -storepass fixture-only -keypass fixture-only -alias foreign -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable CI fixture" -noprompt
+          "$signer" sign --ks "$fixtures/foreign.p12" --ks-pass pass:fixture-only --key-pass pass:fixture-only --ks-key-alias foreign --out "$fixtures/foreign.apk" "$fixtures/upgrade.apk"
+          "$signer" verify --verbose --print-certs "$fixtures/foreign.apk" > "$fixtures/foreign-cert.txt"
+          if diff <(grep 'certificate SHA-256 digest:' "$fixtures/installed-cert.txt") <(grep 'certificate SHA-256 digest:' "$fixtures/foreign-cert.txt"); then exit 1; fi
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -134,7 +165,16 @@ jobs:
             adb shell am instrument -w org.lisbook.mobile.test/org.lisbook.mobile.NativeSmoke | tee native-smoke.txt
             grep -F 'PASS: classification, real WAV, pause/resume, background progress and persistence' native-smoke.txt || { adb logcat -d -t 500; exit 1; }
             adb shell run-as org.lisbook.mobile sh -c "'mkdir -p files; echo keep > files/upgrade-marker.txt'"
-            adb install -r mobile/app/build/outputs/apk/debug/app-debug.apk
+            # A different signer must be rejected before any existing data changes.
+            if adb install -r "$RUNNER_TEMP/lisbook-upgrade-test/foreign.apk" > foreign-install.txt 2>&1; then cat foreign-install.txt; exit 1; fi
+            cat foreign-install.txt
+            grep -E 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match' foreign-install.txt
+            adb shell run-as org.lisbook.mobile cat files/upgrade-marker.txt | grep -Fx keep
+            adb install -r "$RUNNER_TEMP/lisbook-upgrade-test/upgrade.apk"
+            adb shell run-as org.lisbook.mobile cat files/upgrade-marker.txt | grep -Fx keep
+            if adb install -r "$RUNNER_TEMP/lisbook-upgrade-test/installed.apk" > downgrade-install.txt 2>&1; then cat downgrade-install.txt; exit 1; fi
+            cat downgrade-install.txt
+            grep -F 'INSTALL_FAILED_VERSION_DOWNGRADE' downgrade-install.txt
             adb shell run-as org.lisbook.mobile cat files/upgrade-marker.txt | grep -Fx keep
             adb shell run-as org.lisbook.mobile rm files/upgrade-marker.txt
             mkdir -p mobile-ui-review
