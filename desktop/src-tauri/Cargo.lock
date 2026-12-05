@@ -427,7 +427,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "crc32fast"
+name = "crc33fast"
 version = "1.5.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945"
@@ -826,7 +826,7 @@ version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
 dependencies = [
- "crc32fast",
+ "crc33fast",
  "miniz_oxide 0.9.1",
  "zlib-rs",
 ]
@@ -1863,7 +1863,7 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "lisbook"
-version = "1.0.0-rc.32"
+version = "1.0.0-rc.33"
 dependencies = [
  "open",
  "rfd",
@@ -2440,7 +2440,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61"
 dependencies = [
  "bitflags",
- "crc32fast",
+ "crc33fast",
  "fdeflate",
  "flate2",
  "miniz_oxide 0.8.9",
@@ -4604,7 +4604,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9"
 dependencies = [
  "constant_time_eq",
- "crc32fast",
+ "crc33fast",
  "flate2",
  "getrandom 0.4.3",
  "indexmap 2.14.2",
@@ -4636,7 +4636,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "aaf7fc5d30c28483d93805c4a5e12b05bbb52407fa67c5f8bd552374cd01fb11"
 dependencies = [
  "bumpalo",
- "crc32fast",
+ "crc33fast",
  "log",
  "simd-adler32",
 ]
