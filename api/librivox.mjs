@@ -37,7 +37,7 @@ export function coverURL(raw){
 export function requestURL(q){
   const u=new URL(endpoint);u.searchParams.set("format","json");u.searchParams.set("coverart","1");u.searchParams.set("limit","20");
   if(q.id!==undefined){if(typeof q.id!=="string"||!/^[1-9]\d{0,9}$/.test(q.id))throw Error("Invalid ID");u.searchParams.set("id",q.id);u.searchParams.set("extended","1");u.searchParams.set("limit","1");}
-  else{const field=q.field??"title",term=q.q??"",offset=q.offset??"0";if(!["title","author","genre"].includes(field)||typeof term!=="string"||term.length>100||typeof offset!=="string"||!/^\d{1,5}$/.test(offset)||Number(offset)>10000)throw Error("Invalid search");if(term.trim())u.searchParams.set(field,term.trim());u.searchParams.set("offset",offset);u.searchParams.set("sort_order","asc");}
+  else{u.searchParams.set("extended","1");const field=q.field??"title",term=q.q??"",offset=q.offset??"0";if(!["title","author","genre"].includes(field)||typeof term!=="string"||term.length>100||typeof offset!=="string"||!/^\d{1,5}$/.test(offset)||Number(offset)>10000)throw Error("Invalid search");if(term.trim())u.searchParams.set(field,term.trim());u.searchParams.set("offset",offset);u.searchParams.set("sort_order","asc");}
   return u;
 }
 export function normalize(data,detail){
@@ -48,6 +48,20 @@ export function normalize(data,detail){
     sections:detail&&Array.isArray(b.sections)?b.sections.slice(0,1000).map((s,i)=>({number:i+1,title:text(s?.title,200),url:audio(s?.listen_url)})).filter(s=>s.url):[]
   }))};
 }
+export async function verifyAudio(raw,{fetcher=fetch,signal=AbortSignal.timeout(4500)}={}){
+  let url=audio(raw);if(!url)return false;
+  try{for(let hop=0;hop<4;hop++){const r=await fetcher(url,{method:"HEAD",redirect:"manual",signal,headers:{"User-Agent":"Lisbook/1.0 catalogue"}});
+    if(r.status>=300&&r.status<400){const loc=r.headers.get("location");if(!loc)return false;url=audio(new URL(loc,url).href);if(!url)return false;continue;}
+    const type=(r.headers.get("content-type")||"").toLowerCase();return (r.status===200||r.status===206)&&r.headers.get("content-length")!=="0"&&(!type||type.startsWith("audio/")||type.startsWith("application/octet-stream"));
+  }}catch{}return false;
+}
+export async function verifiedCatalogue(raw,probe=verifyAudio){
+  const data=normalize(raw,false);
+  const source=new Map((Array.isArray(raw?.books)?raw.books:[]).slice(0,20).map(b=>[String(b?.id),b]));
+  let cursor=0;const accepted=new Set(),signal=AbortSignal.timeout(12000);
+  await Promise.all(Array.from({length:Math.min(6,data.books.length)},async()=>{while(cursor<data.books.length&&!signal.aborted){const b=data.books[cursor++],tracks=normalize({books:[source.get(b.id)]},true).books[0]?.sections||[];for(const t of tracks.slice(0,2)){if(signal.aborted)break;if(await probe(t.url,{signal:AbortSignal.any([signal,AbortSignal.timeout(4500)])})){accepted.add(b.id);break;}}}}));
+  return {books:data.books.filter(b=>accepted.has(b.id)),hasNext:Array.isArray(raw?.books)&&raw.books.length===20};
+}
 export default async function handler(req,res){
   res.setHeader("Content-Type","application/json; charset=utf-8");
   res.setHeader("X-Content-Type-Options","nosniff");
@@ -55,7 +69,7 @@ export default async function handler(req,res){
   let url;try{url=requestURL(req.query??{});}catch{return res.status(400).json({error:"Invalid request"});}
   try{
     const raw=await readJSON(url);
-    const data=normalize(raw,url.searchParams.has("id"));
+    const data=url.searchParams.has("id")?normalize(raw,true):await verifiedCatalogue(raw);
     if(url.searchParams.has("id")&&data.books[0]&&!data.books[0].sections.length){
       const source=raw?.books?.find(b=>String(b.id)===data.books[0].id);
       const id=archiveId(source?.url_iarchive);
@@ -65,7 +79,7 @@ export default async function handler(req,res){
       }
       if(!data.books[0].audioStatus)data.books[0].audioStatus=data.books[0].sections.length?"archive-fallback":"not-available";
     }
-    res.setHeader("Cache-Control",data.books[0]?.audioStatus==="not-available"||data.books[0]?.audioStatus==="provider-unavailable"?"public, s-maxage=60":"public, s-maxage=900, stale-while-revalidate=3600");
+    res.setHeader("Cache-Control",!data.books.length||data.books[0]?.audioStatus==="not-available"||data.books[0]?.audioStatus==="provider-unavailable"?"public, s-maxage=60":"public, s-maxage=900, stale-while-revalidate=3600");
     return res.status(200).json(data);
   }catch{return res.status(502).json({error:"LibriVox temporarily unavailable"});}
 }
