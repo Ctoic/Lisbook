@@ -9,7 +9,7 @@
     "windows": [],
     "withGlobalTauri": true,
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob: lisbook-media: http://lisbook-media.localhost https://lisbook-media.localhost; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:; font-src 'self' data: blob:",
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: https://archive.org https://*.archive.org https://librivox.org https://*.librivox.org; media-src 'self' blob: https://archive.org https://*.archive.org lisbook-media: http://lisbook-media.localhost https://lisbook-media.localhost; connect-src 'self' https://archive.org https://*.archive.org https://librivox.org https://*.librivox.org ipc: http://ipc.localhost https://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:; font-src 'self' data: blob:",
       "capabilities": [
         "library-main"
       ]

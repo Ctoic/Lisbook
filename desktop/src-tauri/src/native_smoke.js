@@ -8,6 +8,8 @@
   async function run(){
     await wait(()=>window.__TAURI__?.core,"Tauri IPC");
     const invoke=window.__TAURI__.core.invoke;
+    let rejected=false;try{await invoke("online_catalogue",{field:"url",q:"",offset:0,id:null});}catch{rejected=true;}require(rejected,"Invalid catalogue command accepted");
+    rejected=false;try{await invoke("online_chapter",{id:"../secret",number:1});}catch{rejected=true;}require(rejected,"Invalid chapter command accepted");
     const items=await invoke("library_items");
     require(items.length===4,"Expected four indexed fixtures");
     const id=name=>items.find(x=>x.relative===name)?.id;

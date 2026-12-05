@@ -61,6 +61,9 @@ def prepare():
         if name in ("workspace.html","reader.html"):
             content = src.read_text(encoding="utf-8").replace("media-src 'self' blob:", "media-src 'self' blob: lisbook-media: http://lisbook-media.localhost https://lisbook-media.localhost").replace("connect-src 'self'", "connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost")
             dst.write_text(content, encoding="utf-8")
+        elif name == "online.html":
+            content = src.read_text(encoding="utf-8").replace("connect-src 'self'", "connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost")
+            dst.write_text(content, encoding="utf-8")
         else:
             shutil.copyfile(src, dst)
         manifest[name] = hashlib.sha256(dst.read_bytes()).hexdigest()

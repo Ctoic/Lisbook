@@ -17,6 +17,8 @@
     "allow-open-document",
     "allow-read-pdf",
     "allow-epub-count",
-    "allow-epub-chapter"
+    "allow-epub-chapter",
+    "allow-online-catalogue",
+    "allow-online-chapter"
   ]
 }
