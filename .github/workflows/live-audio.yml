@@ -2,11 +2,12 @@ name: Live public audio verification
 on:
   workflow_dispatch:
   push:
-    branches: ['phase-5/unified-reading-experience']
+    branches: ['phase-5/unified-reading-experience', 'phase-6/adaptive-premium-experience']
     paths:
       - 'api/**'
       - 'scripts/live_audio_test.mjs'
       - '.github/workflows/live-audio.yml'
+      - 'service-worker.js'
 permissions:
   contents: read
 jobs:

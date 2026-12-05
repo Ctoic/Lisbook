@@ -6,8 +6,8 @@ document.addEventListener("DOMContentLoaded",()=>{
   if(!("serviceWorker" in navigator)||!window.isSecureContext){enable.disabled=disable.disabled=true;status.textContent="Offline cache needs a supported browser and secure connection.";return;}
   function waitActive(reg){
     return new Promise((resolve,reject)=>{
-      if(reg.active){resolve(reg.active);return;}
-      const worker=reg.installing||reg.waiting;
+      const worker=reg.installing||reg.waiting||reg.active;
+      if(worker?.state==="activated"){resolve(worker);return;}
       if(!worker){reject(new Error("No offline worker"));return;}
       const timeout=setTimeout(()=>reject(new Error("Offline cache timeout")),30000);
       worker.addEventListener("statechange",()=>{if(worker.state==="activated"){clearTimeout(timeout);resolve(worker);}else if(worker.state==="redundant"){clearTimeout(timeout);reject(new Error("Offline cache installation failed"));}});
