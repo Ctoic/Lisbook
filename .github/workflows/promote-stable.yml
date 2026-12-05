@@ -1,0 +1,44 @@
+name: Publish accepted stable release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version of the existing signed draft
+        required: true
+        type: string
+      acceptance:
+        description: Enter PHYSICAL-ACCEPTANCE-PASS only after testing the exact signed draft files
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: lisbook-stable-distribution
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.acceptance == 'PHYSICAL-ACCEPTANCE-PASS'
+    runs-on: ubuntu-latest
+    environment: release-publish
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 scripts/release_gate.py
+      - name: Verify exact draft and artifact checksums
+        run: |
+          set -eu
+          tag="v$RELEASE_VERSION"
+          gh release view "$tag" --json isDraft,isPrerelease,targetCommitish --jq 'select(.isDraft and (.isPrerelease|not)) | .targetCommitish' | grep -Fx "$GITHUB_SHA"
+          mkdir -p signed
+          gh release download "$tag" --dir signed
+          (cd signed && sha256sum -c SHA256SUMS.txt)
+          cp signed/SHA256SUMS.txt "$RUNNER_TEMP/expected-checksums"
+          python3 scripts/release_gate.py signed
+          cmp signed/SHA256SUMS.txt "$RUNNER_TEMP/expected-checksums"
+          gh release edit "$tag" --draft=false --latest

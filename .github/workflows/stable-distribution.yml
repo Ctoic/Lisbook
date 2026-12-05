@@ -1,0 +1,176 @@
+name: Signed stable distribution (draft)
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact stable version already committed to main
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: lisbook-stable-distribution
+  cancel-in-progress: false
+env:
+  RELEASE_VERSION: ${{ inputs.version }}
+jobs:
+  gate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 scripts/release_gate.py
+      - name: Require successful exact-commit main CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          for workflow in desktop.yml web-mobile.yml; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$GITHUB_SHA&branch=main&event=push&status=success" --jq '.workflow_runs | length' | grep -E '^[1-9][0-9]*$'
+          done
+  android:
+    needs: gate
+    runs-on: ubuntu-latest
+    environment: android-release
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: npm ci --prefix desktop --ignore-scripts --omit=optional --no-fund --no-audit
+      - run: node scripts/build_web.cjs
+      - run: mkdir -p mobile/app/src/main/assets/web && cp -r web-dist/. mobile/app/src/main/assets/web/
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Build signed APK
+        env:
+          KEYSTORE_B64: ${{ secrets.LISBOOK_KEYSTORE_BASE64 }}
+          LISBOOK_STORE_PASSWORD: ${{ secrets.LISBOOK_STORE_PASSWORD }}
+          LISBOOK_KEY_ALIAS: ${{ secrets.LISBOOK_KEY_ALIAS }}
+          LISBOOK_KEY_PASSWORD: ${{ secrets.LISBOOK_KEY_PASSWORD }}
+        run: |
+          set -eu
+          test -n "$KEYSTORE_B64" && test -n "$LISBOOK_STORE_PASSWORD" && test -n "$LISBOOK_KEY_ALIAS" && test -n "$LISBOOK_KEY_PASSWORD"
+          export LISBOOK_KEYSTORE="$RUNNER_TEMP/lisbook-release.keystore"
+          trap 'rm -f "$LISBOOK_KEYSTORE"' EXIT
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$LISBOOK_KEYSTORE"
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          gradle -p mobile --no-daemon assembleRelease
+      - name: Verify identity and signature
+        env:
+          EXPECTED_CERT: ${{ vars.LISBOOK_ANDROID_CERT_SHA256 }}
+        run: |
+          set -eu
+          APK=mobile/app/build/outputs/apk/release/app-release.apk
+          printf '%s' "$EXPECTED_CERT" | grep -Eiq '^[a-f0-9]{64}$'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" > cert.txt
+          cat cert.txt
+          grep -iFx "Signer #1 certificate SHA-256 digest: $EXPECTED_CERT" cert.txt
+          test "$(grep -cE '^Signer #[0-9]+ certificate SHA-256 digest:' cert.txt)" = 1
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > badging.txt
+          grep -F "package: name='org.lisbook.mobile'" badging.txt
+          grep -F "versionName='$RELEASE_VERSION'" badging.txt
+          mkdir -p signed
+          cp "$APK" signed/Lisbook-android.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stable-android
+          path: signed/Lisbook-android.apk
+          if-no-files-found: error
+  windows:
+    needs: gate
+    runs-on: windows-latest
+    environment: windows-release
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: npm ci --prefix desktop --ignore-scripts --omit=optional --no-fund --no-audit
+      - run: python scripts/desktop_audit.py
+      - name: Build locked production executable
+        working-directory: desktop/src-tauri
+        run: cargo build --release --locked
+      - name: Sign executable and NSIS installer
+        shell: pwsh
+        env:
+          PFX_B64: ${{ secrets.LISBOOK_WINDOWS_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.LISBOOK_WINDOWS_PFX_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.LISBOOK_WINDOWS_CERT_SHA256 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!$env:PFX_B64 -or !$env:PFX_PASSWORD -or $env:EXPECTED_CERT -notmatch '^[a-fA-F0-9]{64}$') { throw 'Signing identity not configured' }
+          $pfx = Join-Path $env:RUNNER_TEMP 'lisbook-release.pfx'
+          $cert = $null
+          try {
+            [IO.File]::WriteAllBytes($pfx,[Convert]::FromBase64String($env:PFX_B64))
+            $imported = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password (ConvertTo-SecureString $env:PFX_PASSWORD -AsPlainText -Force)
+            $sha = [Security.Cryptography.SHA256]::Create()
+            $cert = $imported | Where-Object { ([BitConverter]::ToString($sha.ComputeHash($_.RawData)) -replace '-','') -eq $env:EXPECTED_CERT } | Select-Object -First 1
+            if (!$cert -or !$cert.HasPrivateKey) { throw 'Unexpected signing certificate' }
+            $tool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Filter signtool.exe -Recurse | Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } | Sort-Object FullName -Descending | Select-Object -First 1
+            if (!$tool) { throw 'SignTool unavailable' }
+            function Sign-File($file) {
+              & $tool.FullName sign /sha1 $cert.Thumbprint /s My /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $file
+              if ($LASTEXITCODE -ne 0) { throw 'Signing failed' }
+              & $tool.FullName verify /pa /all /v $file
+              if ($LASTEXITCODE -ne 0 -or (Get-AuthenticodeSignature -LiteralPath $file).Status -ne 'Valid') { throw 'Signature verification failed' }
+            }
+            Sign-File (Resolve-Path desktop/src-tauri/target/release/lisbook.exe).Path
+            $nsis = Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'NSIS\makensis.exe'
+            if (!(Test-Path $nsis)) { choco install nsis.install --version=3.12.0 --yes --no-progress; if ($LASTEXITCODE -ne 0) { throw 'NSIS installation failed' } }
+            Push-Location desktop/installer
+            try { & $nsis lisbook.nsi; if ($LASTEXITCODE -ne 0) { throw 'NSIS build failed' } } finally { Pop-Location }
+            $setup = (Resolve-Path "desktop/installer/Lisbook-$env:RELEASE_VERSION-x64-setup.exe").Path
+            Sign-File $setup
+            if ([Diagnostics.FileVersionInfo]::GetVersionInfo($setup).FileVersion.Trim() -ne $env:RELEASE_VERSION) { throw 'Installer version mismatch' }
+            New-Item -ItemType Directory -Path signed | Out-Null
+            Copy-Item $setup signed/Lisbook-windows-x64-setup.exe
+          } finally {
+            Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+            if ($cert) { Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -Force -ErrorAction SilentlyContinue }
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stable-windows
+          path: signed/Lisbook-windows-x64-setup.exe
+          if-no-files-found: error
+  draft:
+    needs: [gate,android,windows]
+    runs-on: ubuntu-latest
+    environment: release-publish
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: stable-android
+          path: signed
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: stable-windows
+          path: signed
+      - run: python3 scripts/release_gate.py signed
+      - name: Create draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tag="v$RELEASE_VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then echo 'Release already exists; refusing replacement'; exit 1; fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then echo 'Tag already exists'; exit 1; fi
+          gh release create "$tag" signed/Lisbook-android.apk signed/Lisbook-windows-x64-setup.exe signed/SHA256SUMS.txt --draft --target "$GITHUB_SHA" --title "Lisbook $tag" --notes "Signed candidate from $GITHUB_SHA. Physical upgrade acceptance required before publication."
+          gh release view "$tag" --json isDraft,targetCommitish,assets
