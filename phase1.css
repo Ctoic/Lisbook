@@ -258,3 +258,5 @@ body:has(.app-header) :focus-visible{outline:2px solid var(--focus);outline-offs
 /* 06.05 — personal workspace, core web/desktop shell appearance */
 :root[data-app-theme=light]{color-scheme:light;--canvas:#f5f7f2;--surface:#fff;--elevated:#e7ede3;--text:#172219;--muted:#48594b;--accent:#356b13;--accent-strong:#28550b;--accent-soft:#dcebd1;--ink:#fff;--border:#b5c3b4;--control-line:#6e826e;--focus:#28550b;--error:#a62121}
 :root[data-app-theme=light] .action:not(.secondary),:root[data-app-theme=light] button.action{color:#fff;background:var(--accent)}:root[data-app-theme=light] #reader-selection-tools button{color:#fff}#library-books .document-card .book-motif{aspect-ratio:2/3;max-height:230px}.library-filters{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}#app-theme{max-width:280px}#home-reading p{overflow-wrap:anywhere}
+
+.note-tag{display:inline-block;padding:4px 8px;border-radius:6px;background:var(--accent-soft);color:var(--text);font-size:.75rem;margin:0 0 8px}.notebook-entry .actions button{min-height:44px}.reader-note-filters{gap:8px}#reader-note-tag{width:100%}
