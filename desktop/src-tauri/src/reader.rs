@@ -57,6 +57,10 @@ pub fn pdf(path:&Path)->Result<Vec<u8>>{
     let mut bytes=Vec::new();file.by_ref().take(MAX_PDF+1).read_to_end(&mut bytes)?;
     if bytes.len() as u64>MAX_PDF||!bytes.starts_with(b"%PDF-"){return Err("Invalid or oversized PDF".into());}Ok(bytes)
 }
+pub fn epub_bytes(path:&Path)->Result<Vec<u8>>{
+    let _checked=archive(path)?;let mut file=File::open(path)?;let mut bytes=Vec::new();file.by_ref().take(MAX_EPUB+1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64>MAX_EPUB{return Err("EPUB exceeds limit".into());}Ok(bytes)
+}
 pub fn count(path:&Path)->Result<usize>{let mut z=archive(path)?;Ok(spine(&mut z)?.len())}
 pub fn chapter(path:&Path,index:usize)->Result<Chapter>{
     let mut z=archive(path)?;let chapters=spine(&mut z)?;let name=chapters.get(index).ok_or("Unknown EPUB chapter")?;

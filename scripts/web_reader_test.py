@@ -38,9 +38,12 @@ try:
         page.locator("#reader-note").fill("PDF note")
         page.locator("#reader-save-note").click()
         expect(page.locator("#reader-pdf-text mark")).to_contain_text("Lisbook PDF smoke")
+        assert page.locator("#reader-pdf-selection span").count()>0
+        assert page.locator("#reader-pdf-overlay .pdf-highlight").count()>0
         page.locator("#reader-file").set_input_files(str(root/"test.epub"))
         expect(page.locator("#chapter-text")).to_contain_text("Local knowledge.")
         expect(page.locator("#chapter-text")).not_to_contain_text("active content")
+        expect(page.locator("#chapter-text em")).to_have_text("knowledge")
         page.locator("#reader-settings-toggle").click()
         for theme in ["light","paper","dark"]:
             page.locator("#reader-theme").select_option(theme)

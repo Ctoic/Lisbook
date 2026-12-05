@@ -19,6 +19,7 @@
     "allow-epub-count",
     "allow-epub-chapter",
     "allow-online-catalogue",
-    "allow-online-chapter"
+    "allow-online-chapter",
+    "allow-read-epub"
   ]
 }

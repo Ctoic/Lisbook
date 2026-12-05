@@ -56,3 +56,5 @@ pub async fn choose_root(app:AppHandle,mode:String)->Cmd<Option<i64>>{
 
 #[tauri::command] pub async fn online_catalogue(field:String,q:String,offset:u32,id:Option<String>)->Cmd<serde_json::Value>{tauri::async_runtime::spawn_blocking(move||crate::online::catalogue(field,q,offset,id)).await.map_err(err)?}
 #[tauri::command] pub async fn online_chapter(id:String,number:u32)->Cmd<tauri::ipc::Response>{tauri::async_runtime::spawn_blocking(move||crate::online::chapter(id,number).map(tauri::ipc::Response::new)).await.map_err(err)?}
+
+#[tauri::command] pub async fn read_epub(app:AppHandle,id:i64)->Cmd<tauri::ipc::Response>{work(app,move|lib|{let p=lib.document_path(id).map_err(err)?;if !p.extension().and_then(|x|x.to_str()).is_some_and(|e|e.eq_ignore_ascii_case("epub")){return Err("Not an EPUB".into());}crate::reader::epub_bytes(&p).map(tauri::ipc::Response::new).map_err(err)}).await}

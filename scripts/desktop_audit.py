@@ -21,7 +21,7 @@ config = json.loads((ROOT / "desktop/src-tauri/tauri.conf.json").read_text())
 assert config["app"]["security"]["capabilities"] == ["library-main"]
 cap = json.loads((ROOT / "desktop/src-tauri/capabilities/library.json").read_text())
 assert cap["windows"] == ["main"]
-assert set(cap["permissions"]) == {"allow-choose-root","allow-library-roots","allow-library-scan","allow-library-items","allow-save-annotation","allow-save-progress","allow-export-metadata","allow-restore-metadata","allow-import-media","allow-open-document","allow-read-pdf","allow-epub-count","allow-epub-chapter","allow-online-catalogue","allow-online-chapter"}
+assert set(cap["permissions"]) == {"allow-choose-root","allow-library-roots","allow-library-scan","allow-library-items","allow-save-annotation","allow-save-progress","allow-export-metadata","allow-restore-metadata","allow-import-media","allow-open-document","allow-read-pdf","allow-epub-count","allow-epub-chapter","allow-online-catalogue","allow-online-chapter","allow-read-epub"}
 version=config["version"]
 assert version in (ROOT / "desktop/src-tauri/Cargo.toml").read_text()
 assert version in (ROOT / "desktop/src-tauri/Cargo.lock").read_text()
