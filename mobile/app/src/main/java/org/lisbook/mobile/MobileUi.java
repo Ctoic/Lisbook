@@ -134,6 +134,7 @@ final class MobileUi {
                 case "next":line(c,19,4,19,20);path(c,5,4,17,12,5,20,5,4);break;
                 case "rewind":c.drawArc(4,4,20,20,-90,-285,false,p);path(c,8,3,4,4,5,9);break;
                 case "forward":c.drawArc(4,4,20,20,-90,285,false,p);path(c,16,3,20,4,19,9);break;
+                case "close":line(c,6,6,18,18);line(c,18,6,6,18);break;
                 case "down":path(c,5,9,12,16,19,9);break;
                 case "chevron":path(c,9,6,15,12,9,18);break;
                 default:c.drawCircle(12,12,7,p);break;
