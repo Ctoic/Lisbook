@@ -114,6 +114,10 @@ final class LibriVox {
         }finally{c.disconnect();}}
         throw new IOException("Too many redirects");
     }
+    static final class HttpFailure extends IOException{final int code;HttpFailure(int code){super("HTTP "+code);this.code=code;}}
+    static final class StorageFailure extends IOException{StorageFailure(String s){super(s);}}
+    static boolean retryable(Exception e){return e instanceof java.net.SocketException||e instanceof java.net.SocketTimeoutException||e instanceof java.net.UnknownHostException||(e instanceof HttpFailure&&(((HttpFailure)e).code==429||((HttpFailure)e).code>=500));}
+    static String downloadError(Exception e){if(e instanceof HttpFailure){int code=((HttpFailure)e).code;return code==404?"Audio introuvable (HTTP 404).":code==403?"Accès refusé par la source (HTTP 403).":code==429?"Source temporairement saturée (HTTP 429).":"Serveur audio : HTTP "+code+".";}if(e instanceof StorageFailure)return "Stockage : "+e.getMessage();if(e instanceof java.net.UnknownHostException)return "Connexion : serveur audio introuvable (DNS).";if(e instanceof java.net.SocketTimeoutException)return "Connexion : délai de réponse dépassé.";if(e instanceof javax.net.ssl.SSLException)return "Connexion sécurisée au serveur impossible.";if(e instanceof java.net.SocketException)return "Connexion interrompue pendant le transfert.";if(e instanceof InterruptedIOException)return "Transfert interrompu.";String m=e.getMessage();if(m!=null&&Arrays.asList("Unsupported audio host","Unsupported audio format","Invalid audio address","Invalid redirect","Too many redirects","Not audio","Unrecognized MP3 header","Incomplete audio","Chapter exceeds 100 MiB","Chapter exceeds 100 MiB or is empty").contains(m))return "Audio : "+m;return "Téléchargement impossible ("+e.getClass().getSimpleName()+").";}
     interface Progress{void update(long bytes,long total);}
     static void download(Chapter chapter,File stage,Progress progress,java.util.concurrent.atomic.AtomicBoolean cancelled)throws Exception{
         URI u=audioUrl(chapter.url);
@@ -123,9 +127,9 @@ final class LibriVox {
             try{
                 int code=c.getResponseCode();
                 if(code>=300&&code<400){String location=c.getHeaderField("Location");if(location==null||hop==5)throw new IOException("Invalid redirect");u=audioUrl(u.resolve(location).toString());continue;}
-                if(code!=200)throw new IOException("Audio HTTP "+code);
+                if(code!=200)throw new HttpFailure(code);
                 String type=c.getContentType();if(type!=null&&!type.toLowerCase(Locale.ROOT).startsWith("audio/")&&!type.toLowerCase(Locale.ROOT).startsWith("application/octet-stream"))throw new IOException("Not audio");
-                long total=c.getContentLengthLong(),done=0;if(total>MAX_AUDIO||total==0)throw new IOException("Chapter exceeds 100 MiB or is empty");
+                long total=c.getContentLengthLong(),done=0;if(total>MAX_AUDIO||total==0)throw new IOException("Chapter exceeds 100 MiB or is empty");if(total>0&&stage.getParentFile().getUsableSpace()<total+1048576)throw new StorageFailure("espace insuffisant pour ce chapitre");
                 try(InputStream in=c.getInputStream();FileOutputStream out=new FileOutputStream(stage)){
                     byte[] buf=new byte[64*1024];int n;long last=0;
                     while((n=in.read(buf))!=-1){if(cancelled.get())throw new InterruptedIOException("Download cancelled");done+=n;if(done>MAX_AUDIO)throw new IOException("Chapter exceeds 100 MiB");out.write(buf,0,n);if(done-last>=262144){progress.update(done,total);last=done;}}

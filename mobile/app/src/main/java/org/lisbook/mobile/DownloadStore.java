@@ -21,13 +21,13 @@ final class DownloadStore {
     void save(LibriVox.Chapter chapter,LibriVox.Progress progress,java.util.concurrent.atomic.AtomicBoolean cancel)throws Exception{
         synchronized(LOCK){
         if(saved(chapter.book,chapter.number))return;
-        File folder=folder(chapter.book,chapter.number);if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException("Storage unavailable");
-        if(folder.getUsableSpace()<1024*1024)throw new IOException("Not enough storage");
+        File folder=folder(chapter.book,chapter.number);if(!folder.isDirectory()&&!folder.mkdirs())throw new LibriVox.StorageFailure("dossier inaccessible");
+        if(folder.getUsableSpace()<1024*1024)throw new LibriVox.StorageFailure("espace insuffisant");
         File part=new File(folder,"chapter.part"),dest=audio(chapter.book,chapter.number);
         try{
-            LibriVox.download(chapter,part,progress,cancel);
+            for(int attempt=0;;attempt++){try{LibriVox.download(chapter,part,progress,cancel);break;}catch(Exception e){part.delete();if(cancel.get()||attempt>=1||!LibriVox.retryable(e))throw e;Thread.sleep(1500);}}
             if(cancel.get())throw new InterruptedIOException("Download cancelled");
-            if(!part.renameTo(dest))throw new IOException("Unable to save chapter");
+            if(!part.renameTo(dest))throw new LibriVox.StorageFailure("enregistrement du fichier impossible");
             AtomicFile meta=new AtomicFile(new File(folder,"metadata.json"));FileOutputStream out=meta.startWrite();
             try{out.write(chapter.json().toString().getBytes(StandardCharsets.UTF_8));meta.finishWrite(out);}catch(Exception e){meta.failWrite(out);dest.delete();throw e;}
         }finally{part.delete();}

@@ -16,6 +16,11 @@ final class MobileUi {
     static final int BG=0xff080f0b,SURFACE=0xff111c14,ELEVATED=0xff18231b,INK=0xfff3f5ee,MUTED=0xffb2beb5,ACCENT=0xff91df36,SOFT=0xff1b3318,LINE=0xff29382c,DARK=0xff10200c;
     private final Context c;
     MobileUi(Context context){c=context;}
+    static int contentWidth(int widthDp){return Math.min(widthDp,920);}
+    int contentWidth(){return contentWidth(c.getResources().getConfiguration().screenWidthDp);}
+    boolean wide(){return c.getResources().getConfiguration().screenWidthDp>=840;}
+    void content(ScrollView scroll,LinearLayout body){FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(c.getResources().getConfiguration().screenWidthDp>=600?dp(contentWidth()):-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);scroll.addView(body,lp);}
+    void boundedAction(LinearLayout parent,View view,int top){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(wide()?dp(300):-1,-2);lp.topMargin=dp(top);lp.gravity=parent.getGravity()&Gravity.HORIZONTAL_GRAVITY_MASK;parent.addView(view,lp);}
     int dp(float n){return Math.round(n*c.getResources().getDisplayMetrics().density);}
     LinearLayout column(){LinearLayout l=new LinearLayout(c);l.setOrientation(LinearLayout.VERTICAL);return l;}
     LinearLayout row(){LinearLayout l=new LinearLayout(c);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}

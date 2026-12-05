@@ -51,6 +51,9 @@ public final class NativeSmoke extends Instrumentation {
                 boolean rejected=false;try{LibriVox.audioUrl(invalid);}catch(Exception e){rejected=true;}require(rejected,"reject unsafe source");
             }
             require(!DownloadStore.valid("../secret"),"reject traversal");
+            require(MobileUi.contentWidth(360)==360&&MobileUi.contentWidth(1400)==920,"bounded tablet content");
+            require(LibriVox.downloadError(new LibriVox.HttpFailure(404)).contains("404")&&!LibriVox.retryable(new LibriVox.HttpFailure(404)),"missing source diagnostic");
+            require(LibriVox.retryable(new java.net.SocketTimeoutException())&&LibriVox.retryable(new LibriVox.HttpFailure(503))&&!LibriVox.retryable(new LibriVox.StorageFailure("test")),"retry only transient failures");
             require(!EbookCatalog.filename("../x.pdf")&&!EbookCatalog.id("../x"),"ebook path validation");
             require(LibriVox.listedChapters(new LibriVox.Book(new org.json.JSONObject().put("id","123").put("title","Empty"))).isEmpty(),"exclude empty audio metadata");
             require(EbookArt.url("valid_item").equals("https://archive.org/services/img/valid_item")&&EbookArt.url("../x").isEmpty(),"ebook thumbnail URL");
