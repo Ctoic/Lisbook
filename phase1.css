@@ -260,3 +260,5 @@ body:has(.app-header) :focus-visible{outline:2px solid var(--focus);outline-offs
 :root[data-app-theme=light] .action:not(.secondary),:root[data-app-theme=light] button.action{color:#fff;background:var(--accent)}:root[data-app-theme=light] #reader-selection-tools button{color:#fff}#library-books .document-card .book-motif{aspect-ratio:2/3;max-height:230px}.library-filters{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}#app-theme{max-width:280px}#home-reading p{overflow-wrap:anywhere}
 
 .note-tag{display:inline-block;padding:4px 8px;border-radius:6px;background:var(--accent-soft);color:var(--text);font-size:.75rem;margin:0 0 8px}.notebook-entry .actions button{min-height:44px}.reader-note-filters{gap:8px}#reader-note-tag{width:100%}
+
+:root[data-app-theme=light] .discover-feature,:root[data-app-theme=light] .book-detail-header{background:linear-gradient(135deg,#eff4e9,#d6e7cc);color:var(--text)}:root[data-app-theme=light] #reader-text[data-theme=dark]{background:#111c14;color:#f3f5ee}:root[data-app-theme=light] .book-motif,:root[data-app-theme=light] .editorial-cover{background:#dcebd1;color:#234b10}

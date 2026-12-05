@@ -137,6 +137,15 @@ try:
         assert not external,external
         assert not errors,errors
         print("Offline PDF canvas, compressed EPUB chapters and WebM playback/seek passed on mobile viewport")
+        page.goto(base+"/index.html")
+        expect(page.locator("#home-reading")).to_contain_text("legacy.epub")
+        page.goto(base+"/workspace.html")
+        page.locator("#app-theme").select_option("light")
+        expect(page.locator("html")).to_have_attribute("data-app-theme","light")
+        page.goto(base+"/library.html")
+        expect(page.locator("html")).to_have_attribute("data-app-theme","light")
+        page.goto(base+"/workspace.html")
+        page.locator("#app-theme").select_option("dark")
         context.set_offline(False)
         page.route("**/api/librivox?*",lambda route:route.fulfill(json={"books":[{"id":"123","title":"Test book","author":"Test author","language":"French","duration":"01:00","sections":[{"number":1,"title":"Chapter one","url":"https://archive.org/download/test/a.mp3"},{"number":2,"title":"Chapter two","url":"https://archive.org/download/test/b.mp3"},{"number":3,"title":"Rejected","url":"https://archive.org.evil.example/a.mp3"}]}]}))
         page.goto(base+"/online.html")
