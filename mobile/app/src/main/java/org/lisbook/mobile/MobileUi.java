@@ -56,6 +56,21 @@ final class MobileUi {
         frame.addView(body,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
         scroll.addView(frame,new ScrollView.LayoutParams(-1,-2));
     }
+    void auxiliaryNav(android.app.Activity activity,LinearLayout body,String active){
+        placeNav(body,null,nav(active,tab->{
+            Intent intent=new Intent(activity,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("tab",tab);
+            activity.startActivity(intent);activity.finish();
+        }));
+    }
+    final class AuxiliaryAudio{
+        private final MiniPlayer dock;
+        private boolean registered;
+        private final android.content.BroadcastReceiver receiver=new android.content.BroadcastReceiver(){public void onReceive(Context context,Intent i){dock.update(i);}};
+        AuxiliaryAudio(LinearLayout body){dock=new MiniPlayer(this::send);body.addView(dock,new LinearLayout.LayoutParams(-1,-2));}
+        private void send(String action){try{c.startService(new Intent(c,AudioService.class).setAction(action));}catch(Exception ignored){}}
+        void start(){if(registered)return;android.content.IntentFilter filter=new android.content.IntentFilter(AudioService.STATE);if(android.os.Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null);registered=true;send(AudioService.STATE);}
+        void stop(){if(registered){c.unregisterReceiver(receiver);registered=false;}}
+    }
     /** Keep a compact toolbar outside the scroll viewport, inside system insets. */
     void pinHeader(ScrollView scroll,View header){
         if(!(scroll.getParent() instanceof LinearLayout))throw new IllegalArgumentException("Header needs a vertical scroll host");
@@ -138,7 +153,7 @@ final class MobileUi {
         final TextView title,subtitle,speedLabel,elapsed,total;
         final ProgressBar progress;final SeekBar seek;final ImageView toggle,art;
         final FrameLayout previous,next,back,forward,timer,queueButton;
-        final LinearLayout secondary,seekRow;final Consumer<String> control;
+        final LinearLayout secondary,seekRow,identity,transportRow;final Consumer<String> control;
         private int duration;private boolean dragging,ready,expanded;
         private String artKey="",activeSource="",activeBook="";
         private String queueSignature="";private int currentChapter=-1;
@@ -146,20 +161,20 @@ final class MobileUi {
         MiniPlayer(Consumer<String> action){
             super(c);control=action;setOrientation(VERTICAL);pad(this,10,4,10,4);setVisibility(GONE);
             LinearLayout panel=column();panel.setBackground(shape(ELEVATED,16,LINE));pad(panel,10,6,10,6);addView(panel,new LinearLayout.LayoutParams(-1,-2));
-            LinearLayout top=row();
+            LinearLayout top=row();identity=row();transportRow=row();transportRow.setGravity(Gravity.CENTER);
             FrameLayout cover=new FrameLayout(c);cover.setBackground(shape(SOFT,8,0));cover.setClipToOutline(true);cover.addView(new Icon(c,"audio",ACCENT),new FrameLayout.LayoutParams(dp(24),dp(24),Gravity.CENTER));
-            art=new ImageView(c);art.setScaleType(ImageView.ScaleType.FIT_CENTER);cover.addView(art,new FrameLayout.LayoutParams(-1,-1));cover.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);top.addView(cover,new LinearLayout.LayoutParams(dp(48),dp(48)));
+            art=new ImageView(c);art.setScaleType(ImageView.ScaleType.FIT_CENTER);cover.addView(art,new FrameLayout.LayoutParams(-1,-1));cover.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);identity.addView(cover,new LinearLayout.LayoutParams(dp(48),dp(48)));
             LinearLayout labels=column();pad(labels,10,0,5,0);labels.setOnClickListener(v->openPlayer());labels.setFocusable(true);labels.setContentDescription("Ouvrir le lecteur audio");
             title=text("En cours de lecture",14,INK,true);title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);labels.addView(title);
-            subtitle=text("",11,MUTED,false);subtitle.setMaxLines(2);subtitle.setEllipsize(TextUtils.TruncateAt.END);add(labels,subtitle,4);top.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-            previous=iconAction("previous","Chapitre précédent téléchargé",false,()->openChapter(currentChapter-1));top.addView(previous);
-            back=transport("rewind","15","Reculer de 15 secondes",()->control.accept(AudioService.BACK));top.addView(back);
-            toggle=new ImageView(c);toggle.setScaleType(ImageView.ScaleType.CENTER_INSIDE);playbackIcon(toggle,false,DARK);toggle.setBackground(ripple(ACCENT,22,0));toggle.setContentDescription("Écouter");toggle.setFocusable(true);toggle.setOnClickListener(v->control.accept(AudioService.TOGGLE));top.addView(toggle,new LinearLayout.LayoutParams(dp(48),dp(48)));
-            forward=transport("forward","30","Avancer de 30 secondes",()->control.accept(AudioService.FORWARD));top.addView(forward);
-            next=iconAction("next","Chapitre suivant téléchargé",false,()->openChapter(currentChapter+1));top.addView(next);
+            subtitle=text("",11,MUTED,false);subtitle.setMaxLines(2);subtitle.setEllipsize(TextUtils.TruncateAt.END);add(labels,subtitle,4);identity.addView(labels,new LinearLayout.LayoutParams(0,-2,1));top.addView(identity,new LinearLayout.LayoutParams(0,-2,1));
+            previous=iconAction("previous","Chapitre précédent téléchargé",false,()->openChapter(currentChapter-1));transportRow.addView(previous);
+            back=transport("rewind","15","Reculer de 15 secondes",()->control.accept(AudioService.BACK));transportRow.addView(back);
+            toggle=new ImageView(c);toggle.setScaleType(ImageView.ScaleType.CENTER_INSIDE);playbackIcon(toggle,false,DARK);toggle.setBackground(ripple(ACCENT,22,0));toggle.setContentDescription("Écouter");toggle.setFocusable(true);toggle.setOnClickListener(v->control.accept(AudioService.TOGGLE));transportRow.addView(toggle,new LinearLayout.LayoutParams(dp(48),dp(48)));
+            forward=transport("forward","30","Avancer de 30 secondes",()->control.accept(AudioService.FORWARD));transportRow.addView(forward);
+            next=iconAction("next","Chapitre suivant téléchargé",false,()->openChapter(currentChapter+1));transportRow.addView(next);
             secondary=row();speedLabel=text("1×",14,INK,true);speedLabel.setGravity(Gravity.CENTER);speedLabel.setBackground(ripple(ELEVATED,10,LINE));speedLabel.setContentDescription("Vitesse de lecture : 1×");speedLabel.setFocusable(true);speedLabel.setOnClickListener(v->chooseSpeed());secondary.addView(speedLabel,new LinearLayout.LayoutParams(dp(56),dp(48)));
             timer=iconAction("moon","Minuterie de sommeil",false,()->chooseTimer());secondary.addView(timer);
-            queueButton=iconAction("list","Ouvrir le lecteur et la file de chapitres",false,()->openPlayer());secondary.addView(queueButton);top.addView(secondary);panel.addView(top);
+            queueButton=iconAction("list","Ouvrir le lecteur et la file de chapitres",false,()->openPlayer());secondary.addView(queueButton);secondary.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);top.addView(transportRow,new LinearLayout.LayoutParams(-2,-2));top.addView(secondary,new LinearLayout.LayoutParams(0,-2,1));panel.addView(top);
             progress=new ProgressBar(c,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(1000);progress.setProgressTintList(ColorStateList.valueOf(ACCENT));progress.setProgressBackgroundTintList(ColorStateList.valueOf(LINE));progress.setContentDescription("Progression de lecture");panel.addView(progress,new LinearLayout.LayoutParams(-1,dp(4)));
             seekRow=row();elapsed=text("0:00",11,MUTED,false);total=text("0:00",11,MUTED,false);seekRow.addView(elapsed);
             seek=new SeekBar(c);seek.setMax(1000);seek.setProgressTintList(ColorStateList.valueOf(ACCENT));seek.setThumbTintList(ColorStateList.valueOf(ACCENT));seek.setContentDescription("Position de lecture");seekRow.addView(seek,new LinearLayout.LayoutParams(0,dp(48),1));seekRow.addView(total);panel.addView(seekRow);
@@ -175,7 +190,7 @@ final class MobileUi {
         private void send(Intent intent){try{c.startService(intent);}catch(Exception e){Toast.makeText(c,"Service audio indisponible",Toast.LENGTH_SHORT).show();}}
         private void chooseSpeed(){if(!ready)return;float[] values={.75f,1f,1.25f,1.5f,1.75f,2f};new LisbookDialog.Builder(c).setTitle("Vitesse de lecture").setItems(new String[]{"0.75×","1×","1.25×","1.5×","1.75×","2×"},(d,n)->send(new Intent(c,AudioService.class).setAction(AudioService.SPEED).putExtra("speed",values[n]))).setNegativeButton("Annuler",null).show();}
         private void chooseTimer(){if(!ready)return;int[] minutes={0,15,30,45,60};new LisbookDialog.Builder(c).setTitle("Minuterie de sommeil").setItems(new String[]{"Désactivée","15 minutes","30 minutes","45 minutes","60 minutes"},(d,n)->send(new Intent(c,AudioService.class).setAction(AudioService.TIMER).putExtra("minutes",minutes[n]))).setNegativeButton("Annuler",null).show();}
-        private void applyExpanded(boolean value){expanded=value;for(View v:new View[]{previous,back,forward,next,secondary,seekRow})v.setVisibility(value?VISIBLE:GONE);progress.setVisibility(value?GONE:VISIBLE);}
+        private void applyExpanded(boolean value){expanded=value;secondary.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));for(View v:new View[]{previous,back,forward,next,secondary,seekRow})v.setVisibility(value?VISIBLE:GONE);progress.setVisibility(value?GONE:VISIBLE);}
         @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);post(()->{android.content.res.Configuration cfg=c.getResources().getConfiguration();boolean value=railFor(cfg.screenWidthDp,cfg.screenHeightDp)&&expandedDockFor(Math.round(getWidth()/c.getResources().getDisplayMetrics().density),cfg.screenHeightDp);if(value!=expanded)applyExpanded(value);});}
         private void enabled(View v,boolean on){v.setEnabled(on);v.setAlpha(on?1f:.35f);}
         private void updateQueue(String id,String source){

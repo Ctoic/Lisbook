@@ -22,3 +22,6 @@ Reading page count and navigation now derive from measured column width; two-col
 
 ## Sticky native headers
 Fixed toolbar outside scrolling content for Home, Discover, Library, Settings, Downloads, Ebook catalogue and Player, preserving native safe insets and responsive width. Only body scrolls; existing reader web toolbar is separate. Instrumentation verifies real scrolling with unchanged toolbar position at two widths. Detailed catalogue book summary and reader contextual panel remain separate refinements. Physical validation pending.
+
+## Reader and auxiliary navigation refinement
+Settings, Downloads and Ebook catalogue use shared native navigation and subscribe to the existing service-backed dock while visible. Full Player landscape uses cover/title at left, downloaded chapters at right and fixed transport below the scrolling body. Shared dock balances metadata and options around centered transport. Existing stream playback remains supported; complete online queue and independently scrolling fixed book summary are still pending. No physical validation claimed.

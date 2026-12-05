@@ -10,9 +10,9 @@ import java.util.concurrent.*;
 
 public final class EbookActivity extends Activity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
-    private MobileUi ui;private LinearLayout results;private EditText search;private MobileUi.Choice source,language;private TextView status;private ProgressBar progress;private Button go,prev,next;private boolean busy,dead;private int page=1;private String query="",lang="";private boolean archive=false;
-    @Override public void onCreate(Bundle state){super.onCreate(state);ui=new MobileUi(this);LinearLayout shell=ui.column();shell.setBackgroundColor(MobileUi.BG);setContentView(shell);ui.systemInsets(shell);
-        ScrollView scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout body=ui.column();ui.pad(body,16,14,16,24);ui.content(scroll,body);
+    private MobileUi ui;private MobileUi.AuxiliaryAudio auxiliaryAudio;private LinearLayout results;private EditText search;private MobileUi.Choice source,language;private TextView status;private ProgressBar progress;private Button go,prev,next;private boolean busy,dead;private int page=1;private String query="",lang="";private boolean archive=false;
+    @Override public void onCreate(Bundle state){super.onCreate(state);ui=new MobileUi(this);LinearLayout shell=ui.column();shell.setBackgroundColor(MobileUi.BG);ui.mountShell(this,shell);ui.systemInsets(shell);
+        ScrollView scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));auxiliaryAudio=ui.new AuxiliaryAudio(shell);ui.auxiliaryNav(this,shell,"Discover");LinearLayout body=ui.column();ui.pad(body,16,14,16,24);ui.content(scroll,body);
         EditorialUi visual=new EditorialUi(this,ui);LinearLayout brand=visual.brand();brand.addView(ui.iconAction("download","Téléchargements",false,()->startActivity(new Intent(this,DownloadsActivity.class))));ui.pinHeader(scroll,brand);ui.add(body,ui.text("EXPLORER LES CATALOGUES",10,MobileUi.ACCENT,true),14);ui.add(body,ui.heading("Découvrir",29),5);LinearLayout tabs=ui.row();ui.weight(tabs,ui.button("Audio",false,this::finish),0);ui.weight(tabs,ui.button("PDF / EPUB",true,()->{}),8);ui.add(body,tabs,12);
         source=ui.new Choice("Catalogue",new String[]{"Project Gutenberg · EPUB","Internet Archive · PDF / EPUB"});ui.add(body,source,12);
         language=ui.new Choice("Langue",new String[]{"Toutes les langues","Anglais","Français"});ui.add(body,language,8);
@@ -30,4 +30,7 @@ public final class EbookActivity extends Activity {
     private void save(EbookCatalog.Entry entry,EbookCatalog.Choice f){if(busy)return;working(true);status.setText("Téléchargement "+f.kind.toUpperCase(Locale.ROOT)+"…");worker.execute(()->{try{String key=new DocumentStore(this).save(entry,f);runOnUiThread(()->{if(dead)return;working(false);prev.setEnabled(page>1);next.setEnabled(page<100);status.setText("Enregistré dans la bibliothèque · Hors ligne");new LisbookDialog.Builder(this).setTitle("Prêt à lire").setNegativeButton("Plus tard",null).setPositiveButton("Lire",(d,w)->open(this,key)).show();});}catch(Exception e){runOnUiThread(()->{if(!dead){working(false);status.setText("Échec du téléchargement ou fichier restreint. Essayez une autre édition.");}});}});}
     static void open(Context c,String key){c.startActivity(new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("document_key",key));}
     @Override protected void onDestroy(){dead=true;worker.shutdownNow();super.onDestroy();}
+    @Override protected void onStart(){super.onStart();auxiliaryAudio.start();}
+    @Override protected void onStop(){auxiliaryAudio.stop();super.onStop();}
+
 }
