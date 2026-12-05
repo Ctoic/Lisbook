@@ -5,6 +5,8 @@ Changes are recorded by release candidate; entries describe implemented code, no
 ## Unreleased — stabilization of 1.0.0-rc.33
 
 ### Fixed
+- Harmonize Android native catalogue, player and accessibility labels in French; preserve internal playback-state identifiers.
+- Add a separate-tab reader link to the streaming dock and remember the selected chapter position in the current browser session. Explicitly reselect the same chapter to resume; no autoplay on navigation.
 - Reconstruct the desktop audit after a Python syntax error, preserving locked dependency checks.
 - Replace catalogue download confirmation with an accessible application dialog; test cancel and confirm flows.
 - Translate catalogue status messages and handle cover-download errors within transfer cleanup.

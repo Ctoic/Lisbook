@@ -158,6 +158,8 @@ try:
         page.route("https://archive.org/download/test/*.mp3",lambda route:route.abort())
         page.locator(".online-chapter").filter(has_text="Chapter one").get_by_role("button",name="Écouter",exact=True).click()
         expect(page.locator("#online-chapter-name")).to_contain_text("Chapitre 1/2 · Chapter one")
+        expect(page.locator("#online-continue-reading")).to_have_attribute("target","_blank")
+        expect(page.locator("#online-continue-reading")).to_have_attribute("href","reader.html")
         expect(page.locator(".online-chapter[aria-current=true]")).to_contain_text("Chapter one")
         page.locator("#online-track-next").click()
         expect(page.locator("#online-chapter-name")).to_contain_text("Chapitre 2/2 · Chapter two")

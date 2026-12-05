@@ -35,3 +35,6 @@ Conserver les fichiers originaux et exporter les notes importantes. Les copies n
 - Pour signaler un problème, indiquer plateforme, version, commit si disponible, étapes de reproduction et résultat attendu. Ne pas joindre de document privé ou de secret à une issue publique.
 
 Voir les [conditions de publication](phase-06-adaptive-premium-experience.md#phase-07--release-stabilization-rc33-corrected).
+
+### Continuité audio Web
+Pour continuer à écouter en consultant un document, utilisez « Lire dans un autre onglet » depuis le lecteur audio en ligne ou local et conservez l’onglet audio ouvert. Si vous naviguez dans le même onglet, l’audio s’interrompt : la position de streaming est mémorisée dans la session du navigateur et restaurée lors de la sélection explicite du même chapitre, si la source reste accessible. Aucune lecture automatique après navigation. Cette reprise n’est pas une lecture continue dans une application monopage.
