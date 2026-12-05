@@ -46,3 +46,6 @@ Settings now offers Stable (default) or Bêta (explicit confirmation, persisted 
 
 ## Windows beta discovery
 Optional channel selector persisted in desktop workspace settings. The existing check_updates command accepts an optional Boolean; fixed GitHub endpoint, 30-item/1 MiB bound, strict numeric RC ordering and draft filtering. No added native permission or beta installation path. Stable installation remains unchanged and independently rechecks stable metadata. No signed beta release is yet available. Physical and CI acceptance pending.
+
+## Signed beta draft pipeline
+The protected distribution workflow accepts explicit `channel: stable` or `channel: beta` and checks version/channel agreement, Windows version metadata and Android versionCode. The same independently pinned Ed25519 key and platform signer checks apply. A beta draft uses GitHub prerelease metadata and a signed manifest with `channel: beta`. Stable promotion and existing TUF stable repository rules are not widened. The workflow is manual, main-only, requires successful exact-commit CI and protected environments. No secret or public production root has been provisioned by this change. Beta publication/installation is not active until signer provisioning, end-to-end signed upgrade tests and native verification policy are validated; never use ephemeral debug certificates for release updates.

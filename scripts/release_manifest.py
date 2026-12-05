@@ -15,8 +15,14 @@ def public_der(key):
     if len(der)!=44 or not der.startswith(bytes.fromhex("302a300506032b6570032100")):
         raise ValueError("Expected Ed25519 public key")
     return der
+def release_channel(version):
+    base=r"(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})"
+    if re.fullmatch(base,version):return "stable"
+    if re.fullmatch(base+r"-rc\.[1-9][0-9]{0,8}",version):return "beta"
+    raise ValueError("Invalid release version")
 def payload(directory,version,sha):
-    if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)",version) or not re.fullmatch(r"[a-f0-9]{40}",sha):
+    channel=release_channel(version)
+    if not re.fullmatch(r"[a-f0-9]{40}",sha):
         raise ValueError("Invalid release identity")
     assets={}
     for name in ASSETS:
@@ -25,7 +31,7 @@ def payload(directory,version,sha):
             raise ValueError("Invalid asset: "+name)
         with p.open("rb") as stream: digest=hashlib.file_digest(stream,"sha256").hexdigest()
         assets[name]={"sha256":digest,"size":p.stat().st_size}
-    return (json.dumps({"schema":1,"repository":"YakeDev/Lisbook","channel":"stable","version":version,"source_commit":sha,"assets":assets},sort_keys=True,separators=(",",":"))+"\n").encode()
+    return (json.dumps({"schema":1,"repository":"YakeDev/Lisbook","channel":channel,"version":version,"source_commit":sha,"assets":assets},sort_keys=True,separators=(",",":"))+"\n").encode()
 def verify(directory,version,sha,key):
     public_der(key)
     manifest=directory/MANIFEST;sig=directory/SIGNATURE

@@ -1,11 +1,17 @@
-name: Signed stable distribution (draft)
+name: Signed release distribution (draft)
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: Exact stable version already committed to main
+        description: Exact stable or RC version already committed to main
         required: true
         type: string
+      channel:
+        description: Distribution channel (beta creates a prerelease draft)
+        required: true
+        default: stable
+        type: choice
+        options: [stable, beta]
 permissions:
   contents: read
 concurrency:
@@ -13,6 +19,7 @@ concurrency:
   cancel-in-progress: false
 env:
   RELEASE_VERSION: ${{ inputs.version }}
+  RELEASE_CHANNEL: ${{ inputs.channel }}
 jobs:
   gate:
     if: github.ref == 'refs/heads/main'
@@ -238,5 +245,7 @@ jobs:
           tag="v$RELEASE_VERSION"
           if gh release view "$tag" >/dev/null 2>&1; then echo 'Release already exists; refusing replacement'; exit 1; fi
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then echo 'Tag already exists'; exit 1; fi
-          gh release create "$tag" signed/Lisbook-android.apk signed/Lisbook-windows-x64-setup.exe signed/SHA256SUMS.txt signed/android.sbom.cdx.json signed/windows.sbom.cdx.json signed/release-manifest.json signed/release-manifest.sig --draft --target "$GITHUB_SHA" --title "Lisbook $tag" --notes "Signed candidate from $GITHUB_SHA. Physical upgrade acceptance required before publication."
-          gh release view "$tag" --json isDraft,targetCommitish,assets
+          flags=()
+          if [ "$RELEASE_CHANNEL" = beta ]; then flags+=(--prerelease); fi
+          gh release create "$tag" signed/Lisbook-android.apk signed/Lisbook-windows-x64-setup.exe signed/SHA256SUMS.txt signed/android.sbom.cdx.json signed/windows.sbom.cdx.json signed/release-manifest.json signed/release-manifest.sig --draft "${flags[@]}" --target "$GITHUB_SHA" --title "Lisbook $tag" --notes "Signed $RELEASE_CHANNEL candidate from $GITHUB_SHA. Physical upgrade acceptance required before publication."
+          gh release view "$tag" --json isDraft,isPrerelease,targetCommitish,assets
