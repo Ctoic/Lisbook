@@ -180,7 +180,7 @@ try:
         page.locator("#library-books .document-card").filter(has=page.locator("h3[title=\"test.epub\"]")).get_by_role("button",name="Ajouter aux favoris").click()
         expect(page.locator("#library-message")).to_contain_text("Favori mis à jour.")
         page.locator("#library-filter").select_option("favorites")
-        expect(page.locator("#library-books")).to_contain_text("test.epub")
+        expect(page.locator("#library-books h3[title=\"test.epub\"]")).to_be_visible()
         page.locator("#library-filter").select_option("all")
         page.locator("#library-format").select_option("epub")
         page.locator(".document-card").filter(has=page.locator("h3[title=\"test.epub\"]")).get_by_role("link",name="Reprendre").click()
