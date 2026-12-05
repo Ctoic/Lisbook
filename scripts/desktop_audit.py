@@ -23,6 +23,8 @@ cap = json.loads((ROOT / "desktop/src-tauri/capabilities/library.json").read_tex
 assert cap["windows"] == ["main"]
 assert set(cap["permissions"]) == {"allow-choose-root","allow-library-roots","allow-library-scan","allow-library-items","allow-save-annotation","allow-save-progress","allow-export-metadata","allow-restore-metadata","allow-import-media","allow-open-document","allow-read-pdf","allow-epub-count","allow-epub-chapter","allow-online-catalogue","allow-online-chapter","allow-read-epub"}
 version=config["version"]
+assert json.loads((ROOT / "desktop/package.json").read_text())["version"] == version
+assert json.loads((ROOT / "desktop/package-lock.json").read_text())["packages"][""]["version"] == version
 assert version in (ROOT / "desktop/src-tauri/Cargo.toml").read_text()
 assert version in (ROOT / "desktop/src-tauri/Cargo.lock").read_text()
 assert f"Lisbook-{version}-x64-setup.exe" in (ROOT / "desktop/installer/lisbook.nsi").read_text()
