@@ -21,6 +21,7 @@ jobs:
       - run: python3 -m venv .venv && .venv/bin/python -m pip install -r requirements-test.txt
       - run: .venv/bin/python -m playwright install --with-deps chromium
       - run: .venv/bin/python scripts/web_reader_test.py
+      - run: .venv/bin/python scripts/web_update_test.py
       - run: .venv/bin/python scripts/responsive_review.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

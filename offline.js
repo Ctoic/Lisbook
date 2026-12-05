@@ -54,9 +54,13 @@ document.addEventListener("DOMContentLoaded",()=>{
  }
  el("update-version").textContent="Application Web · Cache hors ligne";
  if(!navigator.serviceWorker||!window.isSecureContext){check.disabled=true;status.textContent="Vérification du cache indisponible sur ce navigateur.";return;}
- const worker=navigator.serviceWorker;let available=false,hadController=!!worker.controller;
- function notify(){available=true;reload.hidden=false;status.textContent="Nouvelle version du cache détectée. Terminez votre lecture avant d’actualiser.";}
- worker.addEventListener("controllerchange",()=>{const previous=hadController;hadController=!!worker.controller;if(previous&&hadController)notify();});
- reload.addEventListener("click",()=>{if(available)location.reload();});
- check.addEventListener("click",async()=>{check.disabled=true;try{const reg=await worker.getRegistration();if(!reg){status.textContent="Mode hors ligne non activé. Le site charge les ressources en ligne.";return;}status.textContent="Vérification du cache…";if(reg.installing||reg.waiting)notify();await reg.update();if(reg.installing||reg.waiting)notify();if(!available)status.textContent="Aucune nouvelle version détectée pour le moment.";}catch{status.textContent="Vérification indisponible hors ligne.";}finally{check.disabled=false;}});
+
+ const worker=navigator.serviceWorker;let applying=false,hadController=!!worker.controller,registration=null;
+ function waiting(){if(registration?.waiting&&hadController){reload.hidden=false;status.textContent="Mise à jour prête. Fermez les autres onglets Lisbook et terminez votre lecture avant d’actualiser.";return true;}return false;}
+ function observe(reg){registration=reg;reg.addEventListener("updatefound",()=>{const candidate=reg.installing;if(candidate)candidate.addEventListener("statechange",()=>{if(candidate.state==="installed")waiting();});});waiting();}
+ worker.addEventListener("message",event=>{if(event.data?.type==="LISBOOK_UPDATE_OTHER_TABS"){applying=false;reload.disabled=false;status.textContent="Fermez les autres onglets Lisbook, puis réessayez."; }});
+ worker.addEventListener("controllerchange",()=>{const previous=hadController;hadController=!!worker.controller;if(applying&&hadController){location.reload();return;}if(previous&&hadController){reload.hidden=false;status.textContent="Nouvelle version active. Vous pouvez actualiser cette page."; }});
+ worker.getRegistration().then(reg=>{if(reg)observe(reg);}).catch(()=>{});
+ reload.addEventListener("click",()=>{if(!registration?.waiting){location.reload();return;}applying=true;reload.disabled=true;status.textContent="Activation de la mise à jour…";registration.waiting.postMessage({type:"LISBOOK_ACTIVATE_UPDATE"});setTimeout(()=>{if(applying){applying=false;reload.disabled=false;status.textContent="Activation non confirmée. Réessayez."; }},15000);});
+ check.addEventListener("click",async()=>{check.disabled=true;try{const reg=await worker.getRegistration();if(!reg){status.textContent="Mode hors ligne non activé. Le site charge les ressources en ligne.";return;}if(registration!==reg)observe(reg);if(waiting())return;status.textContent="Vérification du cache…";await reg.update();if(!waiting())status.textContent=reg.installing?"Téléchargement de la mise à jour…":"Aucune nouvelle version détectée pour le moment.";}catch{status.textContent="Vérification indisponible hors ligne.";}finally{check.disabled=false;}});
 });
