@@ -70,6 +70,59 @@ def prepare(root_path,config,assets,out,previous=None,clock=None):
     tsb=sign_role(ts,root,"timestamp",config["sign"]["timestamp"])
     (md_dir/f"{root.version}.root.json").write_bytes(root_path.read_bytes())
     for role,data in (("targets",tb),("snapshot",sb),("timestamp",tsb)):(md_dir/(role+".json")).write_bytes(data)
+
+def rotate_root(old_path,config,destination,clock=None):
+    """Next root must satisfy BOTH old and new root thresholds."""
+    clock=clock or now();old_md=Metadata.from_file(str(old_path));old=old_md.signed
+    old.verify_delegate("root",old_md.signed_bytes,old_md.signatures)
+    new=Root(version=old.version+1,expires=clock+timedelta(days=365),consistent_snapshot=False)
+    seen=set()
+    for role,(count,threshold) in ROLES.items():
+        keys=[read_public(p) for p in config["public"][role]]
+        if len(keys)!=count or len({k.keyid for k in keys})!=count or any(k.keyid in seen for k in keys):raise ValueError("Distinct role keys required")
+        for k in keys:new.add_key(k,role);seen.add(k.keyid)
+        new.roles[role].threshold=threshold
+    md=Metadata(new)
+    keys={**config["sign"]["old_root"],**config["sign"]["root"]}
+    for keyid,path in keys.items():
+        key=new.keys.get(keyid) or old.keys.get(keyid)
+        if key is None or keyid not in set(old.roles["root"].keyids+new.roles["root"].keyids):raise ValueError("Unauthorized root signer")
+        signer=Signer.from_priv_key_uri("file2:"+str(Path(path).resolve()),key)
+        md.sign(signer,append=True)
+    old.verify_delegate("root",md.signed_bytes,md.signatures)
+    new.verify_delegate("root",md.signed_bytes,md.signatures)
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    with destination.open("xb") as stream:stream.write(md.to_bytes())
+
+def renew(root_path,config,previous,out,clock=None):
+    """Renew snapshot and timestamp only, preserving the signed targets bytes.
+    Never extend targets expiry without its offline threshold signers.
+    """
+    clock=clock or now();root_md=Metadata.from_file(str(root_path));root=root_md.signed
+    root.verify_delegate("root",root_md.signed_bytes,root_md.signatures)
+    if root.is_expired(clock):raise ValueError("Root expired")
+    old={}
+    for role in ("targets","snapshot","timestamp"):
+        p=previous/"metadata"/(role+".json")
+        md=Metadata.from_file(str(p));root.verify_delegate(role,md.signed_bytes,md.signatures);old[role]=(md,p.read_bytes())
+    t,tb=old["targets"];s,sb=old["snapshot"];ts,_=old["timestamp"]
+    if t.signed.is_expired(clock):raise ValueError("Targets expired; offline targets signing required")
+    ts.signed.snapshot_meta.verify_length_and_hashes(sb)
+    s.signed.meta["targets.json"].verify_length_and_hashes(tb)
+    if ts.signed.snapshot_meta.version!=s.signed.version or s.signed.meta["targets.json"].version!=t.signed.version:raise ValueError("Previous metadata chain mismatch")
+    for name in TARGET_NAMES:
+        with (previous/"targets"/name).open("rb") as stream:t.signed.targets[name].verify_length_and_hashes(stream)
+    snapshot=Metadata(Snapshot(version=s.signed.version+1,expires=min(clock+timedelta(days=7),t.signed.expires),meta={"targets.json":MetaFile.from_data(t.signed.version,tb,["sha256"])}))
+    snapshot_bytes=sign_role(snapshot,root,"snapshot",config["sign"]["snapshot"])
+    timestamp=Metadata(Timestamp(version=ts.signed.version+1,expires=min(clock+timedelta(days=1),snapshot.signed.expires),snapshot_meta=MetaFile.from_data(snapshot.signed.version,snapshot_bytes,["sha256"])))
+    timestamp_bytes=sign_role(timestamp,root,"timestamp",config["sign"]["timestamp"])
+    out.mkdir(parents=True,exist_ok=False)
+    shutil.copytree(previous/"targets",out/"targets")
+    metadata=out/"metadata";metadata.mkdir()
+    for p in (previous/"metadata").glob("*.root.json"):
+        if p.is_file() and not p.is_symlink():shutil.copyfile(p,metadata/p.name)
+    (metadata/f"{root.version}.root.json").write_bytes(root_path.read_bytes())
+    for role,data in (("targets",tb),("snapshot",snapshot_bytes),("timestamp",timestamp_bytes)):(metadata/(role+".json")).write_bytes(data)
 class DirectoryFetcher(FetcherInterface):
     def __init__(self,repo):self.repo=repo.resolve()
     def _fetch(self,url):
@@ -97,10 +150,14 @@ def main():
     k=sub.add_parser("keygen");k.add_argument("directory",type=Path)
     b=sub.add_parser("bootstrap");b.add_argument("config",type=Path);b.add_argument("root",type=Path)
     r=sub.add_parser("prepare");r.add_argument("root",type=Path);r.add_argument("config",type=Path);r.add_argument("assets",type=Path);r.add_argument("out",type=Path);r.add_argument("--previous",type=Path)
+    rotation=sub.add_parser("rotate-root");rotation.add_argument("old",type=Path);rotation.add_argument("config",type=Path);rotation.add_argument("new",type=Path)
+    renewal=sub.add_parser("renew");renewal.add_argument("root",type=Path);renewal.add_argument("config",type=Path);renewal.add_argument("previous",type=Path);renewal.add_argument("out",type=Path)
     v=sub.add_parser("verify");v.add_argument("root",type=Path);v.add_argument("repo",type=Path);v.add_argument("state",type=Path)
     a=p.parse_args()
     if a.cmd=="keygen":keygen(a.directory)
     elif a.cmd=="bootstrap":bootstrap(json.loads(a.config.read_text()),a.root)
     elif a.cmd=="prepare":prepare(a.root,json.loads(a.config.read_text()),a.assets,a.out,a.previous)
+    elif a.cmd=="rotate-root":rotate_root(a.old,json.loads(a.config.read_text()),a.new)
+    elif a.cmd=="renew":renew(a.root,json.loads(a.config.read_text()),a.previous,a.out)
     else:verify(a.root,a.repo,a.state)
 if __name__=="__main__":main()
