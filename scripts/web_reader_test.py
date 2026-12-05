@@ -309,6 +309,20 @@ try:
         expect(tp.locator("#chapter-title")).to_have_text("Long section")
         tp.locator("#reader-horizontal-prev").click()
         expect(tp.locator("#reader-horizontal-status")).to_contain_text("Page 1")
+        # Landscape uses two logical pages per spread; returning to portrait
+        # restores a single column without changing the chapter.
+        tp.set_viewport_size({"width":1100,"height":700})
+        expect(tp.locator("#chapter-text")).to_have_attribute("data-columns","2")
+        assert tp.locator("#chapter-text").evaluate("(e)=>getComputedStyle(e).columnCount")== "2"
+        tp.locator("#chapter-text").evaluate("(e)=>e.scrollLeft=0")
+        expect(tp.locator("#reader-horizontal-status")).to_contain_text("Pages 1–2")
+        tp.locator("#reader-horizontal-next").click()
+        expect(tp.locator("#reader-horizontal-status")).to_contain_text("Pages 3–4")
+        tp.locator("#reader-horizontal-prev").click()
+        expect(tp.locator("#reader-horizontal-status")).to_contain_text("Pages 1–2")
+        tp.set_viewport_size({"width":800,"height":1100})
+        expect(tp.locator("#chapter-text")).to_have_attribute("data-columns","1")
+        expect(tp.locator("#chapter-title")).to_have_text("Long section")
         tablet.close();browser.close()
         print("Android linked reader contract and intra-chapter pagination passed (mock SAF endpoint)")
 finally:server.shutdown();server.server_close()

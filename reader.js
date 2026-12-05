@@ -20,7 +20,27 @@ document.addEventListener("DOMContentLoaded",async()=>{
   applyReadingPrefs();
   const buttonState=(key,on)=>el(key).setAttribute("aria-expanded",String(on));
   function horizontal(){return !!book&&!pdf&&el("reader-flow").value==="pages";}
-  function syncHorizontal(){const host=el("chapter-text"),on=horizontal();el("reader-horizontal").hidden=!on;if(!on)return;const width=Math.max(1,host.clientWidth+24),max=Math.max(0,host.scrollWidth-host.clientWidth);el("reader-horizontal-prev").disabled=host.scrollLeft<2&&index===0;el("reader-horizontal-next").disabled=host.scrollLeft>=max-2&&index>=count-1;el("reader-horizontal-status").textContent="Page "+(Math.min(Math.ceil((host.scrollWidth+24)/width),Math.round(host.scrollLeft/width)+1))+" / "+Math.max(1,Math.ceil((host.scrollWidth+24)/width))+" · Section "+(index+1)+"/"+count;}
+  function pageMetrics(){
+    const host=el("chapter-text"),paper=el("reader-text");
+    const double=horizontal()&&innerWidth>innerHeight&&host.clientWidth>=560&&!paper.classList.contains("illustration-only");
+    const columns=double?2:1;
+    // The measured reading width, not the device's nominal screen size,
+    // determines whether two legible columns fit.
+    if(host.dataset.columns!==String(columns))host.dataset.columns=String(columns);
+    const gap=parseFloat(getComputedStyle(host).columnGap)||24;
+    const stride=Math.max(1,host.clientWidth+gap),pageWidth=stride/columns;
+    const total=Math.max(1,Math.round((host.scrollWidth+gap)/pageWidth));
+    const max=Math.max(0,host.scrollWidth-host.clientWidth);
+    const first=Math.max(1,Math.min(total,Math.round(host.scrollLeft/pageWidth)+1));
+    return {host,columns,stride,total,max,first,last:Math.min(total,first+columns-1)};
+  }
+  function syncHorizontal(){
+    const on=horizontal();el("reader-horizontal").hidden=!on;if(!on)return;
+    const m=pageMetrics();
+    el("reader-horizontal-prev").disabled=m.host.scrollLeft<2&&index===0;
+    el("reader-horizontal-next").disabled=m.host.scrollLeft>=m.max-2&&index>=count-1;
+    el("reader-horizontal-status").textContent=(m.first===m.last?"Page "+m.first:"Pages "+m.first+"–"+m.last)+" / "+m.total+" · Section "+(index+1)+"/"+count;
+  }
   function spread(){return !!pdf&&el("reader-flow").value==="pages"&&el("reader-stage").clientWidth>=760&&["fit","page"].includes(el("reader-zoom").value)&&index+1<count;}
   async function renderSecond(){const b=el("reader-second-page"),c=el("reader-second-canvas");b.hidden=true;if(!spread()){c.width=c.height=1;return;}const page=await pdf.getPage(index+2),original=page.getViewport({scale:1}),available=Math.max(120,(el("reader-stage").clientWidth-36)/2),zoom=el("reader-zoom").value,target=zoom==="fit"?available/original.width:Math.min(available/original.width,Math.max(140,innerHeight-180)/original.height),scale=Math.min(3,Math.max(.1,target),Math.sqrt(12_000_000/(original.width*original.height))),v=page.getViewport({scale});c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);await page.render({canvas:c,canvasContext:c.getContext("2d"),viewport:v}).promise;el("reader-second-label").textContent="Page "+(index+2)+" · Activer pour annoter";b.hidden=false;}
   el("reader-second-page").addEventListener("click",()=>jump(index+1));
@@ -157,7 +177,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
     }catch(e){status.textContent="Impossible d’afficher : "+String(e);message("Impossible d’afficher cette section : "+String(e));}
     finally{busy=false;update();syncHorizontal();}
   }
-  async function move(delta){if(horizontal()){const host=el("chapter-text"),max=Math.max(0,host.scrollWidth-host.clientWidth);if(delta>0&&host.scrollLeft<max-2||delta<0&&host.scrollLeft>2){host.scrollLeft+=delta*(host.clientWidth+24);syncHorizontal();saveScroll();return;}}const before=index;await jump(index+delta);if(delta<0&&index!==before&&horizontal()){const host=el("chapter-text");host.scrollLeft=host.scrollWidth;syncHorizontal();saveScroll();}}
+  async function move(delta){if(horizontal()){const {host,max,stride}=pageMetrics();if(delta>0&&host.scrollLeft<max-2||delta<0&&host.scrollLeft>2){const page=delta>0?Math.floor((host.scrollLeft+2)/stride)+1:Math.ceil((host.scrollLeft-2)/stride)-1;host.scrollLeft=Math.max(0,Math.min(max,page*stride));syncHorizontal();saveScroll();return;}}const before=index;await jump(index+delta);if(delta<0&&index!==before&&horizontal()){const host=el("chapter-text");host.scrollLeft=host.scrollWidth;syncHorizontal();saveScroll();}}
   let swipeStart=null;const flowHost=el("chapter-text");flowHost.addEventListener("touchstart",e=>{if(!android||!horizontal()||e.touches.length!==1||getSelection()?.toString())return;const t=e.touches[0];swipeStart={x:t.clientX,y:t.clientY,left:flowHost.scrollLeft,at:Date.now()};},{passive:true});flowHost.addEventListener("touchend",e=>{const start=swipeStart;swipeStart=null;if(!start||!horizontal()||!e.changedTouches.length||getSelection()?.toString())return;const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;if(Math.abs(dx)<50||Math.abs(dx)<Math.abs(dy)*1.5||Date.now()-start.at>900)return;flowHost.scrollLeft=start.left;move(dx<0?1:-1);},{passive:true});flowHost.addEventListener("touchcancel",()=>swipeStart=null,{passive:true});
   el("reader-horizontal-prev").addEventListener("click",()=>move(-1));el("reader-horizontal-next").addEventListener("click",()=>move(1));el("chapter-text").addEventListener("scroll",()=>{syncHorizontal();clearTimeout(scrollTimer);scrollTimer=setTimeout(saveScroll,350);},{passive:true});
   prev.addEventListener("click",()=>move(-1));
@@ -178,6 +198,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
   function storeDocument(file,key,coverBlob=null){return documentTransaction("readwrite",(store,tx,fail)=>{const r=store.getAll();r.onsuccess=()=>{try{const others=r.result.filter(x=>x.key!==key);if(others.length>=30||others.reduce((sum,x)=>sum+x.file.size,0)+file.size>256*1024*1024)throw Error("Limite locale de 30 documents ou 256 Mio");const old=r.result.find(x=>x.key===key);store.put({...old,key,name:file.name.slice(0,300),file,coverBlob:coverBlob&&coverBlob.size<=2097152?coverBlob:old?.coverBlob||null,updated:Date.now(),lastRead:Date.now()});}catch(e){fail(e);}};});}
   async function refreshDocuments(){const list=el("reader-saved-list");try{const docs=await documentTransaction("readonly",store=>store.getAll());list.replaceChildren();docs.sort((a,b)=>b.updated-a.updated);for(const d of docs){const row=document.createElement("article");row.className="reader-saved-item";const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("p");title.textContent=d.name+(d.favorite?" · ♥":"");let position=0;try{position=Number(localStorage.getItem("lisbook-position-"+d.key))||0;}catch{}meta.textContent=(/\.pdf$/i.test(d.name)?"PDF · Page ":"EPUB · Section ")+(position+1)+(d.collection?" · "+d.collection:"");info.append(title,meta);row.append(info,textButton("Reprendre",()=>openFile(d.file,false)),textButton("Retirer la copie",async()=>{if(!await readerDialog("Retirer la copie locale ? Les annotations seront conservées.",{confirmLabel:"Retirer"}))return;try{await documentTransaction("readwrite",store=>store.delete(d.key));refreshDocuments();}catch(e){el("reader-saved-status").textContent="Impossible de retirer la copie.";}}));list.append(row);}if(!docs.length)list.textContent="Aucun document importé.";}catch{el("reader-saved-status").textContent="Bibliothèque locale indisponible dans cet environnement.";}}
   el("reader-file").addEventListener("change",()=>openFile(el("reader-file").files[0],el("reader-keep").checked));refreshDocuments();const savedKey=new URLSearchParams(location.search).get("saved");if(savedKey&&/^sha256:[a-f0-9]{64}$/.test(savedKey)){try{const d=await window.LisbookLibrary.documents.get(savedKey);if(d?.file)await openFile(d.file,false);else status.textContent="Document local introuvable."; }catch{status.textContent="Impossible de rouvrir le document local.";}}
+  if(typeof ResizeObserver==="function"){const observer=new ResizeObserver(()=>{if(horizontal()&&!panel.hidden)syncHorizontal();});observer.observe(el("chapter-text"));}
   let resizeTimer;window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(pdf&&book&&!busy&&!panel.hidden&&["fit","page"].includes(el("reader-zoom").value))render();else if(book&&!panel.hidden)syncHorizontal();},250);});
   window.addEventListener("pagehide",()=>{saveScroll();if(pdfTask)pdfTask.destroy().catch(()=>{});if(videoUrl)URL.revokeObjectURL(videoUrl);clearImages();});
   const nativeKey=linked||localdoc;if(nativeKey&&/^[a-f0-9]{32}$/.test(nativeKey)){
