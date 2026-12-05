@@ -30,7 +30,7 @@ document.addEventListener("DOMContentLoaded",()=>{
       const card=node("article","","workspace-item");card.append(node("h3",item.relative),node("p",item.kind.toUpperCase()+" · "+(item.bytes/1000000).toFixed(2)+" Mo · "+(online(item)?"Disponible":"Indisponible")+" · "+(item.collection||"Sans catégorie"),"micro"));
       const controls=node("div","","actions");
       if(["audio","video"].includes(item.kind)){
-        const play=btn("Ouvrir le lecteur",()=>open(item));play.disabled=busy||!online(item);controls.append(play);
+        const play=btn("Ouvrir le lecteur",()=>open(item));play.dataset.action="play";play.disabled=busy||!online(item);controls.append(play);
       }else{const openDoc=btn("Ouvrir avec l’application système",()=>action(async()=>{await invoke("open_document",{id:item.id});say("Ouvert dans la visionneuse système.");}));openDoc.disabled=busy||!online(item);const read=node("a","Lire dans Lisbook","action");read.href="reader.html?id="+encodeURIComponent(item.id);if(online(item))controls.append(read);controls.append(openDoc);}
       controls.append(btn(item.favorite?"★ Modifier les informations":"☆ Modifier les informations",()=>edit(item)));
       card.append(controls);itemsNode.append(card);

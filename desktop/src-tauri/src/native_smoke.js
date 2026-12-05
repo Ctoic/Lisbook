@@ -14,10 +14,10 @@
     require(items.length===4,"Expected four indexed fixtures");
     const id=name=>items.find(x=>x.relative===name)?.id;
     if(location.pathname.endsWith("workspace.html")){
-      await wait(()=>el("workspace-count")?.textContent.includes("4 files"),"workspace index");
+      await wait(()=>document.querySelectorAll(".workspace-item").length===4&&el("workspace-count")?.textContent.includes("4 fichiers"),"workspace index");
       for(const [name,selector] of [["audio.wav","native-audio"],["video.webm","native-video"]]){
         const card=await wait(()=>[...document.querySelectorAll(".workspace-item")].find(x=>x.textContent.includes(name)),"card "+name);
-        const button=[...card.querySelectorAll("button")].find(x=>x.textContent==="Open player");
+        const button=[...card.querySelectorAll("button")].find(x=>x.dataset.action==="play");
         require(button&&!button.disabled,"Play action unavailable "+name);button.click();
         const media=el(selector);
         await wait(()=>media.readyState>=2&&Number.isFinite(media.duration),"decode "+name);
