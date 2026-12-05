@@ -20,6 +20,9 @@
     "allow-epub-chapter",
     "allow-online-catalogue",
     "allow-online-chapter",
-    "allow-read-epub"
+    "allow-read-epub",
+    "allow-check-updates",
+    "allow-installed-version",
+    "allow-open-releases"
   ]
 }

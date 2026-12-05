@@ -58,3 +58,7 @@ pub async fn choose_root(app:AppHandle,mode:String)->Cmd<Option<i64>>{
 #[tauri::command] pub async fn online_chapter(id:String,number:u32)->Cmd<tauri::ipc::Response>{tauri::async_runtime::spawn_blocking(move||crate::online::chapter(id,number).map(tauri::ipc::Response::new)).await.map_err(err)?}
 
 #[tauri::command] pub async fn read_epub(app:AppHandle,id:i64)->Cmd<tauri::ipc::Response>{work(app,move|lib|{let p=lib.document_path(id).map_err(err)?;if !p.extension().and_then(|x|x.to_str()).is_some_and(|e|e.eq_ignore_ascii_case("epub")){return Err("Not an EPUB".into());}crate::reader::epub_bytes(&p).map(tauri::ipc::Response::new).map_err(err)}).await}
+
+#[tauri::command] pub async fn check_updates()->Cmd<serde_json::Value>{tauri::async_runtime::spawn_blocking(crate::online::stable_release).await.map_err(err)?}
+#[tauri::command] pub fn installed_version()->String{env!("CARGO_PKG_VERSION").into()}
+#[tauri::command] pub async fn open_releases()->Cmd<()>{tauri::async_runtime::spawn_blocking(||open::that(crate::online::RELEASE_PAGE).map_err(err)).await.map_err(err)?}

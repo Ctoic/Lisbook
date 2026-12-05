@@ -27,3 +27,27 @@ document.addEventListener("DOMContentLoaded",()=>{
   });
   navigator.serviceWorker.getRegistration().then(reg=>{if(reg?.active)status.textContent="Offline application cache enabled.";}).catch(()=>{});
 });
+
+document.addEventListener("DOMContentLoaded",()=>{
+ const el=id=>document.getElementById(id),center=el("update-center");if(!center||navigator.userAgent.includes("LisbookAndroid/"))return;
+ const status=el("update-status"),check=el("update-check"),open=el("update-open"),reload=el("update-reload"),automatic=el("update-auto"),native=window.__TAURI__?.core;
+ center.hidden=false;
+ if(native){
+  el("update-version").textContent="Canal stable · Windows";
+  native.invoke("installed_version").then(v=>el("update-version").textContent="Version installée : "+v+" · Canal stable").catch(()=>{});
+  open.hidden=false;el("update-auto-label").hidden=false;
+  open.addEventListener("click",()=>native.invoke("open_releases").catch(()=>{status.textContent="Impossible d’ouvrir le navigateur.";}));
+  async function verify(){if(check.disabled)return;check.disabled=true;status.textContent="Recherche d’une version stable…";try{const info=await native.invoke("check_updates");status.textContent=!info.latest?"Aucune release stable disponible.":info.available?"Nouvelle version : "+info.latest+". Consultez les releases officielles.":"Vous disposez déjà de cette version ou d’une version plus récente.";}catch{status.textContent="Vérification indisponible. Réessayez avec Internet.";}finally{check.disabled=false;}}
+  check.addEventListener("click",verify);
+  try{automatic.checked=localStorage.getItem("lisbook-update-check")==="1";}catch{}
+  automatic.addEventListener("change",()=>{try{localStorage.setItem("lisbook-update-check",automatic.checked?"1":"0");}catch{}if(automatic.checked)verify();});
+  if(automatic.checked)verify();return;
+ }
+ el("update-version").textContent="Application Web · Cache hors ligne";
+ if(!navigator.serviceWorker||!window.isSecureContext){check.disabled=true;status.textContent="Vérification du cache indisponible sur ce navigateur.";return;}
+ const worker=navigator.serviceWorker;let available=false;
+ function notify(){available=true;reload.hidden=false;status.textContent="Nouvelle version du cache détectée. Terminez votre lecture avant d’actualiser.";}
+ worker.addEventListener("controllerchange",notify);
+ reload.addEventListener("click",()=>{if(available)location.reload();});
+ check.addEventListener("click",async()=>{check.disabled=true;try{const reg=await worker.getRegistration();if(!reg){status.textContent="Mode hors ligne non activé. Le site charge les ressources en ligne.";return;}status.textContent="Vérification du cache…";if(reg.installing||reg.waiting)notify();await reg.update();if(reg.installing||reg.waiting)notify();if(!available)status.textContent="Aucune nouvelle version détectée pour le moment.";}catch{status.textContent="Vérification indisponible hors ligne.";}finally{check.disabled=false;}});
+});

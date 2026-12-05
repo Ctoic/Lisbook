@@ -51,3 +51,43 @@ pub fn chapter(id:String,number:u32)->R<Vec<u8>>{
  let data=get_audio(url,MAX_AUDIO,180,false)?;if !mp3(&data){return Err("Invalid MP3 payload".into())}Ok(data)
 }
 #[cfg(test)]mod tests{use super::*;#[test]fn source_policy(){assert!(audio_url("https://archive.org/download/test/a.mp3").is_some());assert!(audio_url("https://ia800001.us.archive.org/1/items/test/a.mp3").is_some());assert!(audio_url("https://archive.org.evil.test/download/test/a.mp3").is_none());assert!(audio_url("https://archive.org/download/test/a.mp3?secret=x").is_none());assert!(mp3(b"ID3"));assert!(!mp3(b"<html>"));assert!(chapter("../secret".into(),1).is_err());}}
+
+const RELEASE_API:&str="https://api.github.com/repos/YakeDev/Lisbook/releases/latest";
+pub const RELEASE_PAGE:&str="https://github.com/YakeDev/Lisbook/releases";
+fn stable_version(s:&str)->Option<[u32;3]>{
+ let mut out=[0u32;3];let mut parts=s.split('.');
+ for v in &mut out{let p=parts.next()?;if p.is_empty()||p.len()>9||!p.bytes().all(|c|c.is_ascii_digit())||(p.len()>1&&p.starts_with('0')){return None}*v=p.parse().ok()?;}
+ if parts.next().is_some(){return None}Some(out)
+}
+fn newer_stable(tag:&str,current:&str)->bool{
+ let Some(latest)=tag.strip_prefix('v').and_then(stable_version) else{return false};
+ let (base,rc)=current.split_once("-rc.").map_or((current,false),|(base,n)|(base,!n.is_empty()&&n.len()<=9&&!n.starts_with('0')&&n.bytes().all(|c|c.is_ascii_digit())));
+ if current.contains("-rc.")&&!rc{return false}
+ stable_version(base).is_some_and(|installed|latest>installed||(latest==installed&&rc))
+}
+fn release_tag(raw:&Value)->Option<&str>{
+ if raw["draft"].as_bool()!=Some(false)||raw["prerelease"].as_bool()!=Some(false){return None}
+ let tag=raw["tag_name"].as_str()?;stable_version(tag.strip_prefix('v')?)?;Some(tag)
+}
+pub fn stable_release()->R<Value>{
+ let current=env!("CARGO_PKG_VERSION");
+ let u=Url::parse(RELEASE_API).unwrap();let (status,_,body)=one(&u,256*1024,20,false)?;
+ if status==404{return Ok(json!({"current":current,"latest":null,"available":false}))}
+ if status!=200{return Err(format!("Release HTTP {status}"))}
+ let raw:Value=serde_json::from_slice(&body).map_err(|_|"Invalid release response")?;
+ let tag=release_tag(&raw);Ok(json!({"current":current,"latest":tag,"available":tag.is_some_and(|s|newer_stable(s,current))}))
+}
+#[cfg(test)]
+mod update_tests{
+ use super::*;
+ #[test] fn stable_channel(){
+  assert!(newer_stable("v1.0.0","1.0.0-rc.33"));
+  assert!(newer_stable("v1.10.0","1.9.9"));
+  assert!(!newer_stable("v1.0.0","1.0.0"));
+  assert!(!newer_stable("v0.9.9","1.0.0"));
+  assert!(!newer_stable("v2.0.0-rc.1","1.0.0"));
+  assert!(!newer_stable("v01.0.0","1.0.0"));
+  assert_eq!(release_tag(&json!({"draft":false,"prerelease":false,"tag_name":"v1.0.0"})),Some("v1.0.0"));
+  assert_eq!(release_tag(&json!({"draft":true,"prerelease":false,"tag_name":"v1.0.0"})),None);
+ }
+}
