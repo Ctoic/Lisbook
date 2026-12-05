@@ -14,6 +14,15 @@ public final class AudioService extends Service {
     static final String STATE_PERMISSION="org.lisbook.mobile.permission.PLAYBACK_STATE";
     private static final String CHANNEL="lisbook-playback";
     private static final int ID=42;
+    // All service lifecycle callbacks and UI state requests run on the main looper.
+    // A read-only state request must never create/start a service: Android may
+    // coalesce pending starts while a previous foreground instance is stopping.
+    private static AudioService live;
+    static void requestState(Context context){
+        Context app=context.getApplicationContext();
+        Runnable reply=()->{if(live!=null)live.publish(false);else app.sendBroadcast(new Intent(STATE).setPackage(app.getPackageName()).putExtra("title","Lisbook").putExtra("state","Stopped"),STATE_PERMISSION);};
+        if(Looper.myLooper()==Looper.getMainLooper())reply.run();else new Handler(Looper.getMainLooper()).post(reply);
+    }
     private MediaPlayer player;
     private MediaSession session;
     private AudioManager audio;
@@ -54,16 +63,19 @@ public final class AudioService extends Service {
           },handler).build();
         IntentFilter filter=new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
         if(Build.VERSION.SDK_INT>=33)registerReceiver(noisy,filter,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(noisy,filter);
-        handler.postDelayed(tick,2000);
+        live=this;handler.postDelayed(tick,2000);
     }
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         if(intent==null){stop();return START_NOT_STICKY;}
         String action=intent.getAction();
         if(OPEN.equals(action)){
+            // Fulfil the foreground-start contract before storage/queue work,
+            // even when the requested source is invalid or subsequently fails.
+            if(!foreground){state="Loading";startForeground(ID,notification());foreground=true;}
             Uri uri=intent.getData();
             if(uri==null||(!"content".equals(uri.getScheme())&&!"https".equals(uri.getScheme()))){stop();return START_NOT_STICKY;}
             selectionGeneration++;save();releasePlayer();source=uri;chapterNumber=intent.getStringExtra("chapter_number");if(!DownloadStore.valid(chapterNumber))chapterNumber="";bookId=intent.getStringExtra("book_id");coverUrl=intent.getStringExtra("cover_url");if(bookId==null)bookId="";if(coverUrl==null)coverUrl="";if(DownloadStore.AUTHORITY.equals(uri.getAuthority())&&uri.getPathSegments().size()==2){bookId=uri.getPathSegments().get(0);chapterNumber=uri.getPathSegments().get(1);for(org.json.JSONObject o:new DownloadStore(this).list())if(bookId.equals(o.optString("book"))){coverUrl=o.optString("cover");break;}}ChapterQueue.activate(this,bookId);title=intent.getStringExtra("title");if(title==null||title.isEmpty())title="Audiobook";
-            state="Loading";session.setActive(true);foreground=true;startForeground(ID,notification());publish(true);
+            state="Loading";session.setActive(true);publish(true);
             try{
                 MediaPlayer p=new MediaPlayer();player=p;
                 p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
@@ -141,6 +153,6 @@ public final class AudioService extends Service {
         sendBroadcast(new Intent(STATE).setPackage(getPackageName()).putExtra("title",title).putExtra("state",state).putExtra("position",position()).putExtra("duration",duration()).putExtra("speed",speed).putExtra("sleep_remaining",Math.max(0L,sleepDeadline-SystemClock.elapsedRealtime())).putExtra("source",source==null?"":source.toString()).putExtra("book_id",bookId).putExtra("chapter_number",chapterNumber).putExtra("cover_url",coverUrl),STATE_PERMISSION);
         if(notify&&foreground)getSystemService(NotificationManager.class).notify(ID,notification());
     }
-    @Override public void onDestroy(){selectionGeneration++;chapterWorker.shutdownNow();ChapterQueue.clear();handler.removeCallbacksAndMessages(null);save();releasePlayer();unregisterReceiver(noisy);session.release();super.onDestroy();}
+    @Override public void onDestroy(){if(live==this)live=null;selectionGeneration++;chapterWorker.shutdownNow();ChapterQueue.clear();handler.removeCallbacksAndMessages(null);save();releasePlayer();unregisterReceiver(noisy);session.release();super.onDestroy();}
     @Override public IBinder onBind(Intent i){return null;}
 }

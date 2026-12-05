@@ -68,7 +68,7 @@ final class MobileUi {
         private final android.content.BroadcastReceiver receiver=new android.content.BroadcastReceiver(){public void onReceive(Context context,Intent i){dock.update(i);}};
         AuxiliaryAudio(LinearLayout body){dock=new MiniPlayer(this::send);body.addView(dock,new LinearLayout.LayoutParams(-1,-2));}
         private void send(String action){try{c.startService(new Intent(c,AudioService.class).setAction(action));}catch(Exception ignored){}}
-        void start(){if(registered)return;android.content.IntentFilter filter=new android.content.IntentFilter(AudioService.STATE);if(android.os.Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null);registered=true;send(AudioService.STATE);}
+        void start(){if(registered)return;android.content.IntentFilter filter=new android.content.IntentFilter(AudioService.STATE);if(android.os.Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null);registered=true;AudioService.requestState(c);}
         void stop(){if(registered){c.unregisterReceiver(receiver);registered=false;}}
     }
     /** Keep a compact toolbar outside the scroll viewport, inside system insets. */

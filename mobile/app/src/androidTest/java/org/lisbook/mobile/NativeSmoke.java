@@ -162,6 +162,9 @@ public final class NativeSmoke extends Instrumentation {
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&latest.get().getIntExtra("position",0)>paused+1000,"background progress");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.STOP)));
             waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"stop");
+            // Reproduce the stop/state-query/reopen race without starting a service for STATE.
+            latest.set(null);runOnMainSync(()->{for(int n=0;n<12;n++)AudioService.requestState(c);});
+            waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"idle state query after stop");
             // Exercise actual service chapter selection and automatic transition using offline media.
             File second=downloads.folder("123","2");require(second.mkdirs()||second.isDirectory(),"second chapter directory");wav(downloads.audio("123","2"));
             try(FileOutputStream out=new FileOutputStream(new File(second,"metadata.json"))){out.write(two.json().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}
@@ -176,6 +179,12 @@ public final class NativeSmoke extends Instrumentation {
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"2".equals(latest.get().getStringExtra("chapter_number")),"automatic next chapter");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.STOP)));
             waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"queue stop");
+            // Invalid foreground OPEN must still acknowledge Android's foreground contract.
+            latest.set(null);
+            runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(Uri.parse("file:///invalid"))));
+            waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"invalid foreground open stops cleanly");
+            Thread.sleep(1500);latest.set(null);runOnMainSync(()->AudioService.requestState(c));
+            waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"state query after rejected open");
             runOnMainSync(queueScreen::finish);downloads.remove("123","2");c.getSharedPreferences("chapter-queue",Context.MODE_PRIVATE).edit().clear().apply();
             require(c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).getInt(source.toString(),0)>0,"persisted position");require(new ReadingState(c).recent().stream().anyMatch(o->source.toString().equals(o.optString("uri"))),"recent playback persists");for(int n=123;n<=128;n++)downloads.remove(String.valueOf(n),"1");
             result.putString("stream","PASS: classification, real WAV, pause/resume, background progress and persistence\n");finish(Activity.RESULT_OK,result);

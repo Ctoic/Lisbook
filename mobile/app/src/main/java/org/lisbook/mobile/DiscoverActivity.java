@@ -132,7 +132,7 @@ public final class DiscoverActivity extends Activity{
             }).show()),8);ui.add(results,row,8);}
     }
     @Override public void onBackPressed(){if(detailMode&&!busy){renderBooks();scroll.smoothScrollTo(0,0);}else super.onBackPressed();}
-    @Override protected void onStart(){super.onStart();IntentFilter f=new IntentFilter(AudioService.STATE);if(Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f,AudioService.STATE_PERMISSION,null);control(AudioService.STATE);}
+    @Override protected void onStart(){super.onStart();IntentFilter f=new IntentFilter(AudioService.STATE);if(Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f,AudioService.STATE_PERMISSION,null);AudioService.requestState(this);}
     @Override protected void onStop(){unregisterReceiver(updates);super.onStop();}
     @Override protected void onDestroy(){destroyed=true;if(downloading)worker.shutdown();else worker.shutdownNow();super.onDestroy();}
 }

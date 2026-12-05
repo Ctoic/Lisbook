@@ -160,7 +160,7 @@ public final class LibraryActivity extends Activity {
         if(gridMode&&row!=null&&count%columns!=0)for(int i=count%columns;i<columns;i++)ui.weight(row,new View(this),10);
         previous.setVisibility(entries.size()>24?View.VISIBLE:View.GONE);next.setVisibility(entries.size()>24?View.VISIBLE:View.GONE);previous.setEnabled(page>0);next.setEnabled((page+1)*24<entries.size());
     }
-    @Override protected void onStart(){super.onStart();visible=true;IntentFilter f=new IntentFilter(AudioService.STATE);if(Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f,AudioService.STATE_PERMISSION,null);render();if(!offlineOnly||getIntent().getBooleanExtra("storage",false))reload(true);control(AudioService.STATE);handler.postDelayed(periodic,30000);handler.postDelayed(offlineRefresh,3000);}
+    @Override protected void onStart(){super.onStart();visible=true;IntentFilter f=new IntentFilter(AudioService.STATE);if(Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f,AudioService.STATE_PERMISSION,null);render();if(!offlineOnly||getIntent().getBooleanExtra("storage",false))reload(true);AudioService.requestState(this);handler.postDelayed(periodic,30000);handler.postDelayed(offlineRefresh,3000);}
     @Override protected void onStop(){visible=false;handler.removeCallbacks(periodic);handler.removeCallbacks(offlineRefresh);unregisterReceiver(updates);super.onStop();}
     @Override protected void onDestroy(){destroyed=true;worker.shutdown();super.onDestroy();}
 }
