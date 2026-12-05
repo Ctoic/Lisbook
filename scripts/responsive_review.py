@@ -27,6 +27,9 @@ try:
                 page.goto(f"http://127.0.0.1:{server.server_port}/{file}")
                 page.locator("main").wait_for()
                 if file=="online.html":page.locator(".online-book").first.wait_for()
+                if file=="library.html":
+                    assert page.locator("#library-collection").is_visible()
+                    assert page.locator("#library-sort").is_visible()
                 page.wait_for_timeout(150)
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2"),f"Horizontal overflow: {file} at {width}"
                 if file=="index.html":

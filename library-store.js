@@ -38,7 +38,11 @@
     const b=new Blob(chunks,{type});return validCover(b)?b:null;
   }catch{return null;}}
   function localCover(element,book){if(!validCover(book.coverBlob))return;const img=document.createElement("img"),url=URL.createObjectURL(book.coverBlob);img.alt="";img.addEventListener("load",()=>{element.replaceChildren(img);URL.revokeObjectURL(url);},{once:true});img.addEventListener("error",()=>URL.revokeObjectURL(url),{once:true});img.src=url;}
+  function activity(books){const map=new Map();let entries=[];try{const h=JSON.parse(localStorage.getItem("lisbook.audio.progress.v1")||"null");if(h?.enabled!==false&&Array.isArray(h?.entries))entries=h.entries.filter(e=>e&&typeof e.key==="string"&&Number.isFinite(e.updated)&&Number.isFinite(e.position));}catch{}const byKey=new Map(entries.map(e=>[e.key,e]));for(const b of books){let recent;for(const file of b.files||[]){const entry=byKey.get(JSON.stringify([file.name,file.size,file.lastModified]));if(entry&&(!recent||entry.updated>recent.updated))recent=entry;}if(recent)map.set(b.id,recent);}return map;}
+  const clock=seconds=>{const n=Math.max(0,Math.floor(seconds));return Math.floor(n/60)+":"+String(n%60).padStart(2,"0");};
   window.LisbookLibrary=Object.freeze({
+    activity,clock,
+    async setCollection(id,value){const db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction("books","readwrite"),store=tx.objectStore("books"),req=store.get(id);req.onsuccess=()=>{if(req.result){req.result.collection=String(value).trim().slice(0,80);store.put(req.result);}};tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error("Collection non enregistrée"));});},
     coverURL,downloadCover,localCover,
     list:()=>run("readonly",store=>store.getAll()),
     get:id=>run("readonly",store=>store.get(id)),
@@ -57,7 +61,7 @@
             items.push({number,file});items.sort((a,b)=>a.number-b.number);
             const bytes=items.reduce((sum,x)=>sum+x.file.size,0);
             if(bytes>500000000)throw Error("Book exceeds 500 MB local storage limit");
-            store.put({id,title:String(book.title).slice(0,300),author:String(book.author||"").slice(0,300),collection:"LibriVox",source:"LibriVox / Internet Archive",chapterNumbers:items.map(x=>x.number),files:items.map(x=>x.file),bytes,favorite:old?.favorite||false,created:old?.created||Date.now(),coverBlob:validCover(book.coverBlob)?book.coverBlob:validCover(old?.coverBlob)?old.coverBlob:null});
+            store.put({id,title:String(book.title).slice(0,300),author:String(book.author||"").slice(0,300),collection:old?.collection??"LibriVox",source:"LibriVox / Internet Archive",chapterNumbers:items.map(x=>x.number),files:items.map(x=>x.file),bytes,favorite:old?.favorite||false,created:old?.created||Date.now(),coverBlob:validCover(book.coverBlob)?book.coverBlob:validCover(old?.coverBlob)?old.coverBlob:null});
           }catch(e){failure=e;tx.abort();}
         };
       });

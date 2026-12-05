@@ -3,7 +3,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   const el=id=>document.getElementById(id), store=window.LisbookLibrary;
   const title=el("book-title"),author=el("book-author"),collection=el("book-collection"),files=el("book-files"),add=el("add-book"),message=el("library-message"),search=el("library-search"),filter=el("library-filter"),grid=el("library-books"),empty=el("library-empty"),count=el("library-count"),usage=el("library-storage");
   let books=[],busy=false,available=true,refreshGeneration=0;
-  if(new URLSearchParams(location.search).get("filter")==="favorites")filter.value="favorites";
+  const initialFilter=new URLSearchParams(location.search).get("filter");if([...filter.options].some(o=>o.value===initialFilter))filter.value=initialFilter;const collectionFilter=el("library-collection"),sort=el("library-sort");
   const mode=(list)=>{grid.classList.toggle("list-view",list);el("library-grid").setAttribute("aria-pressed",String(!list));el("library-list").setAttribute("aria-pressed",String(list));try{localStorage.setItem("lisbook-library-view",list?"list":"grid");}catch{}};let list=false;try{list=localStorage.getItem("lisbook-library-view")==="list";}catch{}mode(list);el("library-grid").addEventListener("click",()=>mode(false));el("library-list").addEventListener("click",()=>mode(true));
   const toggle=el("toggle-import"),panel=el("import-panel");
   toggle.addEventListener("click",()=>{panel.hidden=!panel.hidden;toggle.setAttribute("aria-expanded",String(!panel.hidden));toggle.textContent=panel.hidden?"+ Add audiobook":"Close import";if(!panel.hidden)title.focus();});
@@ -13,18 +13,18 @@ document.addEventListener("DOMContentLoaded",()=>{
   function button(text,handler){const b=node("button",text);b.type="button";b.disabled=busy;b.addEventListener("click",handler);return b;}
   function render(){
     const q=search.value.trim().toLowerCase();
-    const shown=books.filter(b=>(filter.value!=="favorites"||b.favorite)&&[b.title,b.author,b.collection].join(" ").toLowerCase().includes(q)).sort((a,b)=>b.created-a.created);
-    grid.replaceChildren();empty.hidden=shown.length>0;count.textContent=shown.length+" of "+books.length+" books";
+    const activity=store.activity(books);const active=collectionFilter.value;collectionFilter.replaceChildren(new Option("Toutes",""));for(const value of [...new Set(books.map(b=>b.collection).filter(Boolean))].sort((a,b)=>a.localeCompare(b)))collectionFilter.add(new Option(value,value));collectionFilter.value=[...collectionFilter.options].some(o=>o.value===active)?active:"";const shown=books.filter(b=>(filter.value!=="favorites"||b.favorite)&&(filter.value!=="downloaded"||b.source)&&(filter.value!=="imported"||!b.source)&&(filter.value!=="recent"||activity.get(b.id)?.position>0)&&(!collectionFilter.value||b.collection===collectionFilter.value)&&[b.title,b.author,b.collection].join(" ").toLowerCase().includes(q)).sort((a,b)=>sort.value==="title"?a.title.localeCompare(b.title):sort.value==="author"?String(a.author||"").localeCompare(String(b.author||"")):sort.value==="added"?b.created-a.created:(activity.get(b.id)?.updated||b.created)-(activity.get(a.id)?.updated||a.created));
+    grid.replaceChildren();empty.hidden=shown.length>0;count.textContent=shown.length+" / "+books.length+" livres";
     const total=books.reduce((s,b)=>s+b.bytes,0);usage.textContent=(total/1000000).toFixed(2)+" MB stored in this library.";
     for(const book of shown){
       const card=node("article","","library-card");
       const mark=node("div",book.title,"book-motif");mark.setAttribute("aria-hidden","true");store.localCover(mark,book);card.append(mark);
       card.append(node("h3",book.title),node("p",book.author||"Unknown author","muted"),node("p",(book.collection||"Uncategorized")+" · "+book.files.length+" track(s)"+(book.source?" · Downloaded":""),"micro"));
-      const actions=node("div","","library-card-actions"),link=node("a","Open player ↗","action");
+      const progress=activity.get(book.id);if(progress?.position>0)card.append(node("p","Reprendre à "+store.clock(progress.position),"resume-label"));const actions=node("div","","library-card-actions"),link=node("a",progress?.position>0?"Reprendre":"Écouter","action");
       link.href="player.html?book="+encodeURIComponent(book.id);actions.append(link);
-      const fav=button(book.favorite?"★ Favorite":"☆ Favorite",()=>mutate(()=>store.favorite(book.id),"Favorite updated."));
+      const fav=button(book.favorite?"♥":"♡",()=>mutate(()=>store.favorite(book.id),"Favori mis à jour."));fav.setAttribute("aria-label",book.favorite?"Retirer des favoris":"Ajouter aux favoris");fav.title=fav.getAttribute("aria-label");
       fav.setAttribute("aria-pressed",String(book.favorite));
-      actions.append(fav,button("Delete",()=>{if(confirm("Delete the local copy of "+book.title+"? Your original files are not affected."))mutate(()=>store.remove(book.id),"Book removed from library.");}));
+      const more=document.createElement("details");more.className="library-card-menu";const menu=node("summary","⋯");menu.setAttribute("aria-label","Options : "+book.title);more.append(menu,button("Modifier la collection",()=>{const value=prompt("Collection (vide pour retirer)",book.collection||"");if(value!==null)mutate(()=>store.setCollection(book.id,value),"Collection mise à jour.");}),button("Supprimer la copie",()=>{if(confirm("Supprimer la copie locale de "+book.title+" ? Les fichiers originaux ne seront pas modifiés."))mutate(()=>store.remove(book.id),"Livre retiré.");}));actions.append(fav,more);
       card.append(actions);grid.append(card);
     }
   }
@@ -40,7 +40,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     try{await op();say(success);}catch(error){say(error && error.name==="QuotaExceededError"?"Not enough browser storage. Free space or use temporary playback.":"Unable to save the change. No successful change was confirmed.");}
     finally{busy=false;await refresh();}
   }
-  title.addEventListener("input",sync);files.addEventListener("change",sync);search.addEventListener("input",render);filter.addEventListener("change",render);
+  title.addEventListener("input",sync);files.addEventListener("change",sync);search.addEventListener("input",render);filter.addEventListener("change",render);collectionFilter.addEventListener("change",render);sort.addEventListener("change",render);
   add.addEventListener("click",async()=>{
     const chosen=[...files.files],name=title.value.trim();
     if(!name||!chosen.length||busy)return;
