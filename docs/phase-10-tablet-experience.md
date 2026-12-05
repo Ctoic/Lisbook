@@ -37,3 +37,6 @@ Landscape book details at >=600dp remaining content width move into a dedicated 
 
 ## Native chapter queue candidate
 Provider chapters are retained in a bounded process-local cache and activated for the selected book by AudioService. Both player and dock use stable chapter numbers rather than redirected stream URLs. Chapter selection prefers an existing download and otherwise resolves a validated archive.org HTTPS MP3 off the UI thread. Stale selections are rejected after stop/new open; prior audio continues if resolution fails. Queue is not persisted across process death and end-of-chapter autoplay is not implemented. A direct file or unknown catalogue retains downloaded-only fallback. Physical streaming acceptance pending.
+
+## Queue resilience
+Last active provider inventory is persisted locally and revalidated on restoration; book identity, URL allowlist, count, duplicate IDs and size bounds enforced. Stable chapter numbers persist with history. Automatic advance uses the same background resolver as explicit selection; cancellation generation prevents stale callbacks after stop/pause/new open, and completed playback clears its progress. Instrumentation uses two real offline audio fixtures for previous/next and automatic advance, plus malformed queue cases. Network playback and timer/foreground behavior still require actual device acceptance.

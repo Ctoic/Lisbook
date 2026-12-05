@@ -100,6 +100,16 @@ public final class NativeSmoke extends Instrumentation {
             require("https".equals(CoverArt.allowed("http://librivox.org/cover.jpg").getScheme()),"artwork HTTPS upgrade");
             require(CoverArt.choose("https://librivox.org.evil.example/cover.jpg","https://archive.org/cover.jpg").equals("https://archive.org/cover.jpg"),"reject spoofed artwork host");
             require(CoverArt.choose("file:///secret","https://archive.org:8443/cover.jpg").isEmpty(),"reject unsafe artwork addresses");
+            // Queue fixtures exercise numeric order, deduplication, restore and corrupt metadata.
+            LibriVox.Book queueBook=new LibriVox.Book(new org.json.JSONObject().put("id","123").put("title","Offline regression book"));
+            LibriVox.Chapter one=new LibriVox.Chapter(queueBook,new org.json.JSONObject().put("title","Chapter one").put("listen_url","https://archive.org/download/test/a.mp3"),0);
+            LibriVox.Chapter two=new LibriVox.Chapter(queueBook,new org.json.JSONObject().put("title","Chapter two").put("listen_url","https://archive.org/download/test/b.mp3"),1);
+            ChapterQueue.remember("123",java.util.Arrays.asList(two,one,two));ChapterQueue.activate(c,"123");
+            require(ChapterQueue.forBook("123").size()==2&&ChapterQueue.following("123","1").equals("2")&&ChapterQueue.following("123","2").isEmpty(),"ordered deduplicated queue and terminal chapter");
+            String stored=ChapterQueue.encode("123",ChapterQueue.forBook("123"));require(ChapterQueue.decode("123",stored).size()==2&&ChapterQueue.decode("456",stored).isEmpty(),"restore correct book only");
+            require(ChapterQueue.decode("123",stored.replace("archive.org","archive.org.evil.example")).isEmpty(),"reject corrupt restored URLs");
+            require(ChapterQueue.decode("123","{broken").isEmpty(),"reject malformed queue");
+            ChapterQueue.clear();ChapterQueue.activate(c,"123");require(ChapterQueue.find("123","2")!=null,"restore queue after active clear");
             DownloadStore downloads=new DownloadStore(c);
             require("content".equals(downloads.uri("123","1").getScheme()),"private content URI");
             File fixture=downloads.folder("123","1");require(fixture.mkdirs()||fixture.isDirectory(),"download fixture directory");
@@ -147,6 +157,21 @@ public final class NativeSmoke extends Instrumentation {
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&latest.get().getIntExtra("position",0)>paused+1000,"background progress");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.STOP)));
             waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"stop");
+            // Exercise actual service chapter selection and automatic transition using offline media.
+            File second=downloads.folder("123","2");require(second.mkdirs()||second.isDirectory(),"second chapter directory");wav(downloads.audio("123","2"));
+            try(FileOutputStream out=new FileOutputStream(new File(second,"metadata.json"))){out.write(two.json().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+            Activity queueScreen=startActivitySync(new Intent(c,PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
+            runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(downloads.uri("123","1")).putExtra("title","Offline regression book · Chapter one")));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"1".equals(latest.get().getStringExtra("chapter_number")),"queue chapter one");
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.CHAPTER).putExtra("book_id","123").putExtra("chapter_number","2")));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"2".equals(latest.get().getStringExtra("chapter_number")),"manual chapter two");
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.CHAPTER).putExtra("book_id","123").putExtra("chapter_number","1")));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"1".equals(latest.get().getStringExtra("chapter_number")),"manual previous chapter");
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.SEEK).putExtra("position",29950)));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"2".equals(latest.get().getStringExtra("chapter_number")),"automatic next chapter");
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.STOP)));
+            waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"queue stop");
+            runOnMainSync(queueScreen::finish);downloads.remove("123","2");c.getSharedPreferences("chapter-queue",Context.MODE_PRIVATE).edit().clear().apply();
             require(c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).getInt(source.toString(),0)>0,"persisted position");require(new ReadingState(c).recent().stream().anyMatch(o->source.toString().equals(o.optString("uri"))),"recent playback persists");for(int n=123;n<=128;n++)downloads.remove(String.valueOf(n),"1");
             result.putString("stream","PASS: classification, real WAV, pause/resume, background progress and persistence\n");finish(Activity.RESULT_OK,result);
         }catch(Throwable e){result.putString("stream","FAIL: "+android.util.Log.getStackTraceString(e));finish(Activity.RESULT_CANCELED,result);}

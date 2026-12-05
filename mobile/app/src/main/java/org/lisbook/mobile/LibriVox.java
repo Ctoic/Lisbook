@@ -30,6 +30,14 @@ final class LibriVox {
             book=b.id;number=String.valueOf(index+1);title=clean(s.optString("title","Chapter "+number),200);bookTitle=b.title;author=b.author;cover=b.cover;
             url=audioUrl(s.optString("listen_url")).toString();
         }
+        // Revalidate the provider identity on restoration; never trust a saved redirect.
+        Chapter(JSONObject saved)throws Exception{
+            book=saved.getString("book");number=saved.getString("number");
+            if(!DownloadStore.valid(book)||!DownloadStore.valid(number))throw new JSONException("Invalid chapter identity");
+            title=clean(saved.getString("title"),200);bookTitle=clean(saved.getString("bookTitle"),300);author=clean(saved.optString("author"),1200);
+            String raw=saved.getString("url");if(raw.length()>2048)throw new IOException("Audio URL too long");url=audioUrl(raw).toString();cover=CoverArt.choose(saved.optString("cover"),"");
+        }
+        JSONObject persisted()throws JSONException{return json().put("url",url);}
         JSONObject json()throws JSONException{return new JSONObject().put("book",book).put("number",number).put("title",title).put("bookTitle",bookTitle).put("author",author).put("source","LibriVox / Internet Archive").put("cover",cover);}
     }
     static String clean(String s,int limit){s=s.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]","").trim();return s.length()>limit?s.substring(0,limit):s;}

@@ -62,20 +62,24 @@ public final class AudioService extends Service {
         if(OPEN.equals(action)){
             Uri uri=intent.getData();
             if(uri==null||(!"content".equals(uri.getScheme())&&!"https".equals(uri.getScheme()))){stop();return START_NOT_STICKY;}
-            selectionGeneration++;save();releasePlayer();source=uri;chapterNumber=intent.getStringExtra("chapter_number");if(!DownloadStore.valid(chapterNumber))chapterNumber="";bookId=intent.getStringExtra("book_id");coverUrl=intent.getStringExtra("cover_url");if(bookId==null)bookId="";if(coverUrl==null)coverUrl="";if(DownloadStore.AUTHORITY.equals(uri.getAuthority())&&uri.getPathSegments().size()==2){bookId=uri.getPathSegments().get(0);chapterNumber=uri.getPathSegments().get(1);for(org.json.JSONObject o:new DownloadStore(this).list())if(bookId.equals(o.optString("book"))){coverUrl=o.optString("cover");break;}}ChapterQueue.activate(bookId);title=intent.getStringExtra("title");if(title==null||title.isEmpty())title="Audiobook";
+            selectionGeneration++;save();releasePlayer();source=uri;chapterNumber=intent.getStringExtra("chapter_number");if(!DownloadStore.valid(chapterNumber))chapterNumber="";bookId=intent.getStringExtra("book_id");coverUrl=intent.getStringExtra("cover_url");if(bookId==null)bookId="";if(coverUrl==null)coverUrl="";if(DownloadStore.AUTHORITY.equals(uri.getAuthority())&&uri.getPathSegments().size()==2){bookId=uri.getPathSegments().get(0);chapterNumber=uri.getPathSegments().get(1);for(org.json.JSONObject o:new DownloadStore(this).list())if(bookId.equals(o.optString("book"))){coverUrl=o.optString("cover");break;}}ChapterQueue.activate(this,bookId);title=intent.getStringExtra("title");if(title==null||title.isEmpty())title="Audiobook";
             state="Loading";session.setActive(true);foreground=true;startForeground(ID,notification());publish(true);
             try{
                 MediaPlayer p=new MediaPlayer();player=p;
                 p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
                 p.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
                 if("https".equals(uri.getScheme()))p.setDataSource(this,Uri.parse(LibriVox.audioUrl(uri.toString()).toString()),java.util.Collections.singletonMap("android-allow-cross-domain-redirect","0"));else p.setDataSource(this,uri);
-                p.setOnPreparedListener(mp->{if(player!=mp)return;ready=true;new ReadingState(this).opened(source,title,bookId,coverUrl);int pos=getSharedPreferences("audio-progress",MODE_PRIVATE).getInt(source.toString(),0);if(pos>0&&pos<mp.getDuration())mp.seekTo(pos);play();});
-                p.setOnCompletionListener(mp->{if(player!=mp)return;getSharedPreferences("audio-progress",MODE_PRIVATE).edit().remove(source.toString()).apply();ready=false;stop();});
+                p.setOnPreparedListener(mp->{if(player!=mp)return;ready=true;new ReadingState(this).opened(source,title,bookId,coverUrl,chapterNumber);int pos=getSharedPreferences("audio-progress",MODE_PRIVATE).getInt(source.toString(),0);if(pos>0&&pos<mp.getDuration())mp.seekTo(pos);play();});
+                p.setOnCompletionListener(mp->{if(player!=mp)return;getSharedPreferences("audio-progress",MODE_PRIVATE).edit().remove(source.toString()).apply();ready=false;
+                    String next=ChapterQueue.following(bookId,chapterNumber);
+                    if(next.isEmpty()||(sleepDeadline>0&&SystemClock.elapsedRealtime()>=sleepDeadline)){stop();return;}
+                    state="Loading";publish(true);selectChapter(bookId,next,true);
+                });
                 p.setOnErrorListener((mp,a,b)->{if(player==mp){state="Unable to play this file";publish(false);stop();}return true;});
                 p.prepareAsync();
             }catch(Exception e){state="Unable to open audio";publish(false);stop();}
-        }else if(CHAPTER.equals(action)){selectChapter(intent.getStringExtra("book_id"),intent.getStringExtra("chapter_number"));}
-        else if(TOGGLE.equals(action)){if(playing())pause(false);else play();}
+        }else if(CHAPTER.equals(action)){selectChapter(intent.getStringExtra("book_id"),intent.getStringExtra("chapter_number"),false);}
+        else if(TOGGLE.equals(action)){if(playing())pause(false);else if(!ready&&"Loading".equals(state))stop();else play();}
         else if(BACK.equals(action))jump(-15000);
         else if(FORWARD.equals(action))jump(30000);
         else if(SEEK.equals(action))seek(intent.getIntExtra("position",0));
@@ -86,14 +90,14 @@ public final class AudioService extends Service {
         if(player==null&&!foreground)stopSelf();
         return START_NOT_STICKY;
     }
-    private void selectChapter(String book,String number){
-        if(!ready||!bookId.equals(book)||!DownloadStore.valid(number)||number.equals(chapterNumber))return;
-        LibriVox.Chapter c=ChapterQueue.find(book,number);if(c==null)return;
+    private void selectChapter(String book,String number,boolean automatic){
+        if((!ready&&!automatic)||!bookId.equals(book)||!DownloadStore.valid(number)||number.equals(chapterNumber))return;
+        LibriVox.Chapter c=ChapterQueue.find(book,number);if(c==null){if(automatic)stop();return;}
         final long request=++selectionGeneration;
         chapterWorker.execute(()->{
             try{DownloadStore store=new DownloadStore(this);Uri uri=store.saved(c.book,c.number)?store.uri(c.book,c.number):Uri.parse(LibriVox.resolveStream(c.url));
-                handler.post(()->{if(request!=selectionGeneration||!bookId.equals(c.book)||!ready)return;onStartCommand(new Intent(this,AudioService.class).setAction(OPEN).setData(uri).putExtra("title",c.bookTitle+" · "+c.title).putExtra("book_id",c.book).putExtra("chapter_number",c.number).putExtra("cover_url",c.cover),0,0);});
-            }catch(Exception ex){handler.post(()->{if(request==selectionGeneration){android.widget.Toast.makeText(this,"Chapitre indisponible. Réessayez.",android.widget.Toast.LENGTH_SHORT).show();publish(false);}});}
+                handler.post(()->{if(request!=selectionGeneration||!bookId.equals(c.book)||(!ready&&!automatic))return;if(sleepDeadline>0&&SystemClock.elapsedRealtime()>=sleepDeadline){if(automatic)stop();return;}onStartCommand(new Intent(this,AudioService.class).setAction(OPEN).setData(uri).putExtra("title",c.bookTitle+" · "+c.title).putExtra("book_id",c.book).putExtra("chapter_number",c.number).putExtra("cover_url",c.cover),0,0);});
+            }catch(Exception ex){handler.post(()->{if(request==selectionGeneration){android.widget.Toast.makeText(this,"Chapitre indisponible. Réessayez.",android.widget.Toast.LENGTH_SHORT).show();if(automatic)stop();else publish(false);}});}
         });
     }
     static boolean validSpeed(float v){return v==.75f||v==1f||v==1.25f||v==1.5f||v==1.75f||v==2f;}
@@ -109,6 +113,7 @@ public final class AudioService extends Service {
         }catch(Exception e){state="Playback unavailable";publish(true);}
     }
     private void pause(boolean transientLoss){
+        selectionGeneration++;if(!ready&&"Loading".equals(state)){stop();return;}
         try{if(playing())player.pause();}catch(IllegalStateException ignored){}save();
         if(!transientLoss){resumeOnGain=false;abandon();}
         if(ready){state="Paused";publish(true);}
