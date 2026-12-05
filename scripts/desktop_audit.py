@@ -22,6 +22,11 @@ assert config["app"]["security"]["capabilities"] == ["library-main"]
 cap = json.loads((ROOT / "desktop/src-tauri/capabilities/library.json").read_text())
 assert cap["windows"] == ["main"]
 assert set(cap["permissions"]) == {"allow-choose-root","allow-library-roots","allow-library-scan","allow-library-items","allow-save-annotation","allow-save-progress","allow-export-metadata","allow-restore-metadata","allow-import-media","allow-open-document","allow-read-pdf","allow-epub-count","allow-epub-chapter"}
+version=config["version"]
+assert version in (ROOT / "desktop/src-tauri/Cargo.toml").read_text()
+assert version in (ROOT / "desktop/src-tauri/Cargo.lock").read_text()
+assert f"Lisbook-{version}-x64-setup.exe" in (ROOT / "desktop/installer/lisbook.nsi").read_text()
+assert f"Lisbook-{version}-x64-setup.exe" in (ROOT / ".github/workflows/desktop.yml").read_text()
 assert config["app"]["withGlobalTauri"] is True
 assert config["app"]["windows"] == []
 assert config["bundle"]["active"] is False

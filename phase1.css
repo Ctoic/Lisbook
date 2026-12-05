@@ -145,3 +145,6 @@ button,.action,input,select{min-height:44px}button:focus-visible,a:focus-visible
 
 /* RC19 — toolbar spacing and focus targets */
 .library-toolbar .actions,.reader-tools,.app-header .app-nav,.online-chapter .actions{gap:8px}.library-toolbar .actions button{min-height:44px}.app-header .app-nav a{min-height:44px}
+
+/* RC20 — readable EPUB themes, compact reader controls. */
+#reader-text{color:#f3f5ee;font-weight:400;max-width:min(100%,68ch)}#reader-text[data-theme=light]{color:#20241f}#reader-text[data-theme=paper]{color:#382d22}#reader-text #chapter-title,#reader-text #chapter-text{color:inherit}#reader-text #chapter-text{font-weight:400;line-height:1.8}#reader-text #chapter-title{margin:0 0 1em}#reader-text mark{color:#161a12}.active-toolbar{justify-content:center}.active-toolbar button{flex:0 1 auto;min-height:44px;padding-inline:16px}.reader-tools{gap:12px}.reader-tools label{margin:0} @media(max-width:600px){.active-toolbar button{flex:1 1 120px}.reader-tools{gap:8px}}

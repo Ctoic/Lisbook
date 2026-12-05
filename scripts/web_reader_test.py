@@ -16,7 +16,7 @@ try:
         with zipfile.ZipFile(root/"test.epub","w",compression=zipfile.ZIP_DEFLATED) as z:
             z.writestr("META-INF/container.xml","<container><rootfile full-path='OPS/book.opf'/></container>")
             z.writestr("OPS/book.opf","<package><manifest><item id='one' href='one.xhtml' media-type='application/xhtml+xml'/><item id='two' href='two.xhtml' media-type='application/xhtml+xml'/></manifest><spine><itemref idref='one'/><itemref idref='two'/></spine></package>")
-            z.writestr("OPS/one.xhtml","<html><body><h1>First chapter</h1><p>Local knowledge.</p><script>throw Error('active content')</script></body></html>")
+            z.writestr("OPS/one.xhtml","<html><body><h1>First chapter</h1><p>Local <em>knowledge</em>.</p><script>throw Error('active content')</script></body></html>")
             z.writestr("OPS/two.xhtml","<html><body><h1>Second chapter</h1><p>Read offline.</p></body></html>")
         base=f"http://127.0.0.1:{server.server_port}"
         browser=p.chromium.launch();context=browser.new_context(viewport={"width":360,"height":800})
@@ -41,6 +41,11 @@ try:
         page.locator("#reader-file").set_input_files(str(root/"test.epub"))
         expect(page.locator("#chapter-text")).to_contain_text("Local knowledge.")
         expect(page.locator("#chapter-text")).not_to_contain_text("active content")
+        for theme in ["light","paper","dark"]:
+            page.locator("#reader-theme").select_option(theme)
+            assert page.locator("#chapter-text").evaluate("(e)=>getComputedStyle(e).color===getComputedStyle(e.parentElement).color")
+        assert page.locator("#chapter-text").evaluate("(e)=>e.textContent.includes('Local knowledge.')")
+
         page.locator("#chapter-text").evaluate("(e)=>{const r=document.createRange();r.selectNodeContents(e);getSelection().removeAllRanges();getSelection().addRange(r);}")
         page.locator("#reader-annotate").click()
         page.locator("#reader-color").select_option("green")

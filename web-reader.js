@@ -58,8 +58,10 @@ window.LisbookWebReader=(()=>{
       const d=xml(await entry(chapters[i])),body=tags(d,"body")[0];if(!body)throw Error("Missing chapter body.");
       const title=(tags(body,"h1")[0]||tags(body,"h2")[0])?.textContent||"Chapter "+(i+1);
       for(const name of ["script","style","svg","math","iframe","object","noscript"])for(const n of tags(body,name))n.remove();
-      const walker=d.createTreeWalker(body,NodeFilter.SHOW_TEXT),parts=[];let n;while((n=walker.nextNode())){const text=n.nodeValue.trim();if(text)parts.push(text);}
-      return {title:title.slice(0,200),text:parts.join("\n")};
+      const blocks=new Set(["p","div","section","article","h1","h2","h3","h4","h5","h6","li","blockquote","pre","tr","dt","dd"]);
+      const chunks=[];function walk(n){if(n.nodeType===Node.TEXT_NODE){chunks.push(n.nodeValue.replace(/\s+/g," "));return;}if(n.nodeType!==Node.ELEMENT_NODE)return;const tag=n.localName;if(tag==="br"){chunks.push("\n");return;}if(blocks.has(tag))chunks.push("\n\n");for(const c of n.childNodes)walk(c);if(blocks.has(tag))chunks.push("\n\n");}
+      walk(body);const text=chunks.join("").replace(/[ \t]+\n/g,"\n").replace(/\n[ \t]+/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
+      return {title:title.slice(0,200),text};
     }};
   }
   return {openEpub};

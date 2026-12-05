@@ -1,15 +1,15 @@
 Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
-Name "Lisbook 1.0.0-rc.1"
-OutFile "Lisbook-1.0.0-rc.1-x64-setup.exe"
+Name "Lisbook 1.0.0-rc.20"
+OutFile "Lisbook-1.0.0-rc.20-x64-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Lisbook"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-VIProductVersion "1.0.0.1"
+VIProductVersion "1.0.0.20"
 VIAddVersionKey "ProductName" "Lisbook"
 VIAddVersionKey "FileDescription" "Lisbook Windows release candidate"
-VIAddVersionKey "FileVersion" "1.0.0-rc.1"
+VIAddVersionKey "FileVersion" "1.0.0-rc.20"
 !define MUI_ABORTWARNING
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "..\..\LICENSE"
@@ -30,7 +30,7 @@ Section "Lisbook"
   CreateShortcut "$SMPROGRAMS\Lisbook\Lisbook.lnk" "$INSTDIR\lisbook.exe"
   CreateShortcut "$SMPROGRAMS\Lisbook\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lisbook" "DisplayName" "Lisbook"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lisbook" "DisplayVersion" "1.0.0-rc.1"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lisbook" "DisplayVersion" "1.0.0-rc.20"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lisbook" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lisbook" "InstallLocation" "$INSTDIR"
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lisbook" "NoModify" 1

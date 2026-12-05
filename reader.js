@@ -18,8 +18,13 @@ document.addEventListener("DOMContentLoaded",async()=>{
   function textHost(){return pdf?el("reader-pdf-text"):el("chapter-text");}
   function hideEditor(){pending=null;el("reader-note-editor").hidden=true;el("reader-note").value="";}
   function currentNotes(){return notes().filter(n=>n.doc===docKey&&n.index===index);}
+  function anchor(n,text){
+    if(Number.isInteger(n.start)&&Number.isInteger(n.end)&&n.start>=0&&n.end>n.start&&text.slice(n.start,n.end)===n.quote)return n;
+    // Formatting changes may shift offsets. Reanchor only a unique, exact passage.
+    if(!n.quote)return null;const start=text.indexOf(n.quote);if(start<0||text.indexOf(n.quote,start+1)>=0)return null;return {...n,start,end:start+n.quote.length};
+  }
   function paintHighlights(){
-    if(renderedIndex!==index||!docKey)return;const host=textHost(),text=host.textContent,marks=currentNotes().filter(n=>n.kind==="quote"&&colors.includes(n.color)&&Number.isInteger(n.start)&&Number.isInteger(n.end)&&n.start>=0&&n.end>n.start&&n.end<=text.length&&text.slice(n.start,n.end)===n.quote).sort((a,b)=>a.start-b.start||b.end-a.end);
+    if(renderedIndex!==index||!docKey)return;const host=textHost(),text=host.textContent,marks=currentNotes().filter(n=>n.kind==="quote"&&colors.includes(n.color)).map(n=>anchor(n,text)).filter(Boolean).sort((a,b)=>a.start-b.start||b.end-a.end);
     const fragment=document.createDocumentFragment();let pos=0;
     for(const n of marks){if(n.start<pos)continue;fragment.append(document.createTextNode(text.slice(pos,n.start)));const mark=document.createElement("mark");mark.className="reader-highlight "+n.color;mark.textContent=n.quote;fragment.append(mark);pos=n.end;}
     fragment.append(document.createTextNode(text.slice(pos)));host.replaceChildren(fragment);
@@ -36,7 +41,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
   el("reader-annotate").addEventListener("click",()=>{captureSelection();if(busy||!pending||pending.doc!==docKey||pending.index!==index||renderedIndex!==index){message("Sélectionnez d’abord une phrase dans le chapitre ou le texte PDF.");return;}el("reader-quote").textContent=pending.quote;el("reader-note-editor").hidden=false;el("reader-note-editor").scrollIntoView({block:"nearest"});});
   el("reader-cancel-note").addEventListener("click",hideEditor);
   function entry(kind,extra){return {id:crypto.randomUUID(),doc:docKey,title:String(book.relative||"Document").slice(0,300),format:pdf?"PDF":"EPUB",index,kind,quote:"",note:"",created:new Date().toISOString(),...extra};}
-  el("reader-save-note").addEventListener("click",()=>{if(busy||!pending||pending.doc!==docKey||pending.index!==index||renderedIndex!==index)return;const a=notes();if(a.length>=300){message("Limite de 300 annotations : exportez ou supprimez des notes.");return;}if(currentNotes().some(n=>n.kind==="quote"&&n.start<pending.end&&n.end>pending.start)){message("Ce passage chevauche une annotation existante.");return;}const n=entry("quote",{...pending,color:el("reader-color").value,note:el("reader-note").value.trim().slice(0,1500)});if(commitNotes([n,...a])){hideEditor();getSelection()?.removeAllRanges();paintHighlights();renderNotebook();message("Annotation enregistrée sur cet appareil.");}});
+  el("reader-save-note").addEventListener("click",()=>{if(busy||!pending||pending.doc!==docKey||pending.index!==index||renderedIndex!==index)return;const a=notes();if(a.length>=300){message("Limite de 300 annotations : exportez ou supprimez des notes.");return;}if(currentNotes().filter(n=>n.kind==="quote").map(n=>anchor(n,textHost().textContent)).filter(Boolean).some(n=>n.start<pending.end&&n.end>pending.start)){message("Ce passage chevauche une annotation existante.");return;}const n=entry("quote",{...pending,color:el("reader-color").value,note:el("reader-note").value.trim().slice(0,1500)});if(commitNotes([n,...a])){hideEditor();getSelection()?.removeAllRanges();paintHighlights();renderNotebook();message("Annotation enregistrée sur cet appareil.");}});
   el("reader-bookmark").addEventListener("click",()=>{if(busy||!docKey||renderedIndex!==index)return;const a=notes(),old=currentNotes().find(n=>n.kind==="bookmark");if(!old&&a.length>=300){message("Limite de 300 annotations atteinte.");return;}if(commitNotes(old?a.filter(n=>n.id!==old.id):[entry("bookmark",{}),...a])){renderNotebook();message(old?"Signet retiré.":"Signet enregistré.");}});
   el("reader-pdf-text-toggle").addEventListener("click",()=>{const panel=el("reader-pdf-text-panel");panel.hidden=!panel.hidden;el("reader-pdf-text-toggle").setAttribute("aria-expanded",String(!panel.hidden));if(!panel.hidden)panel.scrollIntoView({block:"nearest"});});
   function renderNotebook(){
@@ -65,7 +70,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
         canvas.hidden=false;el("reader-text").hidden=true;const extracted=await page.getTextContent();const text=extracted.items.filter(x=>typeof x.str==="string").map(x=>x.str+(x.hasEOL?"\n":" ")).join("").trim().slice(0,200000);el("reader-pdf-text").textContent=text;el("reader-pdf-text-toggle").hidden=false;if(!text){el("reader-pdf-text-toggle").disabled=true;message("Cette page ne contient pas de texte sélectionnable. OCR non disponible.");}else el("reader-pdf-text-toggle").disabled=false;
       }else{
         const chapter=epub?await epub.chapter(index):await invoke("epub_chapter",{id,index});
-        el("chapter-title").textContent=chapter.title;el("chapter-text").textContent=chapter.text;
+        el("chapter-title").textContent=chapter.title;el("chapter-text").textContent=chapter.text;if(!chapter.text.trim())message("Cette section ne contient pas de texte affichable. Elle peut être une couverture ou une illustration.");
         el("reader-text").hidden=false;canvas.hidden=true;
       }
       renderedIndex=index;paintHighlights();renderNotebook();status.textContent="Ready. "+(pdf?"PDF page":"EPUB chapter");if(docKey)try{localStorage.setItem("lisbook-position-"+docKey,String(index));}catch{}
@@ -73,8 +78,9 @@ document.addEventListener("DOMContentLoaded",async()=>{
     }catch(e){status.textContent="Unable to render: "+String(e);}
     finally{busy=false;update();}
   }
-  prev.addEventListener("click",()=>{if(!busy&&index>0){index--;render();}});
-  next.addEventListener("click",()=>{if(!busy&&index+1<count){index++;render();}});
+  async function move(delta){if(busy||index+delta<0||index+delta>=count)return;index+=delta;await render();el("reader-panel").scrollIntoView({block:"start",behavior:"instant"});}
+  prev.addEventListener("click",()=>move(-1));
+  next.addEventListener("click",()=>move(1));
   el("reader-default").addEventListener("click",()=>invoke("open_document",{id}).catch(e=>{status.textContent=String(e);}));
   function restorePosition(){try{index=Math.max(0,Math.min(count-1,Number(localStorage.getItem("lisbook-position-"+docKey))||0));}catch{index=0;}}
   async function loadPdf(bytes){const lib=await import("./vendor/pdf.mjs");lib.GlobalWorkerOptions.workerSrc=new URL("./vendor/pdf.worker.mjs",location.href).href;pdfTask=lib.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:true,enableXfa:false,useWasm:false,maxImageSize:16000000,canvasMaxAreaInBytes:64000000});pdf=await pdfTask.promise;count=pdf.numPages;}

@@ -64,11 +64,18 @@ pub fn chapter(path:&Path,index:usize)->Result<Chapter>{
     let body=d.descendants().find(|n|n.has_tag_name("body")).ok_or("Missing chapter body")?;
     let title=body.descendants().find(|n|n.has_tag_name("h1")||n.has_tag_name("h2")).and_then(|n|n.text()).unwrap_or(name).chars().take(200).collect();
     let mut text=String::new();
-    for node in body.descendants().filter(|n|n.is_text()){
+    let blocks=["p","div","section","article","h1","h2","h3","h4","h5","h6","li","blockquote","pre","tr","dt","dd"];
+    for edge in body.traverse(){
+        let (node,enter)=match edge{roxmltree::NodeEdge::Open(n)=>(n,true),roxmltree::NodeEdge::Close(n)=>(n,false)};
         if node.ancestors().any(|n|["script","style","svg","math","iframe","object","head","noscript"].contains(&n.tag_name().name())){continue;}
-        if let Some(t)=node.text(){let s=t.trim();if !s.is_empty(){text.push_str(s);text.push('\n');}}
+        if node.is_element()&&blocks.contains(&node.tag_name().name()){text.push_str("\n\n");}
+        else if enter&&node.has_tag_name("br"){text.push('\n');}
+        else if enter&&node.is_text(){if let Some(t)=node.text(){let mut space=false;for ch in t.chars(){if ch.is_whitespace(){if !space{text.push(' ');space=true;}}else{text.push(ch);space=false;}}}}
         if text.len()>MAX_XML as usize{return Err("Chapter exceeds text limit".into());}
     }
+    let mut formatted=String::new();let mut breaks=0usize;
+    for line in text.lines(){let s=line.trim();if s.is_empty(){breaks+=1;continue;}if !formatted.is_empty(){formatted.push('\n');if breaks>0{formatted.push('\n');}}formatted.push_str(s);breaks=0;}
+    let text=formatted;
     Ok(Chapter{title,text})
 }
 #[cfg(test)]
