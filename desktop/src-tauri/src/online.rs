@@ -75,12 +75,46 @@ fn release_metadata()->R<Value>{
  if status!=200{return Err(format!("Release HTTP {status}"))}
  serde_json::from_slice(&body).map_err(|_|"Invalid release response".into())
 }
+// Stable outranks all release candidates with the same base version.
+fn candidate_version(s:&str)->Option<([u32;3],u32)>{
+ let (base,rc)=match s.split_once("-rc."){Some((b,n))=>{if n.is_empty()||n.len()>9||n.starts_with('0')||!n.bytes().all(|c|c.is_ascii_digit()){return None}(b,n.parse().ok()?)},None=>(s,u32::MAX)};
+ Some((stable_version(base)?,rc))
+}
+fn beta_tag(raw:&Value)->Option<&str>{
+ if raw["draft"].as_bool()!=Some(false){return None}
+ let tag=raw["tag_name"].as_str()?;
+ let (_,rc)=candidate_version(tag.strip_prefix('v')?)?;
+ if raw["prerelease"].as_bool()!=Some(rc!=u32::MAX){return None}Some(tag)
+}
+fn beta_select(raw:&Value)->Option<&Value>{
+ raw.as_array()?.iter().take(30).filter_map(|r|Some((candidate_version(beta_tag(r)?.strip_prefix('v')?)?,r))).max_by_key(|(version,_)|*version).map(|(_,r)|r)
+}
+pub fn beta_release()->R<Value>{
+ let current=env!("CARGO_PKG_VERSION");let u=Url::parse("https://api.github.com/repos/YakeDev/Lisbook/releases?per_page=30").unwrap();
+ let (status,_,body)=one(&u,1024*1024,20,false)?;
+ if status==404{return Ok(json!({"current":current,"latest":null,"available":false,"installer":false}))}
+ if status!=200{return Err(format!("Release HTTP {status}"))}
+ let raw:Value=serde_json::from_slice(&body).map_err(|_|"Invalid release response")?;
+ let selected=beta_select(&raw);let tag=selected.and_then(beta_tag);
+ let available=tag.and_then(|t|candidate_version(&t[1..])).zip(candidate_version(current)).is_some_and(|(a,b)|a>b);
+ // Keep RC discovery separate from the trusted stable installation path.
+ let installer=selected.is_some_and(|r|release_tag(r).is_some()&&manifest_key().is_some()&&windows_asset(r).is_some());
+ Ok(json!({"current":current,"latest":tag,"available":available,"installer":installer,"prerelease":selected.is_some_and(|r|r["prerelease"].as_bool()==Some(true))}))
+}
 pub fn stable_release()->R<Value>{
  let current=env!("CARGO_PKG_VERSION");let raw=release_metadata()?;let tag=release_tag(&raw);Ok(json!({"current":current,"latest":tag,"available":tag.is_some_and(|s|newer_stable(s,current)),"installer":manifest_key().is_some()&&windows_asset(&raw).is_some()}))
 }
 #[cfg(test)]
 mod update_tests{
  use super::*;
+ #[test] fn beta_channel(){
+  assert!(candidate_version("1.0.0-rc.34")>candidate_version("1.0.0-rc.33"));
+  assert!(candidate_version("1.0.0")>candidate_version("1.0.0-rc.999"));
+  assert!(candidate_version("1.0.0-rc.01").is_none());
+  let versions=json!([{"draft":false,"prerelease":true,"tag_name":"v1.0.0-rc.9"},{"draft":true,"prerelease":true,"tag_name":"v9.0.0-rc.1"},{"draft":false,"prerelease":true,"tag_name":"v1.0.0-rc.34"},{"draft":false,"prerelease":false,"tag_name":"v1.0.0-rc.99"}]);
+  assert_eq!(beta_select(&versions).and_then(beta_tag),Some("v1.0.0-rc.34"));
+  assert!(beta_select(&versions).and_then(windows_asset).is_none());
+ }
  #[test] fn stable_channel(){
   assert!(newer_stable("v1.0.0","1.0.0-rc.33"));
   assert!(newer_stable("v1.10.0","1.9.9"));
