@@ -22,8 +22,9 @@ public final class NativeSmoke extends Instrumentation {
         while(SystemClock.elapsedRealtime()<deadline){if(condition.getAsBoolean())return;Thread.sleep(200);}
         throw new AssertionError("Timed out: "+label);
     }
-    private void capture(Context c,String name)throws IOException{
-        android.graphics.Bitmap bitmap=getUiAutomation().takeScreenshot();
+    private void capture(Context c,Activity activity,String name)throws IOException{
+        // Capture the actual laid-out application window, not a launcher/OS overlay.
+        AtomicReference<android.graphics.Bitmap> rendered=new AtomicReference<>();runOnMainSync(()->{android.view.View view=activity.getWindow().getDecorView();require(view.isShown()&&view.getWidth()>0&&view.getHeight()>0,"Application view not laid out");android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(view.getWidth(),view.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);view.draw(new android.graphics.Canvas(bitmap));rendered.set(bitmap);});android.graphics.Bitmap bitmap=rendered.get();
         require(bitmap!=null,"Screenshot unavailable");
         try(FileOutputStream out=new FileOutputStream(new File(c.getCacheDir(),name+".png"))){require(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out),"Screenshot encode failed");}
         finally{bitmap.recycle();}
@@ -66,28 +67,33 @@ public final class NativeSmoke extends Instrumentation {
             try(FileOutputStream out=new FileOutputStream(new File(fixture,"metadata.json"))){out.write("{\"book\":\"123\",\"number\":\"1\",\"bookTitle\":\"Offline regression book\",\"title\":\"Chapter one\",\"author\":\"Test author\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));}
             require(new DownloadStore(c).list().stream().anyMatch(o->"123".equals(o.optString("book"))),"saved chapter survives store recreation");
             ReadingState reading=new ReadingState(c);if(reading.favorite("book:123"))reading.toggle("book:123");require(reading.toggle("book:123"),"favorite added");require(new ReadingState(c).favorite("book:123"),"favorite persists");
+            // Deterministic synthetic test data, only in instrumentation sandbox.
+            java.util.List<LibriVox.Book> catalogue=new java.util.ArrayList<>();
+            for(int n=123;n<=128;n++){String id=String.valueOf(n),title=n==123?"Offline regression book":"Fixture book "+n;File folder=downloads.folder(id,"1");require(folder.mkdirs()||folder.isDirectory(),"fixture folder");if(n!=123){wav(downloads.audio(id,"1"));try(FileOutputStream out=new FileOutputStream(new File(folder,"metadata.json"))){out.write(new org.json.JSONObject().put("book",id).put("number","1").put("bookTitle",title).put("title","Chapter one").put("author","Test author").toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}}
+                android.graphics.Bitmap art=android.graphics.Bitmap.createBitmap(300,400,android.graphics.Bitmap.Config.ARGB_8888);android.graphics.Canvas canvas=new android.graphics.Canvas(art);canvas.drawColor(new int[]{0xff174c43,0xff924a2e,0xff243d73,0xff584064,0xff51622e,0xff785b37}[n-123]);android.graphics.Paint paint=new android.graphics.Paint(3);paint.setColor(android.graphics.Color.WHITE);paint.setTextSize(28);paint.setTypeface(android.graphics.Typeface.SERIF);canvas.drawText("FIXTURE",36,80,paint);canvas.drawText("BOOK "+n,36,120,paint);try(FileOutputStream out=new FileOutputStream(new File(folder.getParentFile(),"cover.jpg"))){art.compress(android.graphics.Bitmap.CompressFormat.JPEG,90,out);}art.recycle();catalogue.add(new LibriVox.Book(new org.json.JSONObject().put("id",id).put("title",title)));}
+            reading.catalogue(catalogue);reading.opened(downloads.uri("123","1"),"Offline regression book · Chapter one");c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).edit().putInt(downloads.uri("123","1").toString(),12000).putInt("duration:"+downloads.uri("123","1"),30000).apply();
             wav(new File(c.getCacheDir(),"smoke.wav"));
             IntentFilter filter=new IntentFilter(AudioService.STATE);
             if(Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null);registered=true;
             activity=startActivitySync(new Intent(c,MainActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(activity,"Lire, écouter");visibleText(activity,"Explorer le catalogue");visibleText(activity,"Home, selected");Thread.sleep(500);capture(c,"mobile-home");
+            visibleText(activity,"Lire, écouter");visibleText(activity,"Explorer le catalogue");visibleText(activity,"Continuer l’écoute");visibleText(activity,"Découvrir des livres");visibleText(activity,"Home, selected");Thread.sleep(500);capture(c,activity,"mobile-home");
             Activity lib=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("tab","Library").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(lib,"Ma bibliothèque");visibleText(lib,"Library, selected");Thread.sleep(1200);visibleText(lib,"Offline regression book");capture(c,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
+            visibleText(lib,"Ma bibliothèque");visibleText(lib,"Library, selected");Thread.sleep(1200);visibleText(lib,"Offline regression book");visibleText(lib,"6 éléments");visibleText(lib,"Affichage grille");visibleText(lib,"Affichage liste");capture(c,lib,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
             Activity discover=startActivitySync(new Intent(c,DiscoverActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(discover,"Discover, selected");visibleText(discover,"Free audiobooks");Thread.sleep(300);capture(c,"mobile-discover");runOnMainSync(discover::finish);waitForIdleSync();Thread.sleep(400);
+            visibleText(discover,"Discover, selected");visibleText(discover,"Free audiobooks");Thread.sleep(300);capture(c,discover,"mobile-discover");runOnMainSync(discover::finish);waitForIdleSync();Thread.sleep(400);
             Activity saved=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("offline",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(saved,"Offline regression book");runOnMainSync(saved::finish);waitForIdleSync();
             Activity fav=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("favorites",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(fav,"Offline regression book");runOnMainSync(fav::finish);waitForIdleSync();
             Uri source=Uri.parse("content://org.lisbook.mobile.fixture/sample.wav");
             c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).edit().remove(source.toString()).commit();
-            runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(source).putExtra("title","Synthetic audio")));
+            runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(source).putExtra("title","Synthetic audio").putExtra("book_id","123")));
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&latest.get().getIntExtra("position",0)>0,"native WAV playback");
-            Thread.sleep(400);capture(c,"mobile-now-playing");
+            Thread.sleep(400);capture(c,activity,"mobile-now-playing");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.TOGGLE)));
             waitFor(()->latest.get()!=null&&"Paused".equals(latest.get().getStringExtra("state")),"pause");
             int paused=latest.get().getIntExtra("position",0);
             require(paused>0,"nonzero resume position");
             require(AudioService.validSpeed(1.25f)&&!AudioService.validSpeed(Float.NaN),"speed allowlist");
-            Activity playerScreen=startActivitySync(new Intent(c,PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(playerScreen,"lisbook.");visibleText(playerScreen,"Minuterie");Thread.sleep(350);capture(c,"mobile-full-player");runOnMainSync(playerScreen::finish);waitForIdleSync();
+            Activity playerScreen=startActivitySync(new Intent(c,PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(playerScreen,"lisbook.");visibleText(playerScreen,"Minuterie");Thread.sleep(350);capture(c,playerScreen,"mobile-full-player");runOnMainSync(playerScreen::finish);waitForIdleSync();
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.SPEED).putExtra("speed",1.25f)));
             waitFor(()->latest.get()!=null&&latest.get().getFloatExtra("speed",0)==1.25f&&"Paused".equals(latest.get().getStringExtra("state")),"speed change while paused");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.TIMER).putExtra("minutes",15)));
@@ -100,7 +106,7 @@ public final class NativeSmoke extends Instrumentation {
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&latest.get().getIntExtra("position",0)>paused+1000,"background progress");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.STOP)));
             waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"stop");
-            require(c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).getInt(source.toString(),0)>0,"persisted position");require(new ReadingState(c).recent().stream().anyMatch(o->source.toString().equals(o.optString("uri"))),"recent playback persists");downloads.remove("123","1");
+            require(c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).getInt(source.toString(),0)>0,"persisted position");require(new ReadingState(c).recent().stream().anyMatch(o->source.toString().equals(o.optString("uri"))),"recent playback persists");for(int n=123;n<=128;n++)downloads.remove(String.valueOf(n),"1");
             result.putString("stream","PASS: classification, real WAV, pause/resume, background progress and persistence\n");finish(Activity.RESULT_OK,result);
         }catch(Throwable e){result.putString("stream","FAIL: "+android.util.Log.getStackTraceString(e));finish(Activity.RESULT_CANCELED,result);}
         finally{c.stopService(new Intent(c,AudioService.class));if(registered)c.unregisterReceiver(receiver);if(activity!=null){Activity a=activity;runOnMainSync(a::finish);}}
