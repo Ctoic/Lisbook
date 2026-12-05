@@ -31,7 +31,7 @@
       location.href="reader.html?id="+id("sample.pdf");
     }else if(location.pathname.endsWith("reader.html")){
       const phase=sessionStorage.getItem("lisbook-smoke-phase");
-      await wait(()=>status().startsWith("Ready."),"reader "+phase);
+      await wait(()=>status()===(phase==="pdf"?"Page PDF prête":"Livre prêt"),"reader "+phase);
       if(phase==="pdf"){
         const canvas=el("reader-canvas");
         require(canvas.width>0&&canvas.height>0&&canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data.some((v,i)=>i%4!==3&&v<100),"PDF canvas empty");
