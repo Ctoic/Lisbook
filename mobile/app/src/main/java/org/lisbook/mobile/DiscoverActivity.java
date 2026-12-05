@@ -93,6 +93,7 @@ public final class DiscoverActivity extends Activity{
         if(!show)scroll.post(()->scroll.scrollTo(0,catalogueScrollY));
     }
     private void renderChapters(LibriVox.Book book,List<LibriVox.Chapter> chapters){
+        ChapterQueue.remember(book.id,chapters);
         boolean split=ui.rail()&&ui.contentWidth()>=600&&!chapters.isEmpty();useDetailPane(split);
         detailMode=true;catalogueHeader.setVisibility(View.GONE);searchPanel.setVisibility(View.GONE);pager.setVisibility(View.GONE);results.removeAllViews();
         LinearLayout backRow=ui.row();backRow.addView(ui.iconAction("down","Retour au catalogue",false,()->{if(books.isEmpty()){load();}else renderBooks();scroll.smoothScrollTo(0,0);}));TextView heading=ui.heading("Le livre",19);ui.pad(heading,10,0,0,0);backRow.addView(heading);ui.add(results,backRow,0);LinearLayout detail=split?ui.row():ui.column();detail.setGravity(Gravity.TOP);LinearLayout summary=ui.column(),tracks=ui.column();if(split){
@@ -115,7 +116,7 @@ public final class DiscoverActivity extends Activity{
     private void stream(LibriVox.Chapter c){
         if(busy)return;
         setBusy(true);status.setText("Connexion au serveur audio…");
-        worker.execute(()->{try{String url=LibriVox.resolveStream(c.url);runOnUiThread(()->{if(destroyed)return;setBusy(false);try{startForegroundService(new Intent(this,AudioService.class).setAction(AudioService.OPEN).setData(Uri.parse(url)).putExtra("title",c.bookTitle+" · "+c.title).putExtra("book_id",c.book).putExtra("cover_url",c.cover));status.setText("Lecture en ligne");startActivity(new Intent(this,PlayerActivity.class));}catch(Exception e){status.setText("Lecture en ligne indisponible");}});}catch(Exception e){runOnUiThread(()->{if(!destroyed){setBusy(false);status.setText("Audio en ligne indisponible. Essayez de le télécharger.");}});}});
+        worker.execute(()->{try{String url=LibriVox.resolveStream(c.url);runOnUiThread(()->{if(destroyed)return;setBusy(false);try{startForegroundService(new Intent(this,AudioService.class).setAction(AudioService.OPEN).setData(Uri.parse(url)).putExtra("title",c.bookTitle+" · "+c.title).putExtra("book_id",c.book).putExtra("chapter_number",c.number).putExtra("cover_url",c.cover));status.setText("Lecture en ligne");startActivity(new Intent(this,PlayerActivity.class));}catch(Exception e){status.setText("Lecture en ligne indisponible");}});}catch(Exception e){runOnUiThread(()->{if(!destroyed){setBusy(false);status.setText("Audio en ligne indisponible. Essayez de le télécharger.");}});}});
     }
     private void confirm(LibriVox.Chapter c,Runnable after){if(busy)return;new LisbookDialog.Builder(this).setTitle("Télécharger ?").setMessage("Le chapitre sera disponible hors ligne. Jusqu’à 100 Mio par chapitre. Vérifiez les droits applicables dans votre pays.").setNegativeButton("Annuler",null).setPositiveButton("Télécharger",(d,w)->download(c,after)).show();}
     private void download(LibriVox.Chapter c,Runnable after){

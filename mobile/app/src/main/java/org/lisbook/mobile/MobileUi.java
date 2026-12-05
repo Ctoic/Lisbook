@@ -155,7 +155,7 @@ final class MobileUi {
         final FrameLayout previous,next,back,forward,timer,queueButton;
         final LinearLayout secondary,seekRow,identity,transportRow;final Consumer<String> control;
         private int duration;private boolean dragging,ready,expanded,suppressed,active;
-        private String artKey="",activeSource="",activeBook="";
+        private String artKey="",activeSource="",activeBook="",activeNumber="";
         private String queueSignature="";private int currentChapter=-1;
         private final java.util.ArrayList<org.json.JSONObject> chapters=new java.util.ArrayList<>();
         MiniPlayer(Consumer<String> action){
@@ -167,11 +167,11 @@ final class MobileUi {
             LinearLayout labels=column();pad(labels,10,0,5,0);labels.setOnClickListener(v->openPlayer());labels.setFocusable(true);labels.setContentDescription("Ouvrir le lecteur audio");
             title=text("En cours de lecture",14,INK,true);title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);labels.addView(title);
             subtitle=text("",11,MUTED,false);subtitle.setMaxLines(2);subtitle.setEllipsize(TextUtils.TruncateAt.END);add(labels,subtitle,4);identity.addView(labels,new LinearLayout.LayoutParams(0,-2,1));top.addView(identity,new LinearLayout.LayoutParams(0,-2,1));
-            previous=iconAction("previous","Chapitre précédent téléchargé",false,()->openChapter(currentChapter-1));transportRow.addView(previous);
+            previous=iconAction("previous","Chapitre précédent",false,()->openChapter(currentChapter-1));transportRow.addView(previous);
             back=transport("rewind","15","Reculer de 15 secondes",()->control.accept(AudioService.BACK));transportRow.addView(back);
             toggle=new ImageView(c);toggle.setScaleType(ImageView.ScaleType.CENTER_INSIDE);playbackIcon(toggle,false,DARK);toggle.setBackground(ripple(ACCENT,22,0));toggle.setContentDescription("Écouter");toggle.setFocusable(true);toggle.setOnClickListener(v->control.accept(AudioService.TOGGLE));transportRow.addView(toggle,new LinearLayout.LayoutParams(dp(48),dp(48)));
             forward=transport("forward","30","Avancer de 30 secondes",()->control.accept(AudioService.FORWARD));transportRow.addView(forward);
-            next=iconAction("next","Chapitre suivant téléchargé",false,()->openChapter(currentChapter+1));transportRow.addView(next);
+            next=iconAction("next","Chapitre suivant",false,()->openChapter(currentChapter+1));transportRow.addView(next);
             secondary=row();speedLabel=text("1×",14,INK,true);speedLabel.setGravity(Gravity.CENTER);speedLabel.setBackground(ripple(ELEVATED,10,LINE));speedLabel.setContentDescription("Vitesse de lecture : 1×");speedLabel.setFocusable(true);speedLabel.setOnClickListener(v->chooseSpeed());secondary.addView(speedLabel,new LinearLayout.LayoutParams(dp(56),dp(48)));
             timer=iconAction("moon","Minuterie de sommeil",false,()->chooseTimer());secondary.addView(timer);
             queueButton=iconAction("list","Ouvrir le lecteur et la file de chapitres",false,()->openPlayer());secondary.addView(queueButton);secondary.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);top.addView(transportRow,new LinearLayout.LayoutParams(-2,-2));top.addView(secondary,new LinearLayout.LayoutParams(0,-2,1));panel.addView(top);
@@ -194,18 +194,20 @@ final class MobileUi {
         @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);post(()->{android.content.res.Configuration cfg=c.getResources().getConfiguration();boolean value=railFor(cfg.screenWidthDp,cfg.screenHeightDp)&&expandedDockFor(Math.round(getWidth()/c.getResources().getDisplayMetrics().density),cfg.screenHeightDp);if(value!=expanded)applyExpanded(value);});}
         private void enabled(View v,boolean on){v.setEnabled(on);v.setAlpha(on?1f:.35f);}
         private void updateQueue(String id,String source){
-            String signature=id+"|"+source;if(signature.equals(queueSignature))return;queueSignature=signature;chapters.clear();currentChapter=-1;
+            String signature=id+"|"+source+"|"+activeNumber;if(signature.equals(queueSignature))return;queueSignature=signature;chapters.clear();currentChapter=-1;
             if(!DownloadStore.valid(id))return;DownloadStore store=new DownloadStore(c);
+            java.util.List<LibriVox.Chapter> online=ChapterQueue.forBook(id);
+            if(!online.isEmpty()){for(LibriVox.Chapter chapter:online)try{if(chapter.number.equals(activeNumber))currentChapter=chapters.size();chapters.add(chapter.json());}catch(org.json.JSONException ignored){}return;}
             for(org.json.JSONObject o:store.list())if(id.equals(o.optString("book"))&&DownloadStore.valid(o.optString("number"))){if(store.uri(id,o.optString("number")).toString().equals(source))currentChapter=chapters.size();chapters.add(o);}
         }
-        private void openChapter(int i){if(i<0||i>=chapters.size()||!DownloadStore.valid(activeBook))return;org.json.JSONObject item=chapters.get(i);String number=item.optString("number");if(!DownloadStore.valid(number))return;DownloadStore store=new DownloadStore(c);if(!store.saved(activeBook,number))return;send(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(store.uri(activeBook,number)).putExtra("title",item.optString("bookTitle")+" · "+item.optString("title")).putExtra("book_id",activeBook).putExtra("cover_url",item.optString("cover")));}
+        private void openChapter(int i){if(i<0||i>=chapters.size()||!DownloadStore.valid(activeBook))return;org.json.JSONObject item=chapters.get(i);String number=item.optString("number");if(!DownloadStore.valid(number))return;if(ChapterQueue.find(activeBook,number)!=null){send(new Intent(c,AudioService.class).setAction(AudioService.CHAPTER).putExtra("book_id",activeBook).putExtra("chapter_number",number));return;}DownloadStore store=new DownloadStore(c);if(!store.saved(activeBook,number))return;send(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(store.uri(activeBook,number)).putExtra("title",item.optString("bookTitle")+" · "+item.optString("title")).putExtra("book_id",activeBook).putExtra("cover_url",item.optString("cover")));}
         void suppress(boolean value){suppressed=value;setVisibility(active&&!suppressed?VISIBLE:GONE);}
         void update(Intent i){
             String state=i.getStringExtra("state");boolean stopped=state==null||state.equals("Stopped");active=!stopped;setVisibility(active&&!suppressed?VISIBLE:GONE);
             String name=i.getStringExtra("title");String[] parts=(name==null?"Lisbook":name).split(" · ",2);title.setText(parts[0]);
             int pos=i.getIntExtra("position",0);duration=i.getIntExtra("duration",0);ready=!stopped&&duration>0;
             subtitle.setText((parts.length>1?parts[1]+" · ":"")+clock(pos)+" / "+clock(duration));
-            activeBook=i.getStringExtra("book_id");if(activeBook==null)activeBook="";activeSource=i.getStringExtra("source");if(activeSource==null)activeSource="";
+            activeBook=i.getStringExtra("book_id");if(activeBook==null)activeBook="";activeNumber=i.getStringExtra("chapter_number");if(activeNumber==null)activeNumber="";activeSource=i.getStringExtra("source");if(activeSource==null)activeSource="";
             String url=i.getStringExtra("cover_url");if(url==null)url="";String key=stopped?"":activeBook+"|"+url;
             if(!key.equals(artKey)){artKey=key;art.setTag(null);art.setImageDrawable(null);if(!stopped&&DownloadStore.valid(activeBook))CoverArt.bind(c,art,activeBook,url,activeSource.startsWith("https:"));}
             updateQueue(activeBook,activeSource);

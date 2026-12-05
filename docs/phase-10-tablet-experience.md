@@ -34,3 +34,6 @@ Android reader focus requests only two fixed same-origin main-frame routes, inte
 
 ## Catalogue detail scroll separation
 Landscape book details at >=600dp remaining content width move into a dedicated weighted pane with independently scrolling cover/metadata and chapter list. Download status, loading and cancellation move with the detail pane; compact layouts preserve their original single scroll. Existing twelve-item chapter paging remains, with icon navigation. Corrected PDF rotation regression expectations to match the 300x150 landscape fixture. CI and A9 acceptance pending; online chapter queue still not integrated.
+
+## Native chapter queue candidate
+Provider chapters are retained in a bounded process-local cache and activated for the selected book by AudioService. Both player and dock use stable chapter numbers rather than redirected stream URLs. Chapter selection prefers an existing download and otherwise resolves a validated archive.org HTTPS MP3 off the UI thread. Stale selections are rejected after stop/new open; prior audio continues if resolution fails. Queue is not persisted across process death and end-of-chapter autoplay is not implemented. A direct file or unknown catalogue retains downloaded-only fallback. Physical streaming acceptance pending.
