@@ -28,56 +28,14 @@ assert json.loads((ROOT / "desktop/package.json").read_text())["version"] == ver
 assert json.loads((ROOT / "desktop/package-lock.json").read_text())["packages"][""]["version"] == version
 cargo_manifest = (ROOT / "desktop/src-tauri/Cargo.toml").read_text()
 cargo_lock = (ROOT / "desktop/src-tauri/Cargo.lock").read_text()
-# Match only the application package; an RC bump must never rename a crate.
-assert re.search(r'^\[package\]\nname = "lisbook"\nversion = "' + re.escape(version) + r'"
-assert f"Lisbook-{version}-x64-setup.exe" in (ROOT / "desktop/installer/lisbook.nsi").read_text()
-assert f"Lisbook-{version}-x64-setup.exe" in (ROOT / ".github/workflows/desktop.yml").read_text()
-assert config["app"]["withGlobalTauri"] is True
-assert config["app"]["windows"] == []
-assert config["bundle"]["active"] is False
-assert "'unsafe-eval'" not in config["app"]["security"]["csp"]
-assert "'unsafe-inline'" not in config["app"]["security"]["csp"]
-cargo = (ROOT / "desktop/src-tauri/Cargo.toml").read_text()
-assert "tauri-plugin-" not in cargo
-rust = (ROOT / "desktop/src-tauri/src/main.rs").read_text()
-assert "invoke_handler" in rust and ".on_navigation(allowed_navigation)" in rust
-assert "register_uri_scheme_protocol" in rust
-print("Desktop asset parity, CSP and least-privilege foundation checks passed")
-, cargo_manifest, re.M)
-assert re.search(r'^\[\[package\]\]\nname = "lisbook"\nversion = "' + re.escape(version) + r'"
-assert f"Lisbook-{version}-x64-setup.exe" in (ROOT / "desktop/installer/lisbook.nsi").read_text()
-assert f"Lisbook-{version}-x64-setup.exe" in (ROOT / ".github/workflows/desktop.yml").read_text()
-assert config["app"]["withGlobalTauri"] is True
-assert config["app"]["windows"] == []
-assert config["bundle"]["active"] is False
-assert "'unsafe-eval'" not in config["app"]["security"]["csp"]
-assert "'unsafe-inline'" not in config["app"]["security"]["csp"]
-cargo = (ROOT / "desktop/src-tauri/Cargo.toml").read_text()
-assert "tauri-plugin-" not in cargo
-rust = (ROOT / "desktop/src-tauri/src/main.rs").read_text()
-assert "invoke_handler" in rust and ".on_navigation(allowed_navigation)" in rust
-assert "register_uri_scheme_protocol" in rust
-print("Desktop asset parity, CSP and least-privilege foundation checks passed")
-, cargo_lock, re.M)
-assert re.search(r'^name = "crc32fast"
-assert f"Lisbook-{version}-x64-setup.exe" in (ROOT / "desktop/installer/lisbook.nsi").read_text()
-assert f"Lisbook-{version}-x64-setup.exe" in (ROOT / ".github/workflows/desktop.yml").read_text()
-assert config["app"]["withGlobalTauri"] is True
-assert config["app"]["windows"] == []
-assert config["bundle"]["active"] is False
-assert "'unsafe-eval'" not in config["app"]["security"]["csp"]
-assert "'unsafe-inline'" not in config["app"]["security"]["csp"]
-cargo = (ROOT / "desktop/src-tauri/Cargo.toml").read_text()
-assert "tauri-plugin-" not in cargo
-rust = (ROOT / "desktop/src-tauri/src/main.rs").read_text()
-assert "invoke_handler" in rust and ".on_navigation(allowed_navigation)" in rust
-assert "register_uri_scheme_protocol" in rust
-print("Desktop asset parity, CSP and least-privilege foundation checks passed")
-, cargo_lock, re.M), "Expected crc32fast crate missing; check version-bump substitutions"
+expected = ['name = "lisbook"', f'version = "{version}"']
+assert any(block.splitlines()[:2] == expected for block in cargo_manifest.split("[package]\n")[1:])
+assert any(block.splitlines()[:2] == expected for block in cargo_lock.split("[[package]]\n")[1:])
+assert 'name = "crc32fast"' in cargo_lock.splitlines(), "Expected crc32fast crate missing"
 assert not re.search(r'"crc(?!32)\d+fast"', cargo_lock), "Corrupted CRC dependency name"
 mobile = (ROOT / "mobile/app/build.gradle").read_text()
-assert f"versionName '{version}'" in mobile, "Android version differs from Windows"
-assert f"Lisbook-{version}-" in (ROOT / ".github/workflows/web-mobile.yml").read_text(), "Android artifact version mismatch"
+assert f"versionName '{version}'" in mobile
+assert f"Lisbook-{version}-" in (ROOT / ".github/workflows/web-mobile.yml").read_text()
 assert f"Lisbook-{version}-x64-setup.exe" in (ROOT / "desktop/installer/lisbook.nsi").read_text()
 assert f"Lisbook-{version}-x64-setup.exe" in (ROOT / ".github/workflows/desktop.yml").read_text()
 assert config["app"]["withGlobalTauri"] is True
