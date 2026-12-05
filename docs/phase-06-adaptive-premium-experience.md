@@ -21,3 +21,5 @@ User references: Litverse (editorial catalogue, compact controls, two-page readi
 06.06 QA: screenshot review at 320/360/599/600/768/999/1000/1280/1440, landscape/portrait, font scaling, TalkBack, keyboard, WCAG audit, real provider audio, offline PDF/EPUB and saved notes, Windows installer and Web deployment. No release until regression and real device acceptance.
 
 References: https://www.nngroup.com/articles/principles-visual-design/ ; https://www.nngroup.com/articles/gestalt-proximity/ ; https://www.nngroup.com/articles/common-region/ ; https://www.w3.org/TR/WCAG22/ ; https://developer.android.com/develop/ui/views/layout/build-responsive-navigation ; Donald Norman, The Design of Everyday Things (revised edition).
+
+RC24 labels all platform candidates consistently. Additional visual regression captures cover the actual book detail at 360/768/1440, checking the split or stacked geometry. Native instrumentation checks both width and height thresholds; physical rail orientation still requires hands-on testing.

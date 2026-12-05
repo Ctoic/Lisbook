@@ -205,7 +205,7 @@ body:has(.app-header):not(.reading-mode)>main{padding-top:var(--space-6);padding
 body:has(.app-header):not(.reading-mode) .page-heading{margin-bottom:var(--space-6)}
 .page-heading h1{font-size:clamp(1.8rem,3.3vw,2.8rem);line-height:1.12;letter-spacing:-.04em}
 .page-heading .intro{max-width:65ch}
-body:has(.app-header) button,body:has(.app-header) .action,body:has(.app-header) input:not([type=checkbox]):not([type=radio]):not([type=range]),body:has(.app-header) select{min-height:var(--target)}
+body:has(.app-header):not(.reading-mode) button,body:has(.app-header):not(.reading-mode) .action,body:has(.app-header):not(.reading-mode) input:not([type=checkbox]):not([type=radio]):not([type=range]),body:has(.app-header):not(.reading-mode) select{min-height:var(--target)}
 body:has(.app-header) button:not(:disabled),body:has(.app-header) input:not([type=checkbox]):not([type=range]),body:has(.app-header) select{border-color:var(--control-line)}
 body:has(.app-header) :focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 .app-home .discover-feature{min-height:0;padding:clamp(20px,3vw,36px);border-radius:var(--radius-panel);background:linear-gradient(115deg,#14251a,#24461b)}
