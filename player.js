@@ -102,7 +102,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!url || audio.error || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
     audio.currentTime = Math.max(0, Math.min(audio.duration, audio.currentTime + delta)); refreshTime();
   }
-  function setState(value) { if (state.textContent !== value) state.textContent = value;toggle.disabled=!url||!!audio.error;toggle.textContent=audio.paused?"▶":"Ⅱ";toggle.setAttribute("aria-label",audio.paused?"Écouter":"Pause"); }
+  function setState(value) { if (state.textContent !== value) state.textContent = value;toggle.disabled=!url||!!audio.error;if(toggle.dataset.icon!==(audio.paused?"play":"pause"))window.LisbookIcons.set(toggle,audio.paused?"play":"pause",audio.paused?"Écouter":"Pause"); }
   toggle.addEventListener("click",()=>{if(audio.paused)playCurrent();else audio.pause();});
   function refreshQueue() {
     tracks.replaceChildren();
@@ -131,7 +131,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const file = playlist[i], entry = remember.checked ? saved(file) : null;
     const selectedGeneration = generation;
     restorePending = true; url = URL.createObjectURL(file); audio.src = url;
-    setState("Loading"); audio.playbackRate = Number(speed.value); status.textContent = file.name;
+    setState("Loading"); audio.playbackRate = Number(speed.value); status.textContent = file.name;byId("player-chapter-position").textContent="Chapitre "+(i+1)+" / "+playlist.length;
     notice.textContent = storageAvailable ? "" : "Browser storage unavailable. Playback still works.";
     if (entry && entry.position > 0) notice.textContent = "Saved position found.";
     // Metadata handler restores only the currently selected file.
