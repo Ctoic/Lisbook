@@ -148,3 +148,33 @@ button,.action,input,select{min-height:44px}button:focus-visible,a:focus-visible
 
 /* RC20 — readable EPUB themes, compact reader controls. */
 #reader-text{color:#f3f5ee;font-weight:400;max-width:min(100%,68ch)}#reader-text[data-theme=light]{color:#20241f}#reader-text[data-theme=paper]{color:#382d22}#reader-text #chapter-title,#reader-text #chapter-text{color:inherit}#reader-text #chapter-text{font-weight:400;line-height:1.8}#reader-text #chapter-title{margin:0 0 1em}#reader-text mark{color:#161a12}.active-toolbar{justify-content:center}.active-toolbar button{flex:0 1 auto;min-height:44px;padding-inline:16px}.reader-tools{gap:12px}.reader-tools label{margin:0} @media(max-width:600px){.active-toolbar button{flex:1 1 120px}.reader-tools{gap:8px}}
+
+/* RC22 — immersive shared reading workspace */
+body.reading-mode:has(.app-header){display:block!important;padding:0!important;background:var(--canvas);min-width:0}
+body.reading-mode>.app-header,body.reading-mode>footer,body.reading-mode>main>.page-heading,body.reading-mode #reader-local,body.reading-mode>main>a{display:none!important}
+body.reading-mode>main,.android-shell body.reading-mode>main{display:block;width:100%;max-width:none!important;padding:0!important;margin:0;min-width:0}
+#reader-panel[hidden],#reader-notebook[hidden],#reader-settings[hidden],#reader-sidebar[hidden]{display:none!important}
+#reader-panel{min-width:0;width:100%;padding:0!important;border:0!important;background:none!important}
+.reader-topbar{position:sticky;top:0;z-index:25;display:flex;align-items:center;gap:8px;padding:10px clamp(12px,2vw,28px);background:var(--canvas);border-bottom:1px solid var(--border)}
+.reader-topbar button{flex:0 0 44px;min-width:44px;min-height:44px;padding:0;font-size:1.15rem;line-height:1}
+.reader-current{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;gap:4px}.reader-current strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.95rem}.reader-current span{font-size:.75rem;color:var(--muted)}
+.reader-topbar button[aria-expanded=true],.reader-topbar button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+#reader-settings{padding:14px 20px;background:var(--surface);border-bottom:1px solid var(--border)}#reader-settings .reader-tools{margin:0;gap:10px 12px}
+.reader-layout{display:flex;align-items:flex-start;gap:20px;padding:0 clamp(12px,2vw,28px);min-width:0}.reader-main{flex:1 1 0;min-width:0}
+#reader-sidebar,#reader-panel #reader-notebook{flex:0 0 260px;width:260px;max-width:100%;position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto;overscroll-behavior:contain;padding:14px;margin:12px 0;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+#reader-sidebar h2,#reader-panel #reader-notebook h2{font-size:1.05rem;margin:0 0 10px}.reader-entry{display:block;text-align:left;width:100%;font-size:.85rem;min-height:44px;padding:10px;margin:6px 0;white-space:normal;overflow-wrap:anywhere}.reader-entry[aria-current=page]{color:var(--accent);background:var(--accent-soft)}
+.reader-search-row,.reader-note-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.reader-search-row input,.reader-note-filters input{width:100%;min-width:0}
+#reader-panel .reader-navigation{top:64px;z-index:15;flex-wrap:wrap;background:var(--canvas);border-bottom:1px solid var(--border);border-radius:0;margin:0;padding:8px 0;gap:8px}
+#reader-panel .reader-navigation button{min-height:44px;flex:none;padding:8px 12px}.reader-jump-label{font-size:.8rem;color:var(--muted)}#reader-jump{width:68px;min-height:44px;padding:8px}
+#reader-stage{min-width:0;max-width:100%;overflow:auto;scroll-margin-top:140px;padding:0 0 20px;overscroll-behavior-x:contain}
+#reader-text{width:100%;max-width:min(100%,68ch);margin:20px auto;min-height:240px;padding:clamp(18px,4vw,48px);border-radius:12px}
+#reader-text[data-width=narrow]{max-width:min(100%,52ch)}#reader-text[data-width=wide]{max-width:min(100%,84ch)}
+#reader-text[data-font=sans]{font-family:system-ui,sans-serif}#reader-text[data-line=compact] #chapter-text{line-height:1.5}#reader-text[data-line=relaxed] #chapter-text{line-height:2.05}
+#reader-text #chapter-text{font-family:inherit;font-size:inherit;font-weight:400;color:inherit}#reader-text[data-theme=dark]{color:#f3f5ee;background:#111c14}#reader-text[data-theme=light]{color:#20241f;background:#f4f4ee}#reader-text[data-theme=paper]{color:#382d22;background:#f4e8cc}
+#reader-pdf-page{position:relative;width:max-content;max-width:none;margin:16px auto}#reader-canvas{margin:0;max-width:none;display:block}#reader-pdf-overlay{position:absolute;inset:0;pointer-events:none}
+.reader-bottom{display:flex;align-items:center;gap:12px;padding:12px 0 24px;color:var(--muted);font-size:.8rem}.reader-bottom progress{flex:1;min-width:0;accent-color:var(--accent);height:7px}
+.reader-focus .active-toolbar,.reader-focus #reader-panel .reader-navigation{position:static}.reader-focus .reader-topbar{position:relative}
+#reader-note-editor{position:fixed;z-index:40;bottom:16px;left:50%;transform:translateX(-50%);width:min(520px,calc(100vw - 28px));max-height:75vh;overflow:auto;margin:0;box-shadow:0 15px 60px #0009}
+#reader-panel #reader-notebook .actions{display:flex;flex-wrap:wrap;gap:6px}#reader-panel #reader-notebook .actions button{flex:1 1 auto}
+@media(max-width:1050px){.reader-layout{display:block;position:relative}.reader-main{width:100%}#reader-sidebar,#reader-panel #reader-notebook{position:fixed;z-index:30;top:72px;left:12px;width:min(320px,calc(100% - 24px));max-height:calc(100dvh - 150px);box-shadow:0 12px 60px #000a;margin:0}#reader-panel #reader-notebook{left:auto;right:12px}}
+@media(max-width:600px){.reader-topbar{flex-wrap:wrap;gap:6px;padding:8px 12px}.reader-current{flex:1 1 calc(100% - 56px);order:0}.reader-topbar button{min-width:44px;flex:1 0 44px}.reader-topbar #reader-exit{flex:0 0 44px}.reader-topbar button:not(#reader-exit){order:1}.reader-jump-label{display:none}#reader-panel .reader-navigation{top:106px}#reader-sidebar,#reader-panel #reader-notebook{top:112px;max-height:calc(100dvh - 170px)}#reader-stage{scroll-margin-top:185px}#reader-text{padding:20px 16px;margin:10px auto}#reader-panel .reader-navigation button{font-size:.78rem;padding:6px 8px}.reader-layout{padding:0 12px}}

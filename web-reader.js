@@ -54,7 +54,11 @@ window.LisbookWebReader=(()=>{
     const manifest=new Map(tags(pack,"item").filter(n=>["application/xhtml+xml","text/html"].includes(n.getAttribute("media-type"))).map(n=>[n.getAttribute("id"),n.getAttribute("href")]));
     const chapters=tags(pack,"itemref").filter(n=>n.getAttribute("linear")!=="no"&&manifest.has(n.getAttribute("idref"))).map(n=>normalize(dir,manifest.get(n.getAttribute("idref"))));
     if(!chapters.length||chapters.length>1000)throw Error("Unsupported chapter count.");
-    return {count:chapters.length,async chapter(i){
+    return {count:chapters.length,async toc(){
+      const nav=tags(pack,"item").find(n=>(n.getAttribute("properties")||"").split(/\s+/).includes("nav"));
+      if(nav){try{const navPath=normalize(dir,nav.getAttribute("href")),navDir=navPath.includes("/")?navPath.slice(0,navPath.lastIndexOf("/")):"",d=xml(await entry(navPath));const root=tags(d,"nav").find(n=>[...n.attributes].some(a=>a.localName==="type"&&a.value.split(/\s+/).includes("toc")))||tags(d,"nav")[0];const out=[];if(root)for(const link of tags(root,"a").slice(0,1000)){try{const i=chapters.indexOf(normalize(navDir,link.getAttribute("href")));if(i>=0)out.push({index:i,title:link.textContent.trim().slice(0,200)||"Section "+(i+1)});}catch{}}if(out.length)return out;}catch{}}
+      const out=[];for(let i=0;i<chapters.length;i++){let title="Section "+(i+1);if(i<100)try{const d=xml(await entry(chapters[i]));title=(tags(d,"h1")[0]||tags(d,"h2")[0])?.textContent.trim().slice(0,200)||title;}catch{}out.push({index:i,title});}return out;
+    },async chapter(i){
       const d=xml(await entry(chapters[i])),body=tags(d,"body")[0];if(!body)throw Error("Missing chapter body.");
       const title=(tags(body,"h1")[0]||tags(body,"h2")[0])?.textContent||"Chapter "+(i+1);
       for(const name of ["script","style","svg","math","iframe","object","noscript"])for(const n of tags(body,name))n.remove();
