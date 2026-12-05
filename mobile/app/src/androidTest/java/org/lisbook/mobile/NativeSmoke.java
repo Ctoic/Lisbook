@@ -50,6 +50,12 @@ public final class NativeSmoke extends Instrumentation {
                 boolean rejected=false;try{LibriVox.audioUrl(invalid);}catch(Exception e){rejected=true;}require(rejected,"reject unsafe source");
             }
             require(!DownloadStore.valid("../secret"),"reject traversal");
+            require(!EbookCatalog.filename("../x.pdf")&&!EbookCatalog.id("../x"),"ebook path validation");
+            org.json.JSONObject openItem=new org.json.JSONObject().put("metadata",new org.json.JSONObject().put("mediatype","texts").put("licenseurl","https://creativecommons.org/publicdomain/mark/1.0/")).put("files",new org.json.JSONArray().put(new org.json.JSONObject().put("name","sample.pdf").put("format","Text PDF").put("size",100)));
+            require(EbookCatalog.choices(openItem).size()==1,"explicit public PDF");
+            openItem.getJSONObject("metadata").put("access-restricted-item","true");require(EbookCatalog.choices(openItem).isEmpty(),"reject restricted ebook");
+            openItem.getJSONObject("metadata").remove("access-restricted-item");openItem.getJSONObject("metadata").put("licenseurl","https://example.org/publicdomain/mark/1.0/");require(EbookCatalog.choices(openItem).isEmpty(),"reject unverified license");
+            File badPdf=new File(c.getCacheDir(),"not-a-pdf");wav(badPdf);boolean invalidPdf=false;try{DocumentStore.validate(badPdf,"pdf");}catch(Exception e){invalidPdf=true;}require(invalidPdf,"reject invalid PDF signature");
             require("https".equals(CoverArt.allowed("http://librivox.org/cover.jpg").getScheme()),"artwork HTTPS upgrade");
             require(CoverArt.choose("https://librivox.org.evil.example/cover.jpg","https://archive.org/cover.jpg").equals("https://archive.org/cover.jpg"),"reject spoofed artwork host");
             require(CoverArt.choose("file:///secret","https://archive.org:8443/cover.jpg").isEmpty(),"reject unsafe artwork addresses");

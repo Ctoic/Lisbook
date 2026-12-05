@@ -4,6 +4,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
   const core=window.__TAURI__?.core;
   const el=id=>document.getElementById(id),status=el("reader-status"),canvas=el("reader-canvas");
   const raw=new URLSearchParams(location.search).get("id");
+  const localdoc=navigator.userAgent.includes("LisbookAndroid/")?new URLSearchParams(location.search).get("localdoc"):null;
   const id=raw&&/^[1-9]\d{0,14}$/.test(raw)?Number(raw):null,invoke=(name,args={})=>core.invoke(name,args);
   let count=0,index=0,pdf=null,pdfTask=null,epub=null,book=null,busy=false,videoUrl=null;
   const prev=el("reader-prev"),next=el("reader-next");
@@ -26,6 +27,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
         el("reader-text").hidden=false;
       }
       status.textContent="Ready. "+(pdf?"PDF page":"EPUB chapter");
+      if(localdoc&&book.localdoc===localdoc)try{localStorage.setItem("lisbook-document-"+localdoc,String(index));}catch{}
     }catch(e){status.textContent="Unable to render: "+String(e);}
     finally{busy=false;update();}
   }
@@ -35,6 +37,21 @@ document.addEventListener("DOMContentLoaded",async()=>{
   async function loadPdf(bytes){const lib=await import("./vendor/pdf.mjs");lib.GlobalWorkerOptions.workerSrc=new URL("./vendor/pdf.worker.mjs",location.href).href;pdfTask=lib.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:true,enableXfa:false,useWasm:false,maxImageSize:16000000,canvasMaxAreaInBytes:64000000});pdf=await pdfTask.promise;count=pdf.numPages;}
   el("reader-file").addEventListener("change",async()=>{const file=el("reader-file").files[0];if(!file||busy)return;busy=true;el("reader-file").disabled=true;const video=el("reader-video");try{if(pdfTask){await pdfTask.destroy();pdfTask=null;pdf=null;}epub=null;book=null;index=0;count=0;canvas.hidden=true;el("reader-text").hidden=true;el("reader-panel").hidden=true;video.pause();video.removeAttribute("src");video.load();video.hidden=true;if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=null;el("reader-title").textContent=file.name;status.textContent="Loading…";if(/\.pdf$/i.test(file.name)){if(file.size>32*1024*1024)throw Error("PDF exceeds 32 MiB.");await loadPdf(await file.arrayBuffer());}else if(/\.epub$/i.test(file.name)){epub=await window.LisbookWebReader.openEpub(file);count=epub.count;}else if(file.type.startsWith("video/")||/\.(mp4|mkv|webm|m4v)$/i.test(file.name)){videoUrl=URL.createObjectURL(file);video.src=videoUrl;video.hidden=false;status.textContent="Press Play. Codec support depends on the device.";return;}else throw Error("Unsupported file type.");book={relative:file.name};el("reader-default").hidden=true;el("reader-panel").hidden=false;busy=false;await render();}catch(e){status.textContent="Unable to open: "+String(e);}finally{busy=false;el("reader-file").disabled=false;}});
   window.addEventListener("pagehide",()=>{if(pdfTask)pdfTask.destroy().catch(()=>{});if(videoUrl)URL.revokeObjectURL(videoUrl);});
+  if(localdoc&&/^[a-f0-9]{32}$/.test(localdoc)){
+    el("reader-local").hidden=true;el("reader-default").hidden=true;
+    try{
+      const base="/saved-ebook/"+localdoc;
+      const m=await fetch(base+"/metadata");if(!m.ok)throw Error("Book not found.");const meta=await m.json();
+      const r=await fetch(base+"/book");if(!r.ok)throw Error("Book unavailable.");
+      const blob=await r.blob();el("reader-title").textContent=meta.title;
+      if(meta.kind==="pdf"){if(blob.size>32*1024*1024)throw Error("PDF exceeds limit.");await loadPdf(await blob.arrayBuffer());}
+      else if(meta.kind==="epub"){epub=await window.LisbookWebReader.openEpub(blob);count=epub.count;}
+      else throw Error("Unsupported format.");
+      book={relative:meta.title,localdoc};try{index=Math.max(0,Math.min(count-1,Number(localStorage.getItem("lisbook-document-"+localdoc))||0));}catch{}
+      el("reader-panel").hidden=false;await render();
+    }catch(e){status.textContent="Unable to open saved book: "+String(e);}
+    return;
+  }
   if(!core||!id)return;
   el("reader-local").hidden=true;
   try{

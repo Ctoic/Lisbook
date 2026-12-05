@@ -33,7 +33,7 @@ public final class LibraryActivity extends Activity {
     private int page=0;
     private boolean busy=false,destroyed=false,visible=false;
     private final Runnable periodic=new Runnable(){public void run(){if(visible&&!busy&&!offlineOnly)reload(true);if(visible)handler.postDelayed(this,30000);}};
-    private final Runnable offlineRefresh=new Runnable(){public void run(){if(visible&&offlinePanel!=null&&search!=null){String current=downloads.list().toString();if(!current.equals(offlineFingerprint)){render();}handler.postDelayed(this,3000);}}};
+    private final Runnable offlineRefresh=new Runnable(){public void run(){if(visible&&offlinePanel!=null&&search!=null){String current=downloads.list().toString()+new DocumentStore(LibraryActivity.this).list().toString();if(!current.equals(offlineFingerprint)){render();}handler.postDelayed(this,3000);}}};
     private final BroadcastReceiver updates=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
         mini.update(i);
     }};
@@ -139,8 +139,17 @@ public final class LibraryActivity extends Activity {
         viewTabs.removeAllViews();ui.weight(viewTabs,ui.button("All",!offlineOnly&&!favoritesOnly,()->setView(false,false)),0);ui.weight(viewTabs,ui.button("Offline",offlineOnly,()->setView(true,false)),6);ui.weight(viewTabs,ui.button("Favorites",favoritesOnly,()->setView(false,true)),6);
     }
     private void setView(boolean offline,boolean favorites){offlineOnly=offline;favoritesOnly=favorites;kindFilter="all";page=0;paintViews();paintChips();render();if(!offlineOnly&&!busy)reload(false);}
+    private void renderDocuments(String q){
+        DocumentStore docs=new DocumentStore(this);
+        for(org.json.JSONObject o:docs.list()){
+            String key=o.optString("key"),title=o.optString("title"),kind=o.optString("kind"),favoriteKey="ebook:"+key;
+            if(!kindFilter.equals("all")&&!kindFilter.equals(kind))continue;if(favoritesOnly&&!reading.favorite(favoriteKey))continue;if(!(title+" "+o.optString("author")).toLowerCase(Locale.ROOT).contains(q))continue;
+            LinearLayout row=ui.row();ui.pad(row,10,10,10,10);row.setBackground(ui.shape(MobileUi.SURFACE,14,MobileUi.LINE));row.addView(ui.tileIcon("book",MobileUi.ACCENT,40));LinearLayout info=ui.column();ui.pad(info,8,0,4,0);TextView label=ui.heading(title,15);label.setMaxLines(2);info.addView(label);ui.add(info,text(kind.toUpperCase(Locale.ROOT)+" · Offline",12),4);row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+            row.addView(ui.iconAction("book","Read "+title,true,()->EbookActivity.open(this,key)));row.addView(ui.iconAction("heart","Toggle favorite "+title,reading.favorite(favoriteKey),()->{reading.toggle(favoriteKey);render();}));row.setOnLongClickListener(v->{new AlertDialog.Builder(this).setTitle("Remove saved book?").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->worker.execute(()->{try{docs.remove(key);runOnUiThread(()->{if(!destroyed)render();});}catch(Exception e){runOnUiThread(()->{if(!destroyed)status.setText("Unable to remove book");});}})).show();return true;});ui.add(offlinePanel,row,8);
+        }
+    }
     private void renderOffline(String q){
-        offlinePanel.removeAllViews();List<org.json.JSONObject> savedItems=downloads.list();offlineFingerprint=savedItems.toString();
+        offlinePanel.removeAllViews();List<org.json.JSONObject> savedItems=downloads.list();offlineFingerprint=savedItems.toString()+new DocumentStore(this).list().toString();renderDocuments(q);
         if(!kindFilter.equals("all")&&!kindFilter.equals("audio"))return;
         Map<String,List<org.json.JSONObject>> groups=new LinkedHashMap<>();
         for(org.json.JSONObject item:savedItems){
@@ -166,7 +175,7 @@ public final class LibraryActivity extends Activity {
             }
             ui.add(offlinePanel,box,8);
         }
-        if(visibleGroups==0&&offlineOnly)ui.add(offlinePanel,text("No saved audiobooks. Download chapters in Discover.",14),8);
+        if(visibleGroups==0&&offlineOnly&&offlinePanel.getChildCount()==0)ui.add(offlinePanel,text("No saved audiobooks. Download chapters in Discover.",14),8);
     }
     private void render(){
         if(itemPanel==null||search==null||previous==null)return;

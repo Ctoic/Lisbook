@@ -110,6 +110,13 @@ public final class MainActivity extends Activity {
                 Uri uri=req.getUrl();
                 if(!local(uri)||!"GET".equals(req.getMethod()))return blocked(403);
                 String path=uri.getPath();
+                if(path!=null&&path.matches("/saved-ebook/[a-f0-9]{32}/(metadata|book)")){
+                    String[] parts=path.split("/");DocumentStore docs=new DocumentStore(MainActivity.this);org.json.JSONObject meta=docs.get(parts[2]);if(meta==null)return blocked(404);
+                    try{Map<String,String> headers=new HashMap<>();headers.put("Cache-Control","no-store");headers.put("X-Content-Type-Options","nosniff");
+                        if(parts[3].equals("metadata"))return new WebResourceResponse("application/json","UTF-8",200,"OK",headers,new ByteArrayInputStream(meta.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                        String kind=meta.optString("kind");return new WebResourceResponse(kind.equals("pdf")?"application/pdf":"application/epub+zip",null,200,"OK",headers,new FileInputStream(docs.file(parts[2],kind)));
+                    }catch(IOException e){return blocked(404);}
+                }
                 if(path==null||!path.startsWith("/"))return blocked(404);
                 path=path.substring(1);if(path.isEmpty())path="index.html";
                 if(!path.matches("[A-Za-z0-9_./-]+")||Arrays.stream(path.split("/",-1)).anyMatch(x->x.isEmpty()||x.equals(".")||x.equals("..")))return blocked(403);
@@ -151,7 +158,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onStart(){super.onStart();IntentFilter f=new IntentFilter(AudioService.STATE);if(android.os.Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f,AudioService.STATE_PERMISSION,null);control(AudioService.STATE);}
     @Override protected void onStop(){unregisterReceiver(updates);super.onStop();}
-    private void handleIntent(Intent intent){if(intent!=null&&java.util.Arrays.asList("Home","Read","Library","Listen","Discover").contains(intent.getStringExtra("tab")))route(intent.getStringExtra("tab"));}
+    private void handleIntent(Intent intent){if(intent!=null&&DocumentStore.key(intent.getStringExtra("document_key"))&&new DocumentStore(this).get(intent.getStringExtra("document_key"))!=null){showWeb("reader.html?localdoc="+intent.getStringExtra("document_key"));return;}if(intent!=null&&java.util.Arrays.asList("Home","Read","Library","Listen","Discover").contains(intent.getStringExtra("tab")))route(intent.getStringExtra("tab"));}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);handleIntent(intent);}
     @Override protected void onSaveInstanceState(Bundle state){state.putString("tab",selected);web.saveState(state);super.onSaveInstanceState(state);}
     @Override protected void onPause(){super.onPause();if(!choosing){web.evaluateJavascript("document.querySelectorAll('audio,video').forEach(m=>m.pause())",null);web.onPause();}}

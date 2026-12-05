@@ -23,7 +23,7 @@ public final class DiscoverActivity extends Activity{
         scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout body=ui.column();ui.pad(body,20,20,20,20);scroll.addView(body);
         body.addView(ui.text("OPEN AUDIOBOOKS / LIBRIVOX",11,MobileUi.ACCENT,true));ui.add(body,ui.heading("Discover",28),8);
         ui.add(body,ui.text("Free audiobooks · LibriVox",14,MobileUi.MUTED,false),12);
-        LinearLayout tabs=ui.row();ui.weight(tabs,ui.button("Online catalogue",true,()->{if(!busy){savedMode=false;offset=0;load();}}),0);ui.weight(tabs,ui.button("On device",false,()->startActivity(new Intent(this,LibraryActivity.class).putExtra("tab","Library").putExtra("offline",true))),8);ui.add(body,tabs,12);
+        LinearLayout tabs=ui.row();ui.weight(tabs,ui.button("Online catalogue",true,()->{if(!busy){savedMode=false;offset=0;load();}}),0);ui.weight(tabs,ui.button("On device",false,()->startActivity(new Intent(this,LibraryActivity.class).putExtra("tab","Library").putExtra("offline",true))),8);ui.add(body,tabs,12);ui.add(body,ui.button("Explore ebooks",false,()->startActivity(new Intent(this,EbookActivity.class))),8);
         searchPanel=ui.column();ui.add(body,searchPanel,6);
         search=new EditText(this);search.setSingleLine(true);search.setHint("Title, author or subject");search.setTextColor(MobileUi.INK);search.setHintTextColor(MobileUi.MUTED);search.setBackground(ui.shape(MobileUi.ELEVATED,14,MobileUi.LINE));ui.pad(search,14,12,14,12);ui.add(searchPanel,search,8);
         filters=ui.column();filters.setVisibility(View.GONE);
