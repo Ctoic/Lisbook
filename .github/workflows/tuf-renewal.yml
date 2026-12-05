@@ -1,0 +1,70 @@
+name: Renew TUF online metadata
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lisbook-tuf-metadata-writer
+  cancel-in-progress: false
+jobs:
+  renew:
+    if: github.ref == 'refs/heads/main' && vars.LISBOOK_TUF_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: tuf-online
+    permissions:
+      contents: write
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: tuf-metadata
+          path: online-metadata
+          persist-credentials: true
+      - run: python3 -m venv .tuf-venv && .tuf-venv/bin/python -m pip install -r requirements-tuf.txt
+      - name: Verify existing release and stage only authorized online role keys
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SNAPSHOT_PEM: ${{ secrets.LISBOOK_TUF_SNAPSHOT_KEY_BASE64 }}
+          TIMESTAMP_PEM: ${{ secrets.LISBOOK_TUF_TIMESTAMP_KEY_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          scratch="$(mktemp -d "$RUNNER_TEMP/tuf-renewal.XXXXXXXX")"
+          trap 'rm -rf "$scratch"' EXIT
+          test -s security/tuf-root.json
+          test -s security/update-root.pem
+          test -n "$SNAPSHOT_PEM" && test -n "$TIMESTAMP_PEM"
+          tag="$(gh release view --json tagName,isDraft,isPrerelease --jq 'select((.isDraft|not) and (.isPrerelease|not)) | .tagName')"
+          [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          mkdir -p "$scratch/previous/targets"
+          cp -r online-metadata/metadata "$scratch/previous/metadata"
+          for asset in Lisbook-android.apk Lisbook-windows-x64-setup.exe android.sbom.cdx.json windows.sbom.cdx.json SHA256SUMS.txt release-manifest.json release-manifest.sig; do
+            gh release download "$tag" --pattern "$asset" --dir "$scratch/previous/targets"
+          done
+          printf '%s' "$SNAPSHOT_PEM" | base64 --decode > "$scratch/snapshot.pem"
+          printf '%s' "$TIMESTAMP_PEM" | base64 --decode > "$scratch/timestamp.pem"
+          export TUF_SCRATCH="$scratch" TUF_VERSION="${tag#v}"
+          .tuf-venv/bin/python scripts/tuf_online_config.py
+          .tuf-venv/bin/python scripts/tuf_repository.py renew security/tuf-root.json "$scratch/config.json" "$scratch/previous" "$scratch/renewed"
+          .tuf-venv/bin/python scripts/tuf_repository.py verify security/tuf-root.json "$scratch/renewed" "$scratch/client"
+          # Do not overwrite root or targets files. They are authorized offline.
+          cmp "$scratch/renewed/metadata/targets.json" online-metadata/metadata/targets.json
+          cp "$scratch/renewed/metadata/snapshot.json" online-metadata/metadata/snapshot.json
+          cp "$scratch/renewed/metadata/timestamp.json" online-metadata/metadata/timestamp.json
+      - name: Publish only snapshot and timestamp, no forced push
+        working-directory: online-metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add -- metadata/snapshot.json metadata/timestamp.json
+          git diff --cached --quiet && exit 0
+          git config user.name 'lisbook-tuf[bot]'
+          git config user.email 'lisbook-tuf[bot]@users.noreply.github.com'
+          git commit -m "Renew signed TUF snapshot and timestamp"
+          git push origin HEAD:refs/heads/tuf-metadata

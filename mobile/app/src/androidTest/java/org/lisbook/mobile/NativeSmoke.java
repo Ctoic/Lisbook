@@ -1,0 +1,194 @@
+package org.lisbook.mobile;
+
+import android.app.*;
+import android.content.*;
+import android.net.Uri;
+import android.os.*;
+import java.io.*;
+import java.util.concurrent.atomic.AtomicReference;
+
+public final class NativeSmoke extends Instrumentation {
+    @Override public void onCreate(Bundle args){super.onCreate(args);start();}
+    private static void require(boolean ok,String reason){if(!ok)throw new AssertionError(reason);}
+    private static void le(DataOutputStream d,int value,int bytes)throws IOException{for(int i=0;i<bytes;i++)d.writeByte(value>>(8*i));}
+    private void wav(File path)throws IOException{
+        int bytes=8000*2*30;
+        try(DataOutputStream d=new DataOutputStream(new FileOutputStream(path))){
+            d.writeBytes("RIFF");le(d,36+bytes,4);d.writeBytes("WAVEfmt ");le(d,16,4);le(d,1,2);le(d,1,2);le(d,8000,4);le(d,16000,4);le(d,2,2);le(d,16,2);d.writeBytes("data");le(d,bytes,4);d.write(new byte[bytes]);
+        }
+    }
+    private static void waitFor(java.util.function.BooleanSupplier condition,String label)throws Exception{
+        long deadline=SystemClock.elapsedRealtime()+20000;
+        while(SystemClock.elapsedRealtime()<deadline){if(condition.getAsBoolean())return;Thread.sleep(200);}
+        throw new AssertionError("Timed out: "+label);
+    }
+    private void capture(Context c,Activity activity,String name)throws IOException{
+        // Capture the actual laid-out application window, not a launcher/OS overlay.
+        AtomicReference<android.graphics.Bitmap> rendered=new AtomicReference<>();runOnMainSync(()->{android.view.View view=activity.getWindow().getDecorView();require(view.isShown()&&view.getWidth()>0&&view.getHeight()>0,"Application view not laid out");android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(view.getWidth(),view.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);view.draw(new android.graphics.Canvas(bitmap));rendered.set(bitmap);});android.graphics.Bitmap bitmap=rendered.get();
+        require(bitmap!=null,"Screenshot unavailable");
+        try(FileOutputStream out=new FileOutputStream(new File(c.getCacheDir(),name+".png"))){require(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out),"Screenshot encode failed");}
+        finally{bitmap.recycle();}
+    }
+    private boolean contains(android.view.View v,String expected){
+        if(v instanceof android.widget.TextView&&((android.widget.TextView)v).getText().toString().contains(expected))return true;
+        if(v.getContentDescription()!=null&&v.getContentDescription().toString().equals(expected))return true;
+        if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)if(contains(g.getChildAt(i),expected))return true;}
+        return false;
+    }
+    private void visibleText(Activity a,String expected){
+        runOnMainSync(()->require(contains(a.getWindow().getDecorView(),expected),"Missing UI element: "+expected));
+    }
+    @Override public void onStart(){
+        Bundle result=new Bundle();Context c=getTargetContext();AtomicReference<Intent> latest=new AtomicReference<>();
+        BroadcastReceiver receiver=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){latest.set(i);}};
+        Activity activity=null;boolean registered=false;
+        try{
+            {byte[] pk=UpdateCheck.unhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"),sig=UpdateCheck.unhex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b");require(UpdateCheck.verifyEd25519(pk,new byte[0],sig),"RFC8032 Ed25519 vector");require(!UpdateCheck.verifyEd25519(pk,new byte[]{1},sig),"reject modified manifest");}
+            require(!UpdateProvider.name("../secret.apk")&&!UpdateProvider.name("x.apk"),"reject update path traversal");
+            require(!UpdateCheck.mirror(new java.net.URL("https://release-assets.githubusercontent.com.evil.example/x")),"reject spoofed asset mirror");
+            require(UpdateCheck.mirror(new java.net.URL("https://release-assets.githubusercontent.com/x")),"allow fixed release mirror");
+            require(!UpdateCheck.sameSigners(null,null),"reject absent signing certificates");
+            require(UpdateCheck.newer("v1.0.0","1.0.0-rc.33"),"stable newer than RC");
+            require(UpdateCheck.newer("v1.10.0","1.9.9"),"numeric version ordering");
+            require(!UpdateCheck.newer("v1.0.0","1.0.0")&&!UpdateCheck.newer("v0.9.0","1.0.0"),"no equal/downgrade");
+            require(!UpdateCheck.newer("v2.0.0-rc.1","1.0.0"),"stable channel excludes RC");
+            require(UpdateCheck.newer("v1.0.0-rc.34","1.0.0-rc.33",true),"beta RC progression");
+            require(UpdateCheck.newer("v1.0.0-rc.10","1.0.0-rc.9",true),"numeric RC progression");
+            require(!UpdateCheck.newer("v1.0.0-rc.34","1.0.0",true)&&!UpdateCheck.newer("v1.0.0-rc.33","1.0.0-rc.33",true),"no RC downgrade or equal version");
+            org.json.JSONObject candidate=new org.json.JSONObject().put("draft",false).put("prerelease",true).put("tag_name","v1.0.0-rc.34");
+            org.json.JSONObject older=new org.json.JSONObject().put("draft",false).put("prerelease",true).put("tag_name","v1.0.0-rc.9");
+            org.json.JSONObject draft=new org.json.JSONObject().put("draft",true).put("prerelease",true).put("tag_name","v9.0.0-rc.1");
+            require(UpdateCheck.release(candidate).isEmpty()&&UpdateCheck.release(candidate,true).equals("v1.0.0-rc.34")&&UpdateCheck.release(draft,true).isEmpty(),"strict beta eligibility");
+            require(UpdateCheck.asset(candidate)==null,"beta must not enter stable installer");
+            candidate.put("assets",new org.json.JSONArray().put(new org.json.JSONObject().put("name","Lisbook-android.apk").put("state","uploaded").put("size",1024).put("digest","sha256:"+new String(new char[64]).replace('\0','a')).put("browser_download_url",UpdateCheck.PAGE+"/download/v1.0.0-rc.34/Lisbook-android.apk")));
+            UpdateCheck.Asset betaAsset=UpdateCheck.asset(candidate,true);require(betaAsset!=null&&UpdateCheck.asset(candidate)==null,"explicit beta asset selection only");
+            org.json.JSONObject betaManifest=new org.json.JSONObject().put("schema",1).put("repository","YakeDev/Lisbook").put("version","1.0.0-rc.34").put("channel","beta").put("source_commit",new String(new char[40]).replace('\0','b')).put("assets",new org.json.JSONObject().put("Lisbook-android.apk",new org.json.JSONObject().put("sha256",betaAsset.digest).put("size",betaAsset.size)));
+            require(UpdateCheck.manifestMatches(betaManifest,betaAsset),"beta manifest binds asset");
+            betaManifest.put("channel","stable");require(!UpdateCheck.manifestMatches(betaManifest,betaAsset),"reject wrong channel manifest");
+            require(UpdateCheck.select(new org.json.JSONArray().put(older).put(draft).put(candidate),true)==candidate,"select highest eligible beta independent of listing order");
+            require(UpdateCheck.select(new org.json.JSONArray().put(candidate),false).length()==0,"stable list ignores beta");
+            require(UpdateCheck.release(new org.json.JSONObject().put("draft",false).put("prerelease",false).put("tag_name","v1.0.0")).equals("v1.0.0"),"stable release parsing");
+            require(UpdateCheck.release(new org.json.JSONObject().put("draft",true).put("prerelease",false).put("tag_name","v1.0.0")).isEmpty(),"reject draft");
+            require("audio".equals(LibraryStore.kind("chapter.M4B","application/octet-stream")),"M4B classification");
+            require("pdf".equals(LibraryStore.kind("notes.pdf","application/octet-stream")),"PDF classification");
+            require(LibraryStore.kind("unsafe.exe","application/octet-stream")==null,"unsupported extension");
+            require("https".equals(LibriVox.audioUrl("http://archive.org/download/test/a.mp3").getScheme()),"HTTPS upgrade");
+            for(String invalid:new String[]{"https://archive.org.evil.example/a.mp3","https://archive.org:8443/a.mp3","https://archive.org/a.html","file:///secret.mp3"}){
+                boolean rejected=false;try{LibriVox.audioUrl(invalid);}catch(Exception e){rejected=true;}require(rejected,"reject unsafe source");
+            }
+            require(!DownloadStore.valid("../secret"),"reject traversal");require(LinkedDocuments.find(c,"../secret")==null,"reject linked document traversal");require(DocumentStore.key(LinkedDocuments.key("content://test/ebook")),"opaque linked document key");require(LinkedDocuments.title("Book_(Z-Library).epub").equals("Book"),"clean display title");
+            require(MobileUi.contentWidth(360)==360&&MobileUi.contentWidth(1400)==1280,"bounded tablet content");
+            require(!MobileUi.expandedDockFor(599,600)&&MobileUi.expandedDockFor(640,450)&&!MobileUi.expandedDockFor(900,399)&&!MobileUi.expandedDockFor(600,900),"dock width breakpoint");
+            require(!MobileUi.railFor(599,900)&&!MobileUi.railFor(600,900)&&!MobileUi.railFor(800,1200)&&MobileUi.railFor(1200,800)&&!MobileUi.railFor(900,399)&&MobileUi.railFor(900,400)&&MobileUi.contentLimit(800,1200)==720&&MobileUi.contentLimit(1200,800)==1280,"adaptive navigation by window dimensions");
+            runOnMainSync(()->{MobileUi ui=new MobileUi(c);for(boolean side:new boolean[]{false,true}){android.widget.LinearLayout nav=ui.nav("Home",tab->{},side);int width=ui.dp(side?88:320),height=ui.dp(side?350:64);nav.measure(android.view.View.MeasureSpec.makeMeasureSpec(width,android.view.View.MeasureSpec.EXACTLY),android.view.View.MeasureSpec.makeMeasureSpec(height,android.view.View.MeasureSpec.EXACTLY));nav.layout(0,0,width,height);android.view.View settings=null;for(int n=0;n<nav.getChildCount();n++){android.view.View child=nav.getChildAt(n);if("Paramètres".contentEquals(child.getContentDescription()==null?"":child.getContentDescription()))settings=child;}require(settings!=null&&settings.isClickable()&&settings.getMeasuredHeight()>=ui.dp(48)&&settings.getBottom()<=height&&settings.getRight()<=width,"visible settings action in both layouts");}});
+            require(MobileUi.railWidthFor(899)==88&&MobileUi.railWidthFor(900)==148&&MobileUi.railWidthFor(1100)==172&&MobileUi.contextPaneFor(640)&&!MobileUi.contextPaneFor(639),"desktop layout width rules");
+            runOnMainSync(()->{MobileUi ui=new MobileUi(c);for(int width:new int[]{360,900}){android.widget.LinearLayout root=ui.column();android.widget.ScrollView scroll=new android.widget.ScrollView(c);root.addView(scroll,new android.widget.LinearLayout.LayoutParams(-1,0,1));android.widget.LinearLayout body=ui.column();android.view.View tall=new android.view.View(c);body.addView(tall,new android.widget.LinearLayout.LayoutParams(-1,ui.dp(1400)));ui.content(scroll,body);android.widget.LinearLayout header=ui.row();header.addView(ui.heading("Sticky header",18));header.setMinimumHeight(ui.dp(48));ui.pinHeader(scroll,header);int w=ui.dp(width),h=ui.dp(500);root.measure(android.view.View.MeasureSpec.makeMeasureSpec(w,android.view.View.MeasureSpec.EXACTLY),android.view.View.MeasureSpec.makeMeasureSpec(h,android.view.View.MeasureSpec.EXACTLY));root.layout(0,0,w,h);int[] before=new int[2],after=new int[2];header.getLocationInWindow(before);scroll.scrollTo(0,ui.dp(300));header.getLocationInWindow(after);require(scroll.getScrollY()>0&&before[1]==after[1]&&scroll.getTop()>=header.getBottom(),"sticky toolbar outside scroll viewport");}});
+            require(MobileUi.boundedWidth(620,920)==620&&MobileUi.boundedWidth(1400,920)==920,"actual viewport clamp");
+            require(LibriVox.TRANSFER_CONNECT_MS==30000&&LibriVox.TRANSFER_READ_MS==90000,"slow transfer timeout budget");
+            java.net.URI canonical=LibriVox.canonicalAudio("https://www.archive.org/download/test/a.mp3");require(canonical.getHost().equals("archive.org"),"canonical archive route");
+            org.json.JSONObject routing=new org.json.JSONObject("{\"metadata\":{\"identifier\":\"test\"},\"files\":[{\"name\":\"a.mp3\"}],\"dir\":\"/1/items/test\",\"d2\":\"ia800001.us.archive.org\"}");
+            require(LibriVox.alternateAudio(canonical,routing).getHost().equals("ia800001.us.archive.org"),"validated archive mirror");
+            routing.put("d2","archive.org.evil.test");require(LibriVox.alternateAudio(canonical,routing).equals(canonical),"reject arbitrary mirror");
+            require(LibriVox.downloadError(new LibriVox.TransferTimeout("réception des données audio",new java.net.SocketTimeoutException())).contains("réception des données audio"),"transfer phase diagnostic");
+            runOnMainSync(()->{MobileUi ui=new MobileUi(c);android.widget.ScrollView s=new android.widget.ScrollView(c);android.widget.LinearLayout body=ui.column();ui.content(s,body);for(int width:new int[]{ui.dp(640),ui.dp(1200),ui.dp(600)}){s.measure(android.view.View.MeasureSpec.makeMeasureSpec(width,android.view.View.MeasureSpec.EXACTLY),android.view.View.MeasureSpec.makeMeasureSpec(ui.dp(500),android.view.View.MeasureSpec.EXACTLY));s.layout(0,0,s.getMeasuredWidth(),s.getMeasuredHeight());require(body.getMeasuredWidth()<=width,"portrait/landscape overflow");require(body.getMeasuredWidth()<=ui.dp(1280),"desktop content bound");require(body.getLeft()>=0,"negative content origin");}});
+            require(LibriVox.downloadError(new LibriVox.HttpFailure(404)).contains("404")&&!LibriVox.retryable(new LibriVox.HttpFailure(404)),"missing source diagnostic");
+            require(LibriVox.retryable(new java.net.SocketTimeoutException())&&LibriVox.retryable(new LibriVox.HttpFailure(503))&&!LibriVox.retryable(new LibriVox.StorageFailure("test")),"retry only transient failures");
+            require(!EbookCatalog.filename("../x.pdf")&&!EbookCatalog.id("../x"),"ebook path validation");
+            require(LibriVox.listedChapters(new LibriVox.Book(new org.json.JSONObject().put("id","123").put("title","Empty"))).isEmpty(),"exclude empty audio metadata");
+            require(EbookArt.url("valid_item").equals("https://archive.org/services/img/valid_item")&&EbookArt.url("../x").isEmpty(),"ebook thumbnail URL");
+            require(!EbookArt.cache(c,"valid_item").getParentFile().equals(new File(c.getCacheDir(),"book-art")),"separate image namespaces");
+            org.json.JSONObject openItem=new org.json.JSONObject().put("metadata",new org.json.JSONObject().put("mediatype","texts").put("licenseurl","https://creativecommons.org/publicdomain/mark/1.0/")).put("files",new org.json.JSONArray().put(new org.json.JSONObject().put("name","sample.pdf").put("format","Text PDF").put("size",100)));
+            require(EbookCatalog.choices(openItem).size()==1,"explicit public PDF");
+            openItem.getJSONObject("metadata").put("access-restricted-item","true");require(EbookCatalog.choices(openItem).isEmpty(),"reject restricted ebook");
+            openItem.getJSONObject("metadata").remove("access-restricted-item");openItem.getJSONObject("metadata").put("licenseurl","https://example.org/publicdomain/mark/1.0/");require(EbookCatalog.choices(openItem).isEmpty(),"reject unverified license");
+            File badPdf=new File(c.getCacheDir(),"not-a-pdf");wav(badPdf);boolean invalidPdf=false;try{DocumentStore.validate(badPdf,"pdf");}catch(Exception e){invalidPdf=true;}require(invalidPdf,"reject invalid PDF signature");
+            require("https".equals(CoverArt.allowed("http://librivox.org/cover.jpg").getScheme()),"artwork HTTPS upgrade");
+            require(CoverArt.choose("https://librivox.org.evil.example/cover.jpg","https://archive.org/cover.jpg").equals("https://archive.org/cover.jpg"),"reject spoofed artwork host");
+            require(CoverArt.choose("file:///secret","https://archive.org:8443/cover.jpg").isEmpty(),"reject unsafe artwork addresses");
+            // Queue fixtures exercise numeric order, deduplication, restore and corrupt metadata.
+            LibriVox.Book queueBook=new LibriVox.Book(new org.json.JSONObject().put("id","123").put("title","Offline regression book"));
+            LibriVox.Chapter one=new LibriVox.Chapter(queueBook,new org.json.JSONObject().put("title","Chapter one").put("listen_url","https://archive.org/download/test/a.mp3"),0);
+            LibriVox.Chapter two=new LibriVox.Chapter(queueBook,new org.json.JSONObject().put("title","Chapter two").put("listen_url","https://archive.org/download/test/b.mp3"),1);
+            ChapterQueue.remember("123",java.util.Arrays.asList(two,one,two));ChapterQueue.activate(c,"123");
+            require(ChapterQueue.forBook("123").size()==2&&ChapterQueue.following("123","1").equals("2")&&ChapterQueue.following("123","2").isEmpty(),"ordered deduplicated queue and terminal chapter");
+            String stored=ChapterQueue.encode("123",ChapterQueue.forBook("123"));require(ChapterQueue.decode("123",stored).size()==2&&ChapterQueue.decode("456",stored).isEmpty(),"restore correct book only");
+            require(ChapterQueue.decode("123",stored.replace("archive.org","archive.org.evil.example")).isEmpty(),"reject corrupt restored URLs");
+            require(ChapterQueue.decode("123","{broken").isEmpty(),"reject malformed queue");
+            ChapterQueue.clear();ChapterQueue.activate(c,"123");require(ChapterQueue.find("123","2")!=null,"restore queue after active clear");
+            DownloadStore downloads=new DownloadStore(c);
+            require("content".equals(downloads.uri("123","1").getScheme()),"private content URI");
+            File fixture=downloads.folder("123","1");require(fixture.mkdirs()||fixture.isDirectory(),"download fixture directory");
+            wav(downloads.audio("123","1"));
+            try(FileOutputStream out=new FileOutputStream(new File(fixture,"metadata.json"))){out.write("{\"book\":\"123\",\"number\":\"1\",\"bookTitle\":\"Offline regression book\",\"title\":\"Chapter one\",\"author\":\"Test author\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+            require(new DownloadStore(c).list().stream().anyMatch(o->"123".equals(o.optString("book"))),"saved chapter survives store recreation");
+            ReadingState reading=new ReadingState(c);if(reading.favorite("book:123"))reading.toggle("book:123");require(reading.toggle("book:123"),"favorite added");require(new ReadingState(c).favorite("book:123"),"favorite persists");reading.collection("book:123","Classiques");require(new ReadingState(c).collection("book:123").equals("Classiques"),"collection persists");require(reading.collections().contains("Classiques"),"collection listed");reading.collection("book:123","");require(new ReadingState(c).collection("book:123").isEmpty(),"collection cleared");
+            // Deterministic synthetic test data, only in instrumentation sandbox.
+            java.util.List<LibriVox.Book> catalogue=new java.util.ArrayList<>();
+            for(int n=123;n<=128;n++){String id=String.valueOf(n),title=n==123?"Offline regression book":"Fixture book "+n;File folder=downloads.folder(id,"1");require(folder.mkdirs()||folder.isDirectory(),"fixture folder");if(n!=123){wav(downloads.audio(id,"1"));try(FileOutputStream out=new FileOutputStream(new File(folder,"metadata.json"))){out.write(new org.json.JSONObject().put("book",id).put("number","1").put("bookTitle",title).put("title","Chapter one").put("author","Test author").toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}}
+                android.graphics.Bitmap art=android.graphics.Bitmap.createBitmap(300,400,android.graphics.Bitmap.Config.ARGB_8888);android.graphics.Canvas canvas=new android.graphics.Canvas(art);canvas.drawColor(new int[]{0xff174c43,0xff924a2e,0xff243d73,0xff584064,0xff51622e,0xff785b37}[n-123]);android.graphics.Paint paint=new android.graphics.Paint(3);paint.setColor(android.graphics.Color.WHITE);paint.setTextSize(28);paint.setTypeface(android.graphics.Typeface.SERIF);canvas.drawText("FIXTURE",36,80,paint);canvas.drawText("BOOK "+n,36,120,paint);try(FileOutputStream out=new FileOutputStream(new File(folder.getParentFile(),"cover.jpg"))){art.compress(android.graphics.Bitmap.CompressFormat.JPEG,90,out);}art.recycle();catalogue.add(new LibriVox.Book(new org.json.JSONObject().put("id",id).put("title",title)));}
+            reading.catalogue(catalogue);reading.opened(downloads.uri("123","1"),"Offline regression book · Chapter one");c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).edit().putInt(downloads.uri("123","1").toString(),12000).putInt("duration:"+downloads.uri("123","1"),30000).apply();
+            wav(new File(c.getCacheDir(),"smoke.wav"));
+            IntentFilter filter=new IntentFilter(AudioService.STATE);
+            if(Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null);registered=true;
+            activity=startActivitySync(new Intent(c,MainActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
+            visibleText(activity,"Lire, écouter");visibleText(activity,"Explorer le catalogue");visibleText(activity,"Continuer l’écoute");visibleText(activity,"Découvrir des livres");visibleText(activity,"Accueil, sélectionné");Thread.sleep(500);capture(c,activity,"mobile-home");
+            Activity homeScreen=activity;runOnMainSync(()->{android.view.ViewGroup root=(android.view.ViewGroup)homeScreen.getWindow().getDecorView();java.util.ArrayList<android.view.View> buttons=new java.util.ArrayList<>();root.findViewsWithText(buttons,"Rechercher",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);require(!buttons.isEmpty(),"home search action");});
+            Activity lib=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("tab","Library").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
+            visibleText(lib,"Ma bibliothèque");visibleText(lib,"Bibliothèque, sélectionné");Thread.sleep(1200);visibleText(lib,"Offline regression book");visibleText(lib,"6 éléments");visibleText(lib,"Affichage grille");visibleText(lib,"Affichage liste");capture(c,lib,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
+            Activity discover=startActivitySync(new Intent(c,DiscoverActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
+            visibleText(discover,"Découvrir, sélectionné");visibleText(discover,"Livres audio, ebooks et documents.");Thread.sleep(300);capture(c,discover,"mobile-discover");runOnMainSync(discover::finish);waitForIdleSync();Thread.sleep(400);
+            Activity saved=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("offline",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(saved,"Offline regression book");runOnMainSync(saved::finish);waitForIdleSync();
+            Activity fav=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("favorites",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(fav,"Offline regression book");runOnMainSync(fav::finish);waitForIdleSync();
+            Uri source=Uri.parse("content://org.lisbook.mobile.fixture/sample.wav");
+            c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).edit().remove(source.toString()).commit();
+            runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(source).putExtra("title","Synthetic audio").putExtra("book_id","123")));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&latest.get().getIntExtra("position",0)>0,"native WAV playback");
+            Thread.sleep(400);capture(c,activity,"mobile-now-playing");
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.TOGGLE)));
+            waitFor(()->latest.get()!=null&&"Paused".equals(latest.get().getStringExtra("state")),"pause");
+            int paused=latest.get().getIntExtra("position",0);
+            require(paused>0,"nonzero resume position");
+            require(AudioService.validSpeed(1.25f)&&!AudioService.validSpeed(Float.NaN),"speed allowlist");
+            Activity playerScreen=startActivitySync(new Intent(c,PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(playerScreen,"lisbook.");visibleText(playerScreen,"Minuterie");runOnMainSync(()->{android.view.ViewGroup root=(android.view.ViewGroup)playerScreen.getWindow().getDecorView();java.util.ArrayList<android.view.View> matches=new java.util.ArrayList<>();root.findViewsWithText(matches,"Commandes secondaires",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);require(!matches.isEmpty(),"secondary controls");android.view.ViewGroup row=(android.view.ViewGroup)matches.get(0);require(row.getChildCount()==4,"four secondary controls");int height=row.getChildAt(0).getMeasuredHeight();require(height>0,"nonzero control height");for(int k=1;k<4;k++)require(row.getChildAt(k).getMeasuredHeight()==height,"equal control heights");});Thread.sleep(350);capture(c,playerScreen,"mobile-full-player");runOnMainSync(playerScreen::finish);waitForIdleSync();
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.SPEED).putExtra("speed",1.25f)));
+            waitFor(()->latest.get()!=null&&latest.get().getFloatExtra("speed",0)==1.25f&&"Paused".equals(latest.get().getStringExtra("state")),"speed change while paused");
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.TIMER).putExtra("minutes",15)));
+            waitFor(()->latest.get()!=null&&latest.get().getLongExtra("sleep_remaining",0)>0,"sleep timer armed");
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.TIMER).putExtra("minutes",0)));
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.TOGGLE)));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state")),"resume");
+            // Background the activity, verify progress continues with the foreground service.
+            getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&latest.get().getIntExtra("position",0)>paused+1000,"background progress");
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.STOP)));
+            waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"stop");
+            // Reproduce the stop/state-query/reopen race without starting a service for STATE.
+            latest.set(null);runOnMainSync(()->{for(int n=0;n<12;n++)AudioService.requestState(c);});
+            waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"idle state query after stop");
+            // Exercise actual service chapter selection and automatic transition using offline media.
+            File second=downloads.folder("123","2");require(second.mkdirs()||second.isDirectory(),"second chapter directory");wav(downloads.audio("123","2"));
+            try(FileOutputStream out=new FileOutputStream(new File(second,"metadata.json"))){out.write(two.json().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+            Activity queueScreen=startActivitySync(new Intent(c,PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
+            runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(downloads.uri("123","1")).putExtra("title","Offline regression book · Chapter one")));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"1".equals(latest.get().getStringExtra("chapter_number")),"queue chapter one");
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.CHAPTER).putExtra("book_id","123").putExtra("chapter_number","2")));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"2".equals(latest.get().getStringExtra("chapter_number")),"manual chapter two");
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.CHAPTER).putExtra("book_id","123").putExtra("chapter_number","1")));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"1".equals(latest.get().getStringExtra("chapter_number")),"manual previous chapter");
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.SEEK).putExtra("position",29950)));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"2".equals(latest.get().getStringExtra("chapter_number")),"automatic next chapter");
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.STOP)));
+            waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"queue stop");
+            // Invalid foreground OPEN must still acknowledge Android's foreground contract.
+            latest.set(null);
+            runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(Uri.parse("file:///invalid"))));
+            waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"invalid foreground open stops cleanly");
+            Thread.sleep(1500);latest.set(null);runOnMainSync(()->AudioService.requestState(c));
+            waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"state query after rejected open");
+            runOnMainSync(queueScreen::finish);downloads.remove("123","2");c.getSharedPreferences("chapter-queue",Context.MODE_PRIVATE).edit().clear().apply();
+            require(c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).getInt(source.toString(),0)>0,"persisted position");require(new ReadingState(c).recent().stream().anyMatch(o->source.toString().equals(o.optString("uri"))),"recent playback persists");for(int n=123;n<=128;n++)downloads.remove(String.valueOf(n),"1");
+            result.putString("stream","PASS: classification, real WAV, pause/resume, background progress and persistence\n");finish(Activity.RESULT_OK,result);
+        }catch(Throwable e){result.putString("stream","FAIL: "+android.util.Log.getStackTraceString(e));finish(Activity.RESULT_CANCELED,result);}
+        finally{c.stopService(new Intent(c,AudioService.class));if(registered)c.unregisterReceiver(receiver);if(activity!=null){Activity a=activity;runOnMainSync(a::finish);}}
+    }
+}

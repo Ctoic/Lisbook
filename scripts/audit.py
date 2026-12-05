@@ -37,7 +37,7 @@ class Audit(HTMLParser):
                 assert (self.path.parent / unquote(parsed.path)).resolve().is_file(), (self.path, value)
 
 for p in root.rglob("*"):
-    if not p.is_file() or any(part in {".git", ".venv", "node_modules", "__pycache__"} for part in p.relative_to(root).parts) or p.suffix not in {".js", ".html", ".json"}:
+    if not p.is_file() or any(part in {".git", ".venv", "node_modules", "__pycache__", "web-dist", "frontend", "assets", "target", ".gradle"} for part in p.relative_to(root).parts) or p.suffix not in {".js", ".html", ".json"}:
         continue
     content = p.read_text(encoding="utf-8")
     assert not re.search(r"AIza[0-9A-Za-z_-]{30,}", content), f"Possible key: {p}"

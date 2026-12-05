@@ -1,0 +1,57 @@
+name: Signed Android candidate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed-apk:
+    if: github.ref == 'refs/heads/main'
+    environment: android-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: npm ci --prefix desktop --ignore-scripts --omit=optional --no-fund --no-audit
+      - run: node scripts/build_web.cjs
+      - run: mkdir -p mobile/app/src/main/assets/web && cp -r web-dist/. mobile/app/src/main/assets/web/
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Build with authorized release key
+        env:
+          KEYSTORE_B64: ${{ secrets.LISBOOK_KEYSTORE_BASE64 }}
+          LISBOOK_STORE_PASSWORD: ${{ secrets.LISBOOK_STORE_PASSWORD }}
+          LISBOOK_KEY_ALIAS: ${{ secrets.LISBOOK_KEY_ALIAS }}
+          LISBOOK_KEY_PASSWORD: ${{ secrets.LISBOOK_KEY_PASSWORD }}
+        run: |
+          set -eu
+          test -n "$KEYSTORE_B64" && test -n "$LISBOOK_STORE_PASSWORD" && test -n "$LISBOOK_KEY_ALIAS" && test -n "$LISBOOK_KEY_PASSWORD"
+          export LISBOOK_KEYSTORE="$RUNNER_TEMP/lisbook-release.keystore"
+          trap 'rm -f "$LISBOOK_KEYSTORE"' EXIT
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$LISBOOK_KEYSTORE"
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          gradle -p mobile --no-daemon assembleRelease bundleRelease
+      - name: Verify release APK
+        run: |
+          APK=mobile/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" | tee permissions.txt
+          if grep -E 'android.permission.(MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' permissions.txt; then exit 1; fi
+          python3 -c 'import zipfile; z=zipfile.ZipFile("mobile/app/build/outputs/apk/release/app-release.apk"); assert "assets/web/index.html" in z.namelist()'
+          sha256sum "$APK" > mobile/app/build/outputs/apk/release/SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lisbook-android-signed-candidate
+          path: |
+            mobile/app/build/outputs/apk/release/
+            mobile/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 14

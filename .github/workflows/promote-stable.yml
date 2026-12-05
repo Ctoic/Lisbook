@@ -1,0 +1,63 @@
+name: Publish accepted stable release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version of the existing signed draft
+        required: true
+        type: string
+      acceptance:
+        description: Enter PHYSICAL-ACCEPTANCE-PASS only after testing the exact signed draft files
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: lisbook-stable-distribution
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.acceptance == 'PHYSICAL-ACCEPTANCE-PASS'
+    runs-on: ubuntu-latest
+    environment: release-publish
+    permissions:
+      contents: write
+      attestations: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 scripts/release_gate.py
+      - name: Require embedded Ed25519 public key parity
+        run: |
+          python3 -c 'from pathlib import Path; import sys; sys.path.insert(0,"scripts"); from release_manifest import public_der; assert public_der(Path("security/update-root.pem"))[12:].hex()==Path("security/update-root.hex").read_text().strip()'
+      - run: python3 -m venv .tuf-venv && .tuf-venv/bin/python -m pip install -r requirements-tuf.txt
+      - name: Verify exact draft and artifact checksums
+        run: |
+          set -eu
+          tag="v$RELEASE_VERSION"
+          gh release view "$tag" --json isDraft,isPrerelease,targetCommitish --jq 'select(.isDraft and (.isPrerelease|not)) | .targetCommitish' | grep -Fx "$GITHUB_SHA"
+          mkdir -p signed
+          gh release download "$tag" --dir signed
+          (cd signed && sha256sum -c SHA256SUMS.txt)
+          cp signed/SHA256SUMS.txt "$RUNNER_TEMP/expected-checksums"
+          python3 scripts/release_gate.py signed
+          cmp signed/SHA256SUMS.txt "$RUNNER_TEMP/expected-checksums"
+          python3 scripts/release_manifest.py verify signed "$RELEASE_VERSION" "$GITHUB_SHA" --public-key security/update-root.pem
+          for asset in signed/Lisbook-android.apk signed/Lisbook-windows-x64-setup.exe; do
+            gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/stable-distribution.yml" --source-digest "$GITHUB_SHA"
+            gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/stable-distribution.yml" --source-digest "$GITHUB_SHA" --predicate-type https://cyclonedx.org/bom
+          done
+          # Maintainer uploads externally signed TUF role metadata to the draft.
+          # The bootstrap root is pinned in source, never taken from the draft.
+          test -s security/tuf-root.json
+          mkdir -p tuf-check/metadata tuf-check/targets
+          for role in targets snapshot timestamp; do
+            cp "signed/tuf-$role.json" "tuf-check/metadata/$role.json"
+          done
+          cp signed/Lisbook-android.apk signed/Lisbook-windows-x64-setup.exe signed/android.sbom.cdx.json signed/windows.sbom.cdx.json signed/SHA256SUMS.txt signed/release-manifest.json signed/release-manifest.sig tuf-check/targets/
+          .tuf-venv/bin/python scripts/tuf_repository.py verify security/tuf-root.json tuf-check "$RUNNER_TEMP/tuf-client-state"
+          gh release edit "$tag" --draft=false --latest

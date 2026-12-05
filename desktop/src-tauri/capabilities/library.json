@@ -1,0 +1,29 @@
+{
+  "identifier": "library-main",
+  "description": "Only explicit library commands for bundled main window",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-choose-root",
+    "allow-library-roots",
+    "allow-library-scan",
+    "allow-library-items",
+    "allow-save-annotation",
+    "allow-save-progress",
+    "allow-export-metadata",
+    "allow-restore-metadata",
+    "allow-import-media",
+    "allow-open-document",
+    "allow-read-pdf",
+    "allow-epub-count",
+    "allow-epub-chapter",
+    "allow-online-catalogue",
+    "allow-online-chapter",
+    "allow-read-epub",
+    "allow-check-updates",
+    "allow-installed-version",
+    "allow-open-releases",
+    "allow-install-update"
+  ]
+}

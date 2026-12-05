@@ -1,0 +1,203 @@
+name: Web and Android candidate
+on:
+  push:
+    branches: ['phase-4/**', 'phase-5/**', 'phase-6/**', main]
+  pull_request:
+    branches: [main, 'phase-4/library-workspace', 'phase-4/web-mobile', 'phase-5/unified-reading-experience']
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: npm ci --prefix desktop --ignore-scripts --omit=optional --no-fund --no-audit
+      - run: node scripts/build_web.cjs
+      - run: node scripts/test_catalogue.mjs
+      - run: npm audit --prefix desktop --omit=dev --audit-level=high
+      - run: python3 -m venv .venv && .venv/bin/python -m pip install -r requirements-test.txt
+      - run: .venv/bin/python -m playwright install --with-deps chromium
+      - run: .venv/bin/python scripts/web_reader_test.py
+      - run: .venv/bin/python scripts/web_update_test.py
+      - run: python3 scripts/release_manifest_test.py
+      - run: python3 scripts/beta_promotion_test.py
+      - name: Validate exact candidate version metadata
+        run: |
+          export RELEASE_VERSION="$(node -p "require('./desktop/package.json').version")"
+          export RELEASE_CHANNEL="$(python3 -c 'import os,sys; sys.path.insert(0,"scripts"); from release_manifest import release_channel; print(release_channel(os.environ["RELEASE_VERSION"]))')"
+          python3 scripts/release_gate.py
+      - run: python3 scripts/prepare_update_public_key_test.py
+      - run: .venv/bin/python -m pip install -r requirements-tuf.txt
+      - run: .venv/bin/python scripts/tuf_repository_test.py
+      - run: .venv/bin/python scripts/responsive_review.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lisbook-responsive-review
+          path: responsive-review/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lisbook-web-candidate
+          path: web-dist/
+          if-no-files-found: error
+          retention-days: 14
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: npm ci --prefix desktop --ignore-scripts --omit=optional --no-fund --no-audit
+      - run: node scripts/build_web.cjs
+      - name: Stage same public assets in APK
+        run: |
+          mkdir -p mobile/app/src/main/assets/web
+          cp -r web-dist/. mobile/app/src/main/assets/web/
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Build Android debug APK
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          # Retry only confirmed transient Maven rate limits; preserve actual build failures.
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if gradle -p mobile --no-daemon assembleDebug 2>&1 | tee gradle-build.log; then break; fi
+            if [ "$attempt" -eq 3 ] || ! grep -Eqi 'Received status code 429|HTTP[^[:alnum:]]*429|429 Too Many Requests' gradle-build.log; then exit 1; fi
+            sleep "$((attempt * 30))"
+          done
+      - name: Check APK signature, assets and absence of broad storage permissions
+        run: |
+          APK=mobile/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" | tee permissions.txt
+          if grep -E 'android.permission.(MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' permissions.txt; then exit 1; fi
+          python3 -c 'import zipfile; z=zipfile.ZipFile("mobile/app/build/outputs/apk/debug/app-debug.apk"); assert "assets/web/vendor/pdf.mjs" in z.namelist() and "assets/web/index.html" in z.namelist()'
+          OUT=mobile/app/build/outputs/apk/debug
+          NAME="Lisbook-1.0.0-rc.35-${GITHUB_SHA:0:7}.apk"
+          mv "$APK" "$OUT/$NAME"
+          (cd "$OUT" && sha256sum "$NAME" > SHA256SUMS.txt)
+          printf "Version: 1.0.0-rc.35\nCommit: %s\nRun: %s\nArtifact prepared (UTC): %s\n" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$(date -u +%FT%TZ)" > "$OUT/BUILD-INFO.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lisbook-android-rc35-${{ github.run_id }}
+          path: mobile/app/build/outputs/apk/debug/
+          if-no-files-found: error
+          retention-days: 14
+
+  android-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: npm ci --prefix desktop --ignore-scripts --omit=optional --no-fund --no-audit
+      - run: node scripts/build_web.cjs
+      - run: mkdir -p mobile/app/src/main/assets/web && cp -r web-dist/. mobile/app/src/main/assets/web/
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Compile runtime test APKs
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          # Retry only confirmed transient Maven rate limits; preserve actual build failures.
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if gradle -p mobile --no-daemon assembleDebug assembleDebugAndroidTest 2>&1 | tee gradle-build.log; then break; fi
+            if [ "$attempt" -eq 3 ] || ! grep -Eqi 'Received status code 429|HTTP[^[:alnum:]]*429|429 Too Many Requests' gradle-build.log; then exit 1; fi
+            sleep "$((attempt * 30))"
+          done
+      - name: Build genuine upgrade and incompatible-signer fixtures
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          fixtures="$RUNNER_TEMP/lisbook-upgrade-test"
+          mkdir -p "$fixtures"
+          cp mobile/app/build/outputs/apk/debug/app-debug.apk "$fixtures/installed.apk"
+          cp mobile/app/build.gradle "$fixtures/build.gradle"
+          trap 'cp "$fixtures/build.gradle" mobile/app/build.gradle; cp "$fixtures/installed.apk" mobile/app/build/outputs/apk/debug/app-debug.apk; rm -f "$fixtures/foreign.p12"' EXIT
+          python3 - <<'PY'
+          import pathlib,re
+          p=pathlib.Path("mobile/app/build.gradle")
+          s=p.read_text()
+          pattern=r"versionCode (\d+); versionName '([^']+)'"
+          m=re.search(pattern,s)
+          assert m, "Missing version identity"
+          s=re.sub(pattern,lambda x: f"versionCode {int(x[1])+1}; versionName '{x[2]}-upgrade-fixture'",s,count=1)
+          p.write_text(s)
+          PY
+          gradle -p mobile --no-daemon assembleDebug
+          cp mobile/app/build/outputs/apk/debug/app-debug.apk "$fixtures/upgrade.apk"
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$signer" verify --verbose --print-certs "$fixtures/installed.apk" > "$fixtures/installed-cert.txt"
+          "$signer" verify --verbose --print-certs "$fixtures/upgrade.apk" > "$fixtures/upgrade-cert.txt"
+          diff <(grep 'certificate SHA-256 digest:' "$fixtures/installed-cert.txt") <(grep 'certificate SHA-256 digest:' "$fixtures/upgrade-cert.txt")
+          # This random, disposable fixture key is not an application release key.
+          keytool -genkeypair -keystore "$fixtures/foreign.p12" -storetype PKCS12 -storepass fixture-only -keypass fixture-only -alias foreign -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable CI fixture" -noprompt
+          "$signer" sign --ks "$fixtures/foreign.p12" --ks-pass pass:fixture-only --key-pass pass:fixture-only --ks-key-alias foreign --out "$fixtures/foreign.apk" "$fixtures/upgrade.apk"
+          "$signer" verify --verbose --print-certs "$fixtures/foreign.apk" > "$fixtures/foreign-cert.txt"
+          if diff <(grep 'certificate SHA-256 digest:' "$fixtures/installed-cert.txt") <(grep 'certificate SHA-256 digest:' "$fixtures/foreign-cert.txt"); then exit 1; fi
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android 15 emulator real playback test
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb install -r mobile/app/build/outputs/apk/debug/app-debug.apk
+            adb install -r mobile/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w org.lisbook.mobile.test/org.lisbook.mobile.NativeSmoke | tee native-smoke.txt
+            grep -F 'PASS: classification, real WAV, pause/resume, background progress and persistence' native-smoke.txt || { adb logcat -d -t 500; exit 1; }
+            adb shell run-as org.lisbook.mobile sh -c "'mkdir -p files; echo keep > files/upgrade-marker.txt'"
+            # A different signer must be rejected before any existing data changes.
+            if adb install -r "$RUNNER_TEMP/lisbook-upgrade-test/foreign.apk" > foreign-install.txt 2>&1; then cat foreign-install.txt; exit 1; fi
+            cat foreign-install.txt
+            grep -E 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match' foreign-install.txt
+            adb shell run-as org.lisbook.mobile cat files/upgrade-marker.txt | grep -Fx keep
+            adb install -r "$RUNNER_TEMP/lisbook-upgrade-test/upgrade.apk"
+            adb shell run-as org.lisbook.mobile cat files/upgrade-marker.txt | grep -Fx keep
+            if adb install -r "$RUNNER_TEMP/lisbook-upgrade-test/installed.apk" > downgrade-install.txt 2>&1; then cat downgrade-install.txt; exit 1; fi
+            cat downgrade-install.txt
+            grep -F 'INSTALL_FAILED_VERSION_DOWNGRADE' downgrade-install.txt
+            adb shell run-as org.lisbook.mobile cat files/upgrade-marker.txt | grep -Fx keep
+            adb shell run-as org.lisbook.mobile rm files/upgrade-marker.txt
+            mkdir -p mobile-ui-review
+            adb exec-out run-as org.lisbook.mobile cat cache/mobile-home.png > mobile-ui-review/mobile-home.png
+            python3 -c 'import pathlib; assert pathlib.Path("mobile-ui-review/mobile-home.png").read_bytes().startswith(bytes([137,80,78,71]))'
+            adb exec-out run-as org.lisbook.mobile cat cache/mobile-library.png > mobile-ui-review/mobile-library.png
+            python3 -c 'import pathlib; assert pathlib.Path("mobile-ui-review/mobile-library.png").read_bytes().startswith(bytes([137,80,78,71]))'
+            adb exec-out run-as org.lisbook.mobile cat cache/mobile-discover.png > mobile-ui-review/mobile-discover.png
+            python3 -c 'import pathlib; assert pathlib.Path("mobile-ui-review/mobile-discover.png").read_bytes().startswith(bytes([137,80,78,71]))'
+            adb exec-out run-as org.lisbook.mobile cat cache/mobile-full-player.png > mobile-ui-review/mobile-full-player.png
+            python3 -c 'import pathlib; assert pathlib.Path("mobile-ui-review/mobile-full-player.png").read_bytes().startswith(bytes([137,80,78,71]))'
+            adb exec-out run-as org.lisbook.mobile cat cache/mobile-now-playing.png > mobile-ui-review/mobile-now-playing.png
+            python3 -c 'import pathlib; assert pathlib.Path("mobile-ui-review/mobile-now-playing.png").read_bytes().startswith(bytes([137,80,78,71]))'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lisbook-mobile-ui-review
+          path: mobile-ui-review/
+          if-no-files-found: error
+          retention-days: 14

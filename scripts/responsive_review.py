@@ -1,0 +1,101 @@
+from pathlib import Path
+import json, re
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from threading import Thread
+from functools import partial
+from urllib.parse import urlparse, parse_qs
+from playwright.sync_api import sync_playwright
+
+root=Path(__file__).resolve().parents[1]
+out=root/"responsive-review";out.mkdir(exist_ok=True)
+checks=[]
+def contrast(page):
+    return page.evaluate("""()=>{
+                  const s=getComputedStyle(document.documentElement);
+                  const read=n=>s.getPropertyValue(n).trim();
+                  const lum=h=>{const a=h.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*a[0]+.7152*a[1]+.0722*a[2];};
+                  const pairs=[['--text','--canvas'],['--muted','--surface'],['--ink','--accent'],['--accent','--surface'],['--control-line','--surface']];
+                  return pairs.map(([a,b])=>{const x=lum(read(a)==='#fff'?'#ffffff':read(a)),y=lum(read(b)==='#fff'?'#ffffff':read(b));return {pair:a+'/'+b,ratio:(Math.max(x,y)+.05)/(Math.min(x,y)+.05),min:a==='--control-line'?3:4.5};});
+                }""")
+# Cache identity must be bound to the exact packaged assets, never a stale hard-coded RC.
+assert re.search(r'const CACHE="lisbook-shell-[0-9a-f]{16}";',(root/"web-dist/service-worker.js").read_text())
+server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(root/"web-dist")))
+Thread(target=server.serve_forever,daemon=True).start()
+try:
+    with sync_playwright() as p:
+        browser=p.chromium.launch()
+        for width,height in [(320,720),(360,800),(599,900),(600,900),(768,1024),(999,768),(1000,768),(1280,800),(1282,590),(1440,900)]:
+            page=browser.new_page(viewport={"width":width,"height":height})
+            def fixture(route):
+                q=parse_qs(urlparse(route.request.url).query)
+                books=[{"id":str(i),"title":"Fixture book "+str(i),"author":"Test author","language":"English","duration":"2:00"} for i in range(1,7)]
+                if "id" in q:
+                    b=next(b for b in books if b["id"]==q["id"][0])
+                    b["sections"]=[{"number":1,"title":"A chapter with a longer descriptive title to exercise wrapping","url":"https://archive.org/download/test/a.mp3"}]
+                    books=[b]
+                route.fulfill(json={"books":books})
+            page.route("**/api/librivox?*",fixture)
+            for file in ["index.html","library.html","online.html","reader.html","workspace.html","player.html"]:
+                page.goto(f"http://127.0.0.1:{server.server_port}/{file}")
+                page.locator("main").wait_for()
+                if file=="online.html":page.locator(".online-book").first.wait_for()
+                if file=="library.html":
+                    assert page.locator("#library-collection").is_visible()
+                    assert page.locator("#library-sort").is_visible()
+                page.wait_for_timeout(150)
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2"),f"Horizontal overflow: {file} at {width}"
+                if file=="index.html":
+                    assert page.locator(".home-search-link").is_visible()
+                    nav=page.locator(".app-nav").bounding_box()
+                    assert (nav["height"]>nav["width"]) if width>=600 else (nav["width"]>nav["height"])
+                    assert page.locator(".personal-nav").is_visible()==(width>=1000)
+                page.screenshot(path=str(out/f"{file[:-5]}-{width}.png"),full_page=True)
+                ratios=contrast(page)
+                assert all(x["ratio"]>=x["min"] for x in ratios),(file,ratios)
+                checks.append({"page":file,"width":width,"height":height,"theme":"dark","contrast":ratios,"check":"no horizontal overflow"})
+                if file=="online.html" and width in (360,768,1280,1282,1440):
+                    page.get_by_role("button",name="Voir les chapitres :").first.click()
+                    page.locator(".detail-chapters .online-chapter").wait_for(timeout=15000)
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")
+                    info=page.locator(".detail-summary").bounding_box();chapters=page.locator(".detail-chapters").bounding_box()
+                    assert chapters["y"]>=info["y"]+info["height"]-2
+                    assert page.locator(".editorial-grid").is_visible()==(width>=1280)
+                    if width>=1280:
+                        grid=page.locator(".editorial-grid").bounding_box();detail=page.locator(".editorial-detail").bounding_box()
+                        assert detail["x"]>=grid["x"]+grid["width"]-2
+                        assert detail["height"]>=240
+                        assert page.locator(".detail-chapters .online-chapter").first.bounding_box()["y"] < detail["y"]+detail["height"], "Chapter list is below the visible panel"
+                    page.screenshot(path=str(out/f"book-detail-{width}.png"),full_page=True)
+                    page.get_by_role("button",name="Retour au catalogue").click()
+                    assert page.locator(".editorial-grid .online-book").count()==6
+                    assert page.locator(".catalogue-pick").first.evaluate("(e)=>document.activeElement===e")
+            page.close()
+        # Separate checks for the alternate color palette, landscape and text enlargement.
+        for width,height in [(320,720),(360,800),(768,1024),(900,500),(1440,900)]:
+            page=browser.new_page(viewport={"width":width,"height":height},reduced_motion="reduce")
+            page.route("**/api/librivox?*",fixture)
+            page.add_init_script("localStorage.setItem('lisbook-app-theme','light')")
+            for file in ["index.html","library.html","online.html","reader.html","workspace.html","player.html"]:
+                page.goto(f"http://127.0.0.1:{server.server_port}/{file}")
+                page.locator("main").wait_for()
+                if file=="online.html":page.locator(".online-book").first.wait_for()
+                assert page.locator("html").get_attribute("data-app-theme")=="light",file
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2"),f"Light overflow: {file} at {width}"
+                # Check real computed token pairs against WCAG contrast thresholds, not a full accessibility certification.
+                ratios=contrast(page)
+                assert all(x["ratio"]>=x["min"] for x in ratios),(file,ratios)
+                page.screenshot(path=str(out/f"{file[:-5]}-{width}x{height}-light.png"),full_page=True)
+                checks.append({"page":file,"width":width,"height":height,"theme":"light","contrast":ratios})
+                if file in ("index.html","library.html","workspace.html") and width in (360,1440):
+                    page.evaluate("document.documentElement.style.fontSize='200%'")
+                    # Check that essential navigation and the main landmark remain present at enlarged type.
+                    assert page.locator("main").is_visible()
+                    assert page.locator(".app-nav").is_visible()
+                    page.screenshot(path=str(out/f"{file[:-5]}-{width}-text200.png"),full_page=True)
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2"),f"200% text overflow: {file} at {width}"
+                    checks.append({"page":file,"width":width,"textScale":200,"overflow":False,"check":"reflow passed"})
+            page.close()
+        (out/"qa-results.json").write_text(json.dumps(checks,indent=2),encoding="utf-8")
+        print(f"UX QA: {len(checks)} recorded cases; light/dark responsive and token contrast checks passed.")
+        browser.close()
+finally:server.shutdown()

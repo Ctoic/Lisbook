@@ -1,0 +1,11 @@
+[package]
+name = "lisbook-tuf-verifier"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[dependencies]
+tough = { version = "=0.24.0", default-features = false }
+tokio = { version = "1", features = ["rt", "time"] }
+url = "2"

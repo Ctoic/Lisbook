@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'org.lisbook.mobile'
+    compileSdk 35
+    defaultConfig { applicationId 'org.lisbook.mobile'; minSdk 26; targetSdk 35; versionCode 35; versionName '1.0.0-rc.35'; testInstrumentationRunner 'org.lisbook.mobile.NativeSmoke' }
+    buildFeatures { buildConfig true }
+    defaultConfig {
+        def revision = (System.getenv("GITHUB_SHA") ?: "local").take(7)
+        if (!(revision ==~ /[a-f0-9]{7}|local/)) revision = "local"
+        def buildTime = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'", java.util.Locale.ROOT)
+        buildTime.setTimeZone(java.util.TimeZone.getTimeZone("UTC"))
+        def rootKey = new File(rootProject.projectDir.parentFile, "security/update-root.hex").text.trim()
+        if (!(rootKey ==~ /[a-f0-9]{64}/)) rootKey = ""
+        buildConfigField "String", "UPDATE_ROOT_HEX", '"' + rootKey + '"'
+        buildConfigField "String", "REVISION", '"' + revision + '"'
+        buildConfigField "String", "BUILT_AT", '"' + buildTime.format(new Date()) + '"'
+    }
+    signingConfigs {
+        if (System.getenv("LISBOOK_KEYSTORE")) {
+            production {
+                storeFile file(System.getenv("LISBOOK_KEYSTORE"))
+                storePassword System.getenv("LISBOOK_STORE_PASSWORD")
+                keyAlias System.getenv("LISBOOK_KEY_ALIAS")
+                keyPassword System.getenv("LISBOOK_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv("LISBOOK_KEYSTORE")) signingConfig signingConfigs.production
+        }
+    }
+}
+
+// Explicit provider for public Ed25519 verification; no AndroidKeyStore key import.
+dependencies { implementation "com.google.crypto.tink:tink-android:1.24.0" }

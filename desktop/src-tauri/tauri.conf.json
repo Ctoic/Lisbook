@@ -1,16 +1,18 @@
 {
   "productName": "Lisbook",
-  "version": "0.1.0",
+  "version": "1.0.0-rc.35",
   "identifier": "org.lisbook.desktop",
   "build": {
     "frontendDist": "../frontend"
   },
   "app": {
     "windows": [],
-    "withGlobalTauri": false,
+    "withGlobalTauri": true,
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'",
-      "capabilities": []
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: https://archive.org https://*.archive.org https://librivox.org https://*.librivox.org; media-src 'self' blob: https://archive.org https://*.archive.org lisbook-media: http://lisbook-media.localhost https://lisbook-media.localhost; connect-src 'self' https://archive.org https://*.archive.org https://librivox.org https://*.librivox.org ipc: http://ipc.localhost https://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:; font-src 'self' data: blob:",
+      "capabilities": [
+        "library-main"
+      ]
     }
   },
   "bundle": {
