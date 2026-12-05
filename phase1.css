@@ -265,3 +265,13 @@ body:has(.app-header) :focus-visible{outline:2px solid var(--focus);outline-offs
 
 /* 06.06 — avoid color-only focus; better wrapping at enlarged type and narrow widths. */
 :focus-visible{outline:2px solid var(--focus);outline-offset:3px}.library-card h3,.online-info h2,.reader-current strong,.home-continue p{overflow-wrap:anywhere}.library-card-menu summary:focus-visible,.catalogue-pick:focus-visible{outline:2px solid var(--focus);outline-offset:3px}.filter-panel>div{min-width:0}.filter-panel select,.filter-panel input{max-width:100%}button:disabled{cursor:not-allowed}.reader-topbar button{flex-basis:48px;min-height:48px;min-width:48px}#reader-focus-navigation button,#reader-horizontal button{min-width:48px;min-height:48px}@media(max-width:359px){.reader-topbar{gap:4px}.reader-topbar button{min-width:44px;flex-basis:44px}.home-page-title{gap:8px}}@media(prefers-reduced-motion:reduce){.loading-ring{animation:none!important}}
+
+/* 06.06 RC29 — reflow with enlarged type; do not suppress horizontal overflow. */
+@media(max-width:599px){
+ .app-header{flex-wrap:wrap;align-items:center;column-gap:12px;row-gap:4px}
+ .app-header .brand,.app-header .app-settings{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .app-header .app-nav a{white-space:normal;overflow-wrap:anywhere;text-align:center;min-width:0;line-height:1.25}
+ .quick-tile strong,.quick-tile span{max-width:100%;overflow-wrap:anywhere;text-align:center}
+ .quick-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,4.5rem),1fr))}
+ .actions>*{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
+}

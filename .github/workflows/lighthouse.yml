@@ -1,0 +1,58 @@
+name: UX quality Lighthouse
+on:
+  push:
+    branches: ['phase-6/**']
+    paths: ['phase1.css', '*.html', '*.js', 'scripts/build_web.cjs', '.github/workflows/lighthouse.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare public application shell
+        run: |
+          node --version
+          npm ci --prefix desktop --ignore-scripts --omit=optional --no-fund --no-audit
+          node scripts/build_web.cjs
+          mkdir -p lighthouse-review
+      - name: Audit mobile and desktop
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory web-dist > /tmp/lisbook-lighthouse-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do if curl --fail --silent http://127.0.0.1:8765/index.html >/dev/null; then break; fi; sleep 1; done
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          for page in index library reader; do
+            for mode in mobile desktop; do
+              args=()
+              if [ "$mode" = desktop ]; then args+=(--preset=desktop); fi
+              npm exec --yes --package=lighthouse@12.8.2 -- lighthouse "http://127.0.0.1:8765/$page.html" "${args[@]}" --chrome-flags="--headless --no-sandbox" --only-categories=performance,accessibility,best-practices,seo --output=json --output-path="lighthouse-review/$page-$mode.json" --quiet
+            done
+          done
+      - name: Summarize measured scores
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          paths=sorted(pathlib.Path("lighthouse-review").glob("*.json"))
+          assert len(paths)==6, paths
+          for p in paths:
+              d=json.loads(p.read_text())
+              assert not d.get("runtimeError"), d.get("runtimeError")
+              scores={k:round(v["score"]*100) for k,v in d["categories"].items() if v["score"] is not None}
+              print(p.stem, scores)
+              with open(__import__("os").environ["GITHUB_STEP_SUMMARY"],"a") as f: f.write(f"- {p.stem}: {scores}\n")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: lisbook-lighthouse-review
+          path: lighthouse-review/
+          if-no-files-found: error
+          retention-days: 14

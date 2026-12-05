@@ -1,6 +1,6 @@
 {
   "productName": "Lisbook",
-  "version": "1.0.0-rc.28",
+  "version": "1.0.0-rc.29",
   "identifier": "org.lisbook.desktop",
   "build": {
     "frontendDist": "../frontend"

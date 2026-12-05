@@ -90,7 +90,8 @@ try:
                     assert page.locator("main").is_visible()
                     assert page.locator(".app-nav").is_visible()
                     page.screenshot(path=str(out/f"{file[:-5]}-{width}-text200.png"),full_page=True)
-                    checks.append({"page":file,"width":width,"textScale":200,"overflow":page.evaluate("document.documentElement.scrollWidth > innerWidth+2"),"check":"manual review needed if overflow"})
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2"),f"200% text overflow: {file} at {width}"
+                    checks.append({"page":file,"width":width,"textScale":200,"overflow":False,"check":"reflow passed"})
             page.close()
         (out/"qa-results.json").write_text(json.dumps(checks,indent=2),encoding="utf-8")
         print(f"UX QA: {len(checks)} recorded cases; light/dark responsive and token contrast checks passed.")
