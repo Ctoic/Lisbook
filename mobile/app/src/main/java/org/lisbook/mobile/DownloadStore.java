@@ -25,7 +25,7 @@ final class DownloadStore {
         if(folder.getUsableSpace()<1024*1024)throw new LibriVox.StorageFailure("espace insuffisant");
         File part=new File(folder,"chapter.part"),dest=audio(chapter.book,chapter.number);
         try{
-            for(int attempt=0;;attempt++){try{LibriVox.download(chapter,part,progress,cancel);break;}catch(Exception e){part.delete();if(cancel.get()||attempt>=1||!LibriVox.retryable(e))throw e;Thread.sleep(1500);}}
+            for(int attempt=0;;attempt++){try{LibriVox.download(chapter,part,progress,cancel);break;}catch(Exception e){part.delete();if(cancel.get()||attempt>=1||!LibriVox.retryable(e))throw e;progress.update(0,-1);Thread.sleep(2500);}}
             if(cancel.get())throw new InterruptedIOException("Download cancelled");
             if(!part.renameTo(dest))throw new LibriVox.StorageFailure("enregistrement du fichier impossible");
             AtomicFile meta=new AtomicFile(new File(folder,"metadata.json"));FileOutputStream out=meta.startWrite();

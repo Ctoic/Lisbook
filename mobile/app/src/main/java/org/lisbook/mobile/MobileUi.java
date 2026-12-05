@@ -17,9 +17,24 @@ final class MobileUi {
     private final Context c;
     MobileUi(Context context){c=context;}
     static int contentWidth(int widthDp){return Math.min(widthDp,920);}
-    int contentWidth(){return contentWidth(c.getResources().getConfiguration().screenWidthDp);}
-    boolean wide(){return c.getResources().getConfiguration().screenWidthDp>=840;}
-    void content(ScrollView scroll,LinearLayout body){FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(c.getResources().getConfiguration().screenWidthDp>=600?dp(contentWidth()):-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);scroll.addView(body,lp);}
+    int contentWidth(){android.content.res.Configuration config=c.getResources().getConfiguration();return contentWidth(Math.min(config.screenWidthDp,Math.round(c.getResources().getDisplayMetrics().widthPixels/c.getResources().getDisplayMetrics().density)));}
+    boolean wide(){return contentWidth()>=840;}
+    static int boundedWidth(int available,int maximum){return Math.max(0,Math.min(available,maximum));}
+    void content(ScrollView scroll,LinearLayout body){
+        // ScrollView must never receive a fixed-width direct child. Use its actual measure spec.
+        FrameLayout frame=new FrameLayout(c){
+            @Override protected void onMeasure(int widthSpec,int heightSpec){
+                int width=MeasureSpec.getSize(widthSpec);
+                FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)body.getLayoutParams();
+                lp.width=MeasureSpec.getMode(widthSpec)==MeasureSpec.UNSPECIFIED?LayoutParams.MATCH_PARENT:boundedWidth(width,dp(920));
+                super.onMeasure(widthSpec,heightSpec);
+            }
+        };
+        frame.addView(body,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
+        scroll.addView(frame,new ScrollView.LayoutParams(-1,-2));
+    }
+    void action(LinearLayout row,View child,int gap){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(48),dp(48));lp.leftMargin=dp(gap);row.addView(child,lp);}
+
     void boundedAction(LinearLayout parent,View view,int top){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(wide()?dp(300):-1,-2);lp.topMargin=dp(top);lp.gravity=parent.getGravity()&Gravity.HORIZONTAL_GRAVITY_MASK;parent.addView(view,lp);}
     int dp(float n){return Math.round(n*c.getResources().getDisplayMetrics().density);}
     LinearLayout column(){LinearLayout l=new LinearLayout(c);l.setOrientation(LinearLayout.VERTICAL);return l;}

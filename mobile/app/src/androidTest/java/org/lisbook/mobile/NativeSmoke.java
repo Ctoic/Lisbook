@@ -52,6 +52,10 @@ public final class NativeSmoke extends Instrumentation {
             }
             require(!DownloadStore.valid("../secret"),"reject traversal");
             require(MobileUi.contentWidth(360)==360&&MobileUi.contentWidth(1400)==920,"bounded tablet content");
+            require(MobileUi.boundedWidth(620,920)==620&&MobileUi.boundedWidth(1400,920)==920,"actual viewport clamp");
+            require(LibriVox.TRANSFER_CONNECT_MS==30000&&LibriVox.TRANSFER_READ_MS==90000,"slow transfer timeout budget");
+            require(LibriVox.downloadError(new LibriVox.TransferTimeout("réception des données audio",new java.net.SocketTimeoutException())).contains("réception des données audio"),"transfer phase diagnostic");
+            runOnMainSync(()->{MobileUi ui=new MobileUi(c);android.widget.ScrollView s=new android.widget.ScrollView(c);android.widget.LinearLayout body=ui.column();ui.content(s,body);for(int width:new int[]{ui.dp(640),ui.dp(1200),ui.dp(600)}){s.measure(android.view.View.MeasureSpec.makeMeasureSpec(width,android.view.View.MeasureSpec.EXACTLY),android.view.View.MeasureSpec.makeMeasureSpec(ui.dp(500),android.view.View.MeasureSpec.EXACTLY));s.layout(0,0,s.getMeasuredWidth(),s.getMeasuredHeight());require(body.getMeasuredWidth()<=width,"portrait/landscape overflow");require(body.getMeasuredWidth()<=ui.dp(920),"desktop content bound");require(body.getLeft()>=0,"negative content origin");}});
             require(LibriVox.downloadError(new LibriVox.HttpFailure(404)).contains("404")&&!LibriVox.retryable(new LibriVox.HttpFailure(404)),"missing source diagnostic");
             require(LibriVox.retryable(new java.net.SocketTimeoutException())&&LibriVox.retryable(new LibriVox.HttpFailure(503))&&!LibriVox.retryable(new LibriVox.StorageFailure("test")),"retry only transient failures");
             require(!EbookCatalog.filename("../x.pdf")&&!EbookCatalog.id("../x"),"ebook path validation");
