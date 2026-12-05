@@ -26,14 +26,14 @@ final class CoverArt {
     static String choose(String thumb,String full){for(String url:new String[]{thumb,full})try{return allowed(url).toString();}catch(Exception ignored){}return "";}
     private static File saved(Context c,String id){return new File(new File(new DownloadStore(c).root(),id),"cover.jpg");}
     private static File cached(Context c,String id){return new File(new File(c.getCacheDir(),"book-art"),id+".jpg");}
-    private static Bitmap decode(byte[] bytes){
+    static Bitmap decode(byte[] bytes){
         BitmapFactory.Options info=new BitmapFactory.Options();info.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(bytes,0,bytes.length,info);
         if(info.outWidth<=0||info.outHeight<=0||info.outWidth>MAX_DIMENSION||info.outHeight>MAX_DIMENSION||(long)info.outWidth*info.outHeight>MAX_PIXELS)return null;
         if(!Arrays.asList("image/jpeg","image/png","image/webp").contains(info.outMimeType))return null;
         BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=1;while(Math.max(info.outWidth,info.outHeight)/opts.inSampleSize>768)opts.inSampleSize*=2;
         return BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
     }
-    private static Bitmap read(File f){
+    static Bitmap read(File f){
         if(!f.isFile()||f.length()<=0||f.length()>MAX_BYTES)return null;
         try(FileInputStream in=new FileInputStream(f)){return decode(bounded(in));}catch(Exception e){return null;}
     }
@@ -42,7 +42,7 @@ final class CoverArt {
         while((n=in.read(buf))!=-1){if(bytes.size()+n>MAX_BYTES)throw new IOException("Artwork too large");bytes.write(buf,0,n);}
         return bytes.toByteArray();
     }
-    private static Bitmap fetch(String url)throws Exception{
+    static Bitmap fetch(String url)throws Exception{
         URI u=allowed(url);
         for(int i=0;i<4;i++){
             HttpsURLConnection c=(HttpsURLConnection)u.toURL().openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(6000);c.setReadTimeout(8000);c.setRequestProperty("User-Agent","Lisbook/1.0 (public audiobook client)");
@@ -52,12 +52,12 @@ final class CoverArt {
             }finally{c.disconnect();}
         }return null;
     }
-    private static synchronized void write(File file,Bitmap bitmap)throws IOException{
+    static synchronized void write(File file,Bitmap bitmap)throws IOException{
         File parent=file.getParentFile();if(!parent.isDirectory()&&!parent.mkdirs())return;
         AtomicFile atomic=new AtomicFile(file);FileOutputStream out=atomic.startWrite();
         try{if(!bitmap.compress(Bitmap.CompressFormat.JPEG,85,out))throw new IOException("Artwork encode failed");atomic.finishWrite(out);}catch(Exception e){atomic.failWrite(out);throw new IOException(e);}
     }
-    private static synchronized void trim(File dir){File[] files=dir.listFiles(f->f.isFile()&&f.getName().endsWith(".jpg"));if(files==null)return;Arrays.sort(files,Comparator.comparingLong(File::lastModified));for(int i=0;i<files.length-100;i++)files[i].delete();}
+    static synchronized void trim(File dir){File[] files=dir.listFiles(f->f.isFile()&&f.getName().endsWith(".jpg"));if(files==null)return;Arrays.sort(files,Comparator.comparingLong(File::lastModified));for(int i=0;i<files.length-100;i++)files[i].delete();}
     static void preserve(Context c,String id){
         if(!DownloadStore.valid(id))return;Bitmap b=read(cached(c,id));if(b!=null)try{write(saved(c,id),b);}catch(IOException ignored){}finally{b.recycle();}
     }
@@ -68,7 +68,7 @@ final class CoverArt {
             if(b==null&&network&&!url.isEmpty())try{b=fetch(url);if(b!=null){File f=cached(c,id);write(f,b);trim(f.getParentFile());}}catch(Exception ignored){}
             if(b==null)return;
             if(new File(new DownloadStore(c).root(),id).isDirectory())try{write(saved(c,id),b);}catch(Exception ignored){}
-            ImageView view=target.get();if(view==null){b.recycle();return;}final Bitmap result=b;view.post(()->{ImageView v=target.get();if(v!=null&&v.getTag()==request){v.setImageBitmap(result);v.setScaleType(ImageView.ScaleType.FIT_CENTER);}else result.recycle();});
+            ImageView view=target.get();if(view==null){b.recycle();return;}final Bitmap result=b;view.post(()->{ImageView v=target.get();if(v!=null&&v.getTag()==request){v.setImageBitmap(result);v.setScaleType(ImageView.ScaleType.FIT_CENTER);if(v.getParent() instanceof android.widget.FrameLayout){android.widget.FrameLayout parent=(android.widget.FrameLayout)v.getParent();if(parent.getChildCount()>1&&parent.getChildAt(0)!=v)parent.getChildAt(0).setVisibility(android.view.View.INVISIBLE);}}else result.recycle();});
         });
     }
 }

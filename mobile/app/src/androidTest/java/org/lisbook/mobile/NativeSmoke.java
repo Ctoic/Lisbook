@@ -52,6 +52,8 @@ public final class NativeSmoke extends Instrumentation {
             }
             require(!DownloadStore.valid("../secret"),"reject traversal");
             require(!EbookCatalog.filename("../x.pdf")&&!EbookCatalog.id("../x"),"ebook path validation");
+            require(EbookArt.url("valid_item").equals("https://archive.org/services/img/valid_item")&&EbookArt.url("../x").isEmpty(),"ebook thumbnail URL");
+            require(!EbookArt.cache(c,"valid_item").getParentFile().equals(new File(c.getCacheDir(),"book-art")),"separate image namespaces");
             org.json.JSONObject openItem=new org.json.JSONObject().put("metadata",new org.json.JSONObject().put("mediatype","texts").put("licenseurl","https://creativecommons.org/publicdomain/mark/1.0/")).put("files",new org.json.JSONArray().put(new org.json.JSONObject().put("name","sample.pdf").put("format","Text PDF").put("size",100)));
             require(EbookCatalog.choices(openItem).size()==1,"explicit public PDF");
             openItem.getJSONObject("metadata").put("access-restricted-item","true");require(EbookCatalog.choices(openItem).isEmpty(),"reject restricted ebook");

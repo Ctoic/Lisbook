@@ -35,9 +35,9 @@ final class DocumentStore {
             try{if(c.getContentLengthLong()>f.size)throw new IOException("File too large");
                 try(InputStream in=c.getInputStream();FileOutputStream out=new FileOutputStream(part)){byte[] b=new byte[16384];long n=0;int len;while((len=in.read(b))!=-1){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();n+=len;if(n>f.size)throw new IOException("File exceeds advertised size");out.write(b,0,len);}if(n!=f.size)throw new IOException("Incomplete document");out.getFD().sync();}
                 validate(part,f.kind);if(!part.renameTo(dest))throw new IOException("Unable to save file");
-                AtomicFile meta=new AtomicFile(new File(d,"metadata.json"));FileOutputStream out=meta.startWrite();try{out.write(new JSONObject().put("key",key).put("title",e.title).put("author",e.author).put("kind",f.kind).put("source","Internet Archive").put("item",e.id).toString().getBytes(StandardCharsets.UTF_8));meta.finishWrite(out);}catch(Exception ex){meta.failWrite(out);dest.delete();throw ex;}return key;
+                AtomicFile meta=new AtomicFile(new File(d,"metadata.json"));FileOutputStream out=meta.startWrite();try{out.write(new JSONObject().put("key",key).put("title",e.title).put("author",e.author).put("kind",f.kind).put("source","Internet Archive").put("item",e.id).toString().getBytes(StandardCharsets.UTF_8));meta.finishWrite(out);}catch(Exception ex){meta.failWrite(out);dest.delete();throw ex;}EbookArt.preserve(context,e.id,key);return key;
             }finally{c.disconnect();part.delete();}
         }
     }
-    void remove(String key)throws IOException{synchronized(LOCK){JSONObject o=get(key);if(o==null)return;if(!file(key,o.optString("kind")).delete())throw new IOException("Unable to delete");new AtomicFile(new File(dir(key),"metadata.json")).delete();dir(key).delete();}}
+    void remove(String key)throws IOException{synchronized(LOCK){JSONObject o=get(key);if(o==null)return;if(!file(key,o.optString("kind")).delete())throw new IOException("Unable to delete");new AtomicFile(new File(dir(key),"metadata.json")).delete();new AtomicFile(new File(dir(key),"cover.jpg")).delete();dir(key).delete();}}
 }
