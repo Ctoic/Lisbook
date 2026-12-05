@@ -24,7 +24,7 @@ Thread(target=server.serve_forever,daemon=True).start()
 try:
     with sync_playwright() as p:
         browser=p.chromium.launch()
-        for width,height in [(320,720),(360,800),(599,900),(600,900),(768,1024),(999,768),(1000,768),(1280,800),(1440,900)]:
+        for width,height in [(320,720),(360,800),(599,900),(600,900),(768,1024),(999,768),(1000,768),(1280,800),(1282,590),(1440,900)]:
             page=browser.new_page(viewport={"width":width,"height":height})
             def fixture(route):
                 q=parse_qs(urlparse(route.request.url).query)
@@ -53,7 +53,7 @@ try:
                 ratios=contrast(page)
                 assert all(x["ratio"]>=x["min"] for x in ratios),(file,ratios)
                 checks.append({"page":file,"width":width,"height":height,"theme":"dark","contrast":ratios,"check":"no horizontal overflow"})
-                if file=="online.html" and width in (360,768,1280,1440):
+                if file=="online.html" and width in (360,768,1280,1282,1440):
                     page.get_by_role("button",name="View chapters:").first.click()
                     page.locator(".detail-chapters .online-chapter").wait_for(timeout=15000)
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")

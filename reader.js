@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
   el("reader-jump").addEventListener("keydown",e=>{if(e.key==="Enter")el("reader-jump-go").click();});
   document.addEventListener("keydown",e=>{if(!document.body.classList.contains("reading-mode")||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName)||getSelection()?.toString())return;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();move(e.key==="ArrowLeft"?-1:1);}else if(e.key==="Escape")focus(false);});
   const textButton=(title,click)=>{const b=document.createElement("button");b.type="button";b.className="reader-entry";b.textContent=title;b.addEventListener("click",click);return b;};
-  function activeToc(){for(const b of el("reader-toc-list").querySelectorAll("button[data-index]"))b.setAttribute("aria-current",Number(b.dataset.index)===index?"page":"false");}
+  function activeToc(){let title="";for(const b of el("reader-toc-list").querySelectorAll("button[data-index]")){const active=Number(b.dataset.index)===index;b.setAttribute("aria-current",active?"page":"false");if(active&&!title)title=b.textContent.trim();}const shown=title&&!/^(Section|Page) \d+$/i.test(title)?title:(pdf?"":el("chapter-title").textContent||"");el("reader-footer-title").textContent=shown;el("reader-footer-title").title=shown;}
   async function makeToc(){
     const token=++tocToken,list=el("reader-toc-list");list.replaceChildren();el("reader-toc-status").textContent=pdf?"Pages et plan du PDF":"Sections du livre";
     const add=(title,i,anchor="",depth=0)=>{if(i<0||i>=count)return;const b=textButton(title,()=>jump(i,anchor));b.dataset.index=String(i);b.dataset.depth=String(Math.min(4,Math.max(0,depth)));list.append(b);};

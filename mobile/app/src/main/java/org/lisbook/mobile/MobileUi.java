@@ -108,8 +108,8 @@ final class MobileUi {
         }
         void update(Intent i){
             String state=i.getStringExtra("state");setVisibility(state==null||state.equals("Stopped")?GONE:VISIBLE);
-            String name=i.getStringExtra("title");title.setText(name==null?"Lisbook":name);int pos=i.getIntExtra("position",0),duration=i.getIntExtra("duration",0);
-            subtitle.setText(state+" · "+clock(pos)+" / "+clock(duration));progress.setProgress(duration>0?(int)Math.min(1000,1000L*pos/duration):0);
+            String name=i.getStringExtra("title");String[] parts=(name==null?"Lisbook":name).split(" · ",2);title.setText(parts[0]);int pos=i.getIntExtra("position",0),duration=i.getIntExtra("duration",0);
+            subtitle.setMaxLines(2);subtitle.setText((parts.length>1?parts[1]+" · ":"")+clock(pos)+" / "+clock(duration));progress.setProgress(duration>0?(int)Math.min(1000,1000L*pos/duration):0);
             boolean playing="Playing".equals(state);playbackIcon(toggle,playing,DARK);toggle.setContentDescription(playing?"Pause":"Play");
         }
     }
