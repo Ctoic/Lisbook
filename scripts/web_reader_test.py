@@ -52,7 +52,14 @@ try:
         page.locator("#reader-pdf-text").evaluate("(e)=>{const r=document.createRange();r.selectNodeContents(e);getSelection().removeAllRanges();getSelection().addRange(r);}")
         page.locator("#reader-annotate").click()
         page.locator("#reader-note").fill("PDF note")
+        # A real resize while drafting must not erase the selected text or note.
+        page.set_viewport_size({"width":420,"height":820})
+        page.wait_for_timeout(500)
+        expect(page.locator("#reader-note")).to_have_value("PDF note")
+        expect(page.locator("#reader-note")).to_be_visible()
         page.locator("#reader-save-note").click()
+        expect(page.locator("#reader-note-editor")).to_be_hidden()
+        expect(page.locator("#reader-annotate")).to_be_enabled()
         expect(page.locator("#reader-pdf-text mark")).to_contain_text("Lisbook PDF smoke")
         assert page.locator("#reader-pdf-selection span").count()>0
         assert page.locator("#reader-pdf-overlay .pdf-highlight").count()>0
