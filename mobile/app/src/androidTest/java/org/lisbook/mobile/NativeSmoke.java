@@ -50,7 +50,7 @@ public final class NativeSmoke extends Instrumentation {
             for(String invalid:new String[]{"https://archive.org.evil.example/a.mp3","https://archive.org:8443/a.mp3","https://archive.org/a.html","file:///secret.mp3"}){
                 boolean rejected=false;try{LibriVox.audioUrl(invalid);}catch(Exception e){rejected=true;}require(rejected,"reject unsafe source");
             }
-            require(!DownloadStore.valid("../secret"),"reject traversal");
+            require(!DownloadStore.valid("../secret"),"reject traversal");require(LinkedDocuments.find(c,"../secret")==null,"reject linked document traversal");require(DocumentStore.key(LinkedDocuments.key("content://test/ebook")),"opaque linked document key");require(LinkedDocuments.title("Book_(Z-Library).epub").equals("Book"),"clean display title");
             require(MobileUi.contentWidth(360)==360&&MobileUi.contentWidth(1400)==920,"bounded tablet content");
             require(!MobileUi.railFor(599,900)&&MobileUi.railFor(600,900)&&!MobileUi.railFor(900,399)&&MobileUi.railFor(900,400),"adaptive navigation by window dimensions");
             require(MobileUi.boundedWidth(620,920)==620&&MobileUi.boundedWidth(1400,920)==920,"actual viewport clamp");

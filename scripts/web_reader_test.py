@@ -212,5 +212,26 @@ try:
         assert not errors,errors
         print("Chapter download, whole-book missing chapters, numeric ordering, offline reload and MP3 playback passed (mock provider)")
 
-        context.close();browser.close()
+        context.close()
+        with zipfile.ZipFile(root/"tablet.epub","w",compression=zipfile.ZIP_DEFLATED) as z:
+            z.writestr("META-INF/container.xml","<container><rootfile full-path='OPS/book.opf'/></container>")
+            z.writestr("OPS/book.opf","<package><manifest><item id='a' href='a.xhtml' media-type='application/xhtml+xml'/><item id='b' href='b.xhtml' media-type='application/xhtml+xml'/></manifest><spine><itemref idref='a'/><itemref idref='b'/></spine></package>")
+            z.writestr("OPS/a.xhtml","<html><body><h1>Long section</h1><p>"+" ".join("A line of text for pagination." for _ in range(1500))+"</p></body></html>")
+            z.writestr("OPS/b.xhtml","<html><body><h1>Next section</h1><p>End.</p></body></html>")
+        tablet=browser.new_context(viewport={"width":800,"height":1100},user_agent="Mozilla/5.0 LisbookAndroid/1.0",has_touch=True)
+        tp=tablet.new_page()
+        key="a"*32
+        tp.route("**/linked-ebook/"+key+"/metadata",lambda route:route.fulfill(json={"title":"Tablet book","kind":"epub"}))
+        tp.route("**/linked-ebook/"+key+"/book",lambda route:route.fulfill(body=(root/"tablet.epub").read_bytes(),content_type="application/epub+zip"))
+        tp.goto(base+"/reader.html?linked="+key)
+        expect(tp.locator("#chapter-title")).to_have_text("Long section")
+        expect(tp.locator("#reader-horizontal")).to_be_visible()
+        assert tp.locator("#chapter-text").evaluate("(e)=>e.scrollWidth>e.clientWidth*2")
+        tp.locator("#reader-horizontal-next").click()
+        expect(tp.locator("#reader-horizontal-status")).to_contain_text("Page 2")
+        expect(tp.locator("#chapter-title")).to_have_text("Long section")
+        tp.locator("#reader-horizontal-prev").click()
+        expect(tp.locator("#reader-horizontal-status")).to_contain_text("Page 1")
+        tablet.close();browser.close()
+        print("Android linked reader contract and intra-chapter pagination passed (mock SAF endpoint)")
 finally:server.shutdown();server.server_close()
