@@ -43,7 +43,7 @@ public final class DiscoverActivity extends Activity{
         ui.add(body,ui.button("About recordings",false,()->new AlertDialog.Builder(this).setTitle("LibriVox / Internet Archive").setMessage("Recordings are public domain in the USA. Check copyright in your country. Downloads use your internet connection. Files are stored locally.").setPositiveButton("Close",null).show()),12);
         mini=ui.new MiniPlayer(this::control);shell.addView(mini);
         shell.addView(ui.nav("Discover",tab->{if(tab.equals("Discover"))return;Intent i=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("tab",tab);startActivity(i);finish();}));
-        if(getIntent().getBooleanExtra("downloads",false)){startActivity(new Intent(this,LibraryActivity.class).putExtra("tab","Library").putExtra("offline",true));finish();}else if(!getIntent().getBooleanExtra("ui_test_no_network",false))load();
+        if(getIntent().getBooleanExtra("downloads",false)){startActivity(new Intent(this,LibraryActivity.class).putExtra("tab","Library").putExtra("offline",true));finish();}else if(!getIntent().getBooleanExtra("ui_test_no_network",false)){String id=getIntent().getStringExtra("book_id");if(DownloadStore.valid(id))openBook(id);else load();}
     }
     private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception ignored){}}
     private void play(String book,String chapter,String title){
@@ -53,12 +53,13 @@ public final class DiscoverActivity extends Activity{
     private void setBusy(boolean value){busy=value;loading.setVisibility(value?View.VISIBLE:View.GONE);go.setEnabled(!value);previous.setEnabled(!value&&!savedMode&&!detailMode&&offset>0);next.setEnabled(!value&&!savedMode&&!detailMode&&books.size()==LibriVox.PAGE);}
     private void load(){if(busy)return;lastQuery=search.getText().toString().trim();lastField=String.valueOf(field.getSelectedItem()).toLowerCase(Locale.ROOT);loadPage();}
     private void loadPage(){if(busy)return;savedMode=false;detailMode=false;searchPanel.setVisibility(View.VISIBLE);pager.setVisibility(View.VISIBLE);setBusy(true);status.setText("Connecting to LibriVox…");final int from=offset;worker.execute(()->{
-        try{List<LibriVox.Book> list=LibriVox.catalogue(lastField,lastQuery,from,null);runOnUiThread(()->{if(destroyed)return;books=list;setBusy(false);renderBooks();});}
+        try{List<LibriVox.Book> list=LibriVox.catalogue(lastField,lastQuery,from,null);runOnUiThread(()->{if(destroyed)return;books=list;if(lastQuery.isEmpty())new ReadingState(this).catalogue(list);setBusy(false);renderBooks();});}
         catch(Exception e){runOnUiThread(()->{if(destroyed)return;setBusy(false);status.setText("Catalogue unavailable. Try again later. Downloads still work offline.");});}
     });}
     private ImageView art(String id,String url,boolean online){
         ImageView image=new ImageView(this);image.setBackground(ui.shape(MobileUi.SOFT,10,0));image.setClipToOutline(true);image.setImageResource(android.R.drawable.ic_media_play);image.setScaleType(ImageView.ScaleType.CENTER);image.setContentDescription("Audiobook cover");CoverArt.bind(this,image,id,url,online);return image;
     }
+    private void openBook(String id){setBusy(true);status.setText("Loading chapters…");worker.execute(()->{try{List<LibriVox.Book> list=LibriVox.catalogue("title","",0,id);if(list.isEmpty())throw new IllegalStateException();LibriVox.Book book=list.get(0);List<LibriVox.Chapter> chapters=LibriVox.chapters(book);runOnUiThread(()->{if(!destroyed){setBusy(false);chapterPage=0;renderChapters(book,chapters);}});}catch(Exception e){runOnUiThread(()->{if(!destroyed){setBusy(false);status.setText("Could not load chapters. Search to retry.");}});}});}
     private void renderBooks(){
         detailMode=false;savedMode=false;searchPanel.setVisibility(View.VISIBLE);pager.setVisibility(View.VISIBLE);results.removeAllViews();String lang=String.valueOf(language.getSelectedItem());int shown=0;LinearLayout gridRow=null;
         for(LibriVox.Book b:books){if(!lang.equals("All languages")&&!lang.equalsIgnoreCase(b.language))continue;shown++;

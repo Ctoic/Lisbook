@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 
 /** Quiet Knowledge native design primitives, shared by both Android screens. */
 final class MobileUi {
-    static final int BG=0xff101513,SURFACE=0xff19211d,ELEVATED=0xff222d27,INK=0xfff3f5ee,MUTED=0xffb8c5bc,ACCENT=0xff8fd14f,SOFT=0xff22341d,LINE=0xff43534a,DARK=0xff10200c;
+    static final int BG=0xff080f0b,SURFACE=0xff111c14,ELEVATED=0xff18231b,INK=0xfff3f5ee,MUTED=0xffb2beb5,ACCENT=0xff91df36,SOFT=0xff1b3318,LINE=0xff29382c,DARK=0xff10200c;
     private final Context c;
     MobileUi(Context context){c=context;}
     int dp(float n){return Math.round(n*c.getResources().getDisplayMetrics().density);}
@@ -42,12 +42,12 @@ final class MobileUi {
     }
     LinearLayout nav(String active,Consumer<String> select){
         LinearLayout bar=row();bar.setBackgroundColor(BG);pad(bar,10,7,10,6);
-        String[] labels={"Home","Library","Discover","Read"},icons={"home","library","discover","book"};
+        String[] labels={"Home","Library","Discover","Read"},captions={"Accueil","Bibliothèque","Découvrir","Lecture"},icons={"home","library","discover","book"};
         for(int i=0;i<labels.length;i++){
             String label=labels[i];boolean selected=label.equals(active);
             LinearLayout tab=column();tab.setGravity(Gravity.CENTER);pad(tab,3,5,3,4);tab.setMinimumHeight(dp(56));
             FrameLayout holder=new FrameLayout(c);holder.setBackground(ripple(selected?SOFT:BG,18,0));FrameLayout.LayoutParams glyph=new FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER);holder.addView(new Icon(c,icons[i],selected?ACCENT:MUTED),glyph);tab.addView(holder,new LinearLayout.LayoutParams(dp(54),dp(32)));
-            TextView caption=text(label,11,selected?ACCENT:MUTED,selected);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);cp.topMargin=dp(3);tab.addView(caption,cp);tab.setContentDescription(label+(selected?", selected":""));tab.setSelected(selected);tab.setFocusable(true);tab.setOnClickListener(v->select.accept(label));bar.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
+            TextView caption=text(captions[i],11,selected?ACCENT:MUTED,selected);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);cp.topMargin=dp(3);tab.addView(caption,cp);tab.setContentDescription(label+(selected?", selected":""));tab.setSelected(selected);tab.setFocusable(true);tab.setOnClickListener(v->select.accept(label));bar.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
         }
         return bar;
     }
@@ -97,6 +97,12 @@ final class MobileUi {
                 case "check":path(c,5,12,10,17,20,7);break;
                 case "heart":{Path h=new Path();h.moveTo(12,21);h.cubicTo(2,14,1,9,5,5);h.cubicTo(8,2,11,5,12,7);h.cubicTo(14,3,18,2,20,6);h.cubicTo(24,11,19,16,12,21);c.drawPath(h,p);break;}
                 case "trash":line(c,4,6,20,6);path(c,7,6,8,21,16,21,17,6);path(c,9,6,9,3,15,3,15,6);break;
+                case "search":c.drawCircle(10,10,6,p);line(c,14.5f,14.5f,21,21);break;
+                case "more":c.drawCircle(12,5,1,p);c.drawCircle(12,12,1,p);c.drawCircle(12,19,1,p);break;
+                case "grid":c.drawRoundRect(3,3,10,10,1,1,p);c.drawRoundRect(14,3,21,10,1,1,p);c.drawRoundRect(3,14,10,21,1,1,p);c.drawRoundRect(14,14,21,21,1,1,p);break;
+                case "list":for(int j=5;j<=19;j+=7){c.drawCircle(4,j,1,p);line(c,8,j,21,j);}break;
+                case "moon":{Path m=new Path();m.moveTo(12,3);m.cubicTo(5,3,1,11,5,17);m.cubicTo(9,24,20,21,22,13);m.cubicTo(12,19,7,10,12,3);c.drawPath(m,p);break;}
+                case "down":path(c,5,9,12,16,19,9);break;
                 case "chevron":path(c,9,6,15,12,9,18);break;
                 default:c.drawCircle(12,12,7,p);break;
             }c.restore();

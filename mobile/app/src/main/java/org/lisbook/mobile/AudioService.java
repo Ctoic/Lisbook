@@ -102,7 +102,7 @@ public final class AudioService extends Service {
     private void abandon(){if(focusHeld){audio.abandonAudioFocusRequest(focus);focusHeld=false;}}
     private void seek(long target){if(ready&&player!=null){try{player.seekTo((int)Math.max(0,Math.min((long)duration(),target)));publish(true);}catch(IllegalStateException ignored){}}}
     private void jump(int offset){seek((long)position()+offset);}
-    private void save(){if(ready&&source!=null)getSharedPreferences("audio-progress",MODE_PRIVATE).edit().putInt(source.toString(),position()).apply();}
+    private void save(){if(ready&&source!=null)getSharedPreferences("audio-progress",MODE_PRIVATE).edit().putInt(source.toString(),position()).putInt("duration:"+source,duration()).apply();}
     private void releasePlayer(){ready=false;if(player!=null){player.release();player=null;}abandon();resumeOnGain=false;}
     private void stop(){handler.removeCallbacks(sleep);sleepDeadline=0;save();releasePlayer();state="Stopped";session.setActive(false);publish(false);if(foreground){stopForeground(STOP_FOREGROUND_REMOVE);foreground=false;}stopSelf();}
     private PendingIntent action(String action,int request){return PendingIntent.getService(this,request,new Intent(this,AudioService.class).setAction(action),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
