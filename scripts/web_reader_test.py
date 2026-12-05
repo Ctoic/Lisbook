@@ -179,6 +179,19 @@ try:
         from synthetic_mp3 import mp3
         content=mp3()
         page.route("https://archive.org/download/test/*.mp3",lambda route:route.fulfill(status=200,body=content,headers={"Content-Type":"audio/mpeg","Access-Control-Allow-Origin":"*","Content-Length":str(len(content))}))
+        # Real audio: leave the catalogue, return through Home, and recover
+        # the same chapter and position after explicit user playback.
+        page.locator(".online-chapter").filter(has_text="Chapter one").get_by_role("button",name="Écouter",exact=True).click()
+        wait(lambda:page.locator("#online-audio").evaluate("(a)=>Number.isFinite(a.duration)&&a.duration>0.8"))
+        page.locator("#online-audio").evaluate("(a)=>{a.pause();a.currentTime=0.5;}")
+        wait(lambda:page.locator("#online-audio").evaluate("(a)=>!a.seeking&&a.currentTime>=0.45"))
+        page.goto(base+"/index.html")
+        expect(page.get_by_role("link",name="Reprendre en ligne")).to_have_attribute("href","online.html?resume=123")
+        page.get_by_role("link",name="Reprendre en ligne").click()
+        expect(page.get_by_role("button",name="Reprendre l’écoute")).to_be_visible(timeout=25000)
+        page.get_by_role("button",name="Reprendre l’écoute").click()
+        wait(lambda:page.locator("#online-audio").evaluate("(a)=>a.currentTime>=0.45"))
+        page.locator("#online-close").click()
         page.route("https://archive.org/download/test/b.mp3",lambda route:route.abort())
         page.route("**/api/audio-chunk?*",lambda route:route.fulfill(status=206,body=content,headers={"Content-Type":"audio/mpeg","Content-Range":f"bytes 0-{len(content)-1}/{len(content)}"}))
         page.on("dialog",lambda dialog:dialog.accept("Classiques") if dialog.type=="prompt" else dialog.accept())
