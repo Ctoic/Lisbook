@@ -37,7 +37,7 @@ try:
         expect(page.locator("#update-status")).to_contain_text("Mode hors ligne non activé")
         expect(page.locator("#update-reload")).to_be_hidden()
         page.locator("#offline-enable").click()
-        expect(page.locator("#offline-status")).to_contain_text("Offline application cache ready",timeout=35000)
+        expect(page.locator("#offline-status")).to_contain_text("Cache hors ligne prêt",timeout=35000)
         context.set_offline(True)
         page.goto(base+"/reader.html")
         page.locator("#reader-file").set_input_files(str(root/"test.pdf"))

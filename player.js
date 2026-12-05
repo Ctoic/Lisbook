@@ -29,24 +29,24 @@ document.addEventListener("DOMContentLoaded", () => {
   function playCurrent() {
     if (!url || audio.error) return;
     const current = generation;
-    audio.play().catch(()=>{if(current===generation) notice.textContent="Press Play to continue.";});
+    audio.play().catch(()=>{if(current===generation) notice.textContent="Appuyez sur Écouter pour continuer.";});
   }
-  function cancelSleep(message="Timer off") {
+  function cancelSleep(message="Minuterie arrêtée") {
     if(timer!==null) clearInterval(timer);
     timer=null; deadline=0; sleepCancel.disabled=true; countdown.textContent=""; sleepStatus.textContent=message;
   }
   function tickSleep() {
     if(!deadline) return;
     const remaining=deadline-Date.now();
-    if(remaining<=0) { audio.pause(); savePosition(true); cancelSleep("Sleep timer ended. Playback paused."); return; }
-    countdown.textContent=formatTime(Math.ceil(remaining/1000))+" remaining";
+    if(remaining<=0) { audio.pause(); savePosition(true); cancelSleep("Minuterie terminée. Lecture en pause."); return; }
+    countdown.textContent=formatTime(Math.ceil(remaining/1000))+" restantes";
   }
   sleepStart.addEventListener("click",()=>{
     if(!url) return;
     const minutes=Number(sleepMinutes.value);
     if(![5,15,30,45,60].includes(minutes)) return;
     cancelSleep(); deadline=Date.now()+minutes*60000; sleepCancel.disabled=false;
-    sleepStatus.textContent="Sleep timer active"; tickSleep(); timer=setInterval(tickSleep,1000);
+    sleepStatus.textContent="Minuterie active"; tickSleep(); timer=setInterval(tickSleep,1000);
   });
   sleepCancel.addEventListener("click",()=>cancelSleep());
   mediaToggle.addEventListener("change",syncMedia);
@@ -72,7 +72,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function persist() {
     if (!storageAvailable) return false;
     try { localStorage.setItem(storageKey, JSON.stringify(history)); return true; }
-    catch { storageAvailable = false; remember.checked = false; notice.textContent = "Browser storage unavailable. Playback still works."; return false; }
+    catch { storageAvailable = false; remember.checked = false; notice.textContent = "Stockage du navigateur indisponible. La lecture reste possible."; return false; }
   }
   function identity(file) { return JSON.stringify([file.name, file.size, file.lastModified]); }
   function saved(file) { return history.entries.find(e => e.key === identity(file)); }
@@ -113,7 +113,7 @@ document.addEventListener("DOMContentLoaded", () => {
     previous.disabled = up.disabled = index <= 0;
     next.disabled = down.disabled = index < 0 || index >= playlist.length - 1;
     remove.disabled = index < 0; clear.disabled = !playlist.length;
-    count.textContent = playlist.length + (playlist.length === 1 ? " track" : " tracks");
+    count.textContent = playlist.length + (playlist.length === 1 ? " piste" : " pistes");
     sleepStart.disabled = !playlist.length;
     if (!playlist.length && deadline) cancelSleep();
   }
@@ -122,7 +122,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(metadataController) metadataController.abort(); metadataController=null;
     const old = url; url = null;
     audio.pause(); audio.removeAttribute("src"); audio.load(); if (old) URL.revokeObjectURL(old);
-    refreshTime(); setState("Idle"); syncMedia();
+    refreshTime(); setState("Inactif"); syncMedia();
   }
   function select(i, play = false) {
     if (i < 0 || i >= playlist.length) return;
@@ -131,17 +131,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const file = playlist[i], entry = remember.checked ? saved(file) : null;
     const selectedGeneration = generation;
     restorePending = true; url = URL.createObjectURL(file); audio.src = url;
-    setState("Loading"); audio.playbackRate = Number(speed.value); status.textContent = file.name;byId("player-chapter-position").textContent="Chapitre "+(i+1)+" / "+playlist.length;
-    notice.textContent = storageAvailable ? "" : "Browser storage unavailable. Playback still works.";
-    if (entry && entry.position > 0) notice.textContent = "Saved position found.";
+    setState("Chargement"); audio.playbackRate = Number(speed.value); status.textContent = file.name;byId("player-chapter-position").textContent="Chapitre "+(i+1)+" / "+playlist.length;
+    notice.textContent = storageAvailable ? "" : "Stockage du navigateur indisponible. La lecture reste possible.";
+    if (entry && entry.position > 0) notice.textContent = "Position enregistrée trouvée.";
     // Metadata handler restores only the currently selected file.
     const ready = () => {
       if (selectedGeneration !== generation || !url) return;
       if (remember.checked && entry && saved(file) && entry.position > 0 && Number.isFinite(audio.duration) && entry.position < audio.duration) {
-        audio.currentTime = entry.position; notice.textContent = "Resumed at " + formatTime(entry.position) + ".";
+        audio.currentTime = entry.position; notice.textContent = "Reprise à " + formatTime(entry.position) + ".";
       }
-      restorePending = false; refreshTime(); if (audio.paused) setState("Ready");
-      if (play) audio.play().catch(() => { if (selectedGeneration === generation) notice.textContent = "Press Play to continue."; });
+      restorePending = false; refreshTime(); if (audio.paused) setState("Prêt");
+      if (play) audio.play().catch(() => { if (selectedGeneration === generation) notice.textContent = "Appuyez sur Écouter pour continuer."; });
     };
     metadataController = new AbortController();
     audio.addEventListener("loadedmetadata", ready, {once:true,signal:metadataController.signal});
@@ -158,9 +158,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const key = identity(f); if (unique.has(key)) return false; unique.add(key); return true;
     });
     savePosition(true); release(); playlist = valid; index = -1; refreshQueue();
-    if (!valid.length) { status.textContent = "No supported audio selected."; if (storageAvailable) notice.textContent = ""; return; }
+    if (!valid.length) { status.textContent = "Aucun audio compatible sélectionné."; if (storageAvailable) notice.textContent = ""; return; }
     select(0);
-    if (selected.length !== valid.length) notice.textContent = "Unsupported or duplicate files were skipped.";
+    if (selected.length !== valid.length) notice.textContent = "Les fichiers non compatibles ou en double ont été ignorés.";
   });
   function move(delta) {
     const target = index + delta;
@@ -171,9 +171,9 @@ document.addEventListener("DOMContentLoaded", () => {
   remove.addEventListener("click", () => {
     if (index < 0) return;
     const old = index; savePosition(true); release(); playlist.splice(old,1); index = -1;
-    if (playlist.length) select(Math.min(old,playlist.length-1)); else clearQueue("No audio selected.");
+    if (playlist.length) select(Math.min(old,playlist.length-1)); else clearQueue("Aucun audio sélectionné.");
   });
-  clear.addEventListener("click", () => clearQueue("No audio selected."));
+  clear.addEventListener("click", () => clearQueue("Aucun audio sélectionné."));
   tracks.addEventListener("change", () => select(Number(tracks.value)));
   previous.addEventListener("click", () => select(index-1,!audio.paused)); next.addEventListener("click", () => select(index+1,!audio.paused));
   rewind.addEventListener("click", () => seekBy(-15)); forward.addEventListener("click", () => seekBy(30));
@@ -185,36 +185,36 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!storageAvailable) { remember.checked = false; return; }
     history.enabled = remember.checked;
     if (!remember.checked) { history.entries = []; history.speed = 1; }
-    persist(); notice.textContent = remember.checked ? "Local progress saving enabled." : "Local progress saving disabled and saved positions cleared.";
+    persist(); notice.textContent = remember.checked ? "Mémorisation locale activée." : "Mémorisation désactivée et positions effacées.";
     if (remember.checked) savePosition(true);
   });
   forget.addEventListener("click", () => {
     history.entries = []; history.speed = 1; history.enabled = false; remember.checked = false;
-    if (persist()) notice.textContent = "Saved progress cleared. Saving is off.";
+    if (persist()) notice.textContent = "Positions effacées. Mémorisation désactivée.";
   });
   for (const event of ["timeupdate","durationchange","loadedmetadata","emptied","seeked"]) audio.addEventListener(event, refreshTime);
   audio.addEventListener("timeupdate", () => savePosition());
   audio.addEventListener("seeked", () => savePosition(true));
-  audio.addEventListener("playing", () => { if (url) {setState("Playing"); syncMedia(); tickSleep();} });
-  audio.addEventListener("waiting", () => { if (url && !audio.paused) setState("Buffering"); });
-  audio.addEventListener("pause", () => { if (url && !audio.ended && audio.readyState >= 1 && !audio.error) { setState("Paused"); savePosition(true); syncMedia(); } });
-  audio.addEventListener("ended", () => { savePosition(true,true); if (index+1 < playlist.length) select(index+1,true); else if (url) {setState("Ended"); syncMedia();} });
-  audio.addEventListener("error", () => { if (url) { restorePending = false; status.textContent = "This audio format may not be supported by your browser."; setState("Error"); refreshTime(); } });
+  audio.addEventListener("playing", () => { if (url) {setState("Lecture"); syncMedia(); tickSleep();} });
+  audio.addEventListener("waiting", () => { if (url && !audio.paused) setState("Mise en mémoire tampon"); });
+  audio.addEventListener("pause", () => { if (url && !audio.ended && audio.readyState >= 1 && !audio.error) { setState("En pause"); savePosition(true); syncMedia(); } });
+  audio.addEventListener("ended", () => { savePosition(true,true); if (index+1 < playlist.length) select(index+1,true); else if (url) {setState("Terminé"); syncMedia();} });
+  audio.addEventListener("error", () => { if (url) { restorePending = false; status.textContent = "Ce format audio n’est peut-être pas pris en charge."; setState("Erreur"); refreshTime(); } });
   document.addEventListener("visibilitychange", () => { if (document.hidden) savePosition(true); else tickSleep(); });
   window.addEventListener("pagehide", event => { savePosition(true); cancelSleep(); if (!event.persisted) release(); else audio.pause(); });
   refreshQueue();
   const bookId = new URLSearchParams(location.search).get("book");
   if (bookId) {
     const libraryStatus=byId("library-open-status"), initialGeneration=generation;
-    libraryStatus.textContent="Opening saved audiobook…";
+    libraryStatus.textContent="Ouverture du livre audio…";
     window.LisbookLibrary.get(bookId).then(book=>{
       if(generation!==initialGeneration)return;
-      if(!book || !Array.isArray(book.files) || !book.files.length){libraryStatus.textContent="Saved book not found. Choose files or return to My library.";return;}
+      if(!book || !Array.isArray(book.files) || !book.files.length){libraryStatus.textContent="Livre introuvable. Sélectionnez des fichiers ou revenez à la bibliothèque.";return;}
       playlist=book.files.filter(f=>f instanceof Blob && typeof f.name==="string" && window.LisbookLibrary.validAudio(f)); index=-1;refreshQueue();
-      if(!playlist.length){libraryStatus.textContent="No playable chapters in this saved book.";return;}
+      if(!playlist.length){libraryStatus.textContent="Aucun chapitre lisible dans ce livre.";return;}
       let start=0,latest=-1;const requested=Number(new URLSearchParams(location.search).get("chapter"));
       if(remember.checked) playlist.forEach((file,i)=>{const e=saved(file);if(e&&e.updated>latest){latest=e.updated;start=i;}});
-      if(requested>0&&Array.isArray(book.chapterNumbers)){const chapterIndex=book.chapterNumbers.indexOf(requested);if(chapterIndex>=0){const wanted=book.files[chapterIndex],found=playlist.indexOf(wanted);if(found>=0)start=found;}}byId("now-playing").textContent=book.title;window.LisbookLibrary.localCover(byId("player-cover"),book);libraryStatus.textContent="Opened from My library: "+book.title; select(start);
-    }).catch(()=>{libraryStatus.textContent="Unable to open saved book. Temporary playback remains available.";});
+      if(requested>0&&Array.isArray(book.chapterNumbers)){const chapterIndex=book.chapterNumbers.indexOf(requested);if(chapterIndex>=0){const wanted=book.files[chapterIndex],found=playlist.indexOf(wanted);if(found>=0)start=found;}}byId("now-playing").textContent=book.title;window.LisbookLibrary.localCover(byId("player-cover"),book);libraryStatus.textContent="Ouvert depuis ma bibliothèque : "+book.title; select(start);
+    }).catch(()=>{libraryStatus.textContent="Impossible d’ouvrir le livre. La lecture temporaire reste disponible.";});
   }
 });

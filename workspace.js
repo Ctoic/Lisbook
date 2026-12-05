@@ -15,24 +15,24 @@ document.addEventListener("DOMContentLoaded",()=>{
   function render(){
     rootsNode.replaceChildren();el("root-empty").hidden=!!roots.length;
     for(const r of roots){
-      const card=node("article","","workspace-root");card.append(node("h3",r.mode==="managed"?"Managed library":"Linked folder"),node("p",r.path,"muted"),node("p",r.online?"Available":"Unavailable — index retained","micro"));
-      const scan=btn("Scan folder",()=>action(async()=>say((await invoke("library_scan",{id:r.id}))+" files indexed.")));scan.disabled=busy||!r.online;
+      const card=node("article","","workspace-root");card.append(node("h3",r.mode==="managed"?"Bibliothèque gérée":"Dossier lié"),node("p",r.path,"muted"),node("p",r.online?"Disponible":"Indisponible — index conservé","micro"));
+      const scan=btn("Analyser le dossier",()=>action(async()=>say((await invoke("library_scan",{id:r.id}))+" fichiers indexés.")));scan.disabled=busy||!r.online;
       card.append(scan);
-      if(r.mode==="managed"){const add=btn("Import into Inbox",()=>action(async()=>{const name=await invoke("import_media",{id:r.id});if(name===null){say("Import cancelled.");return;}say("Copy verified: "+name);await invoke("library_scan",{id:r.id});}));add.disabled=busy||!r.online;card.append(add);}
+      if(r.mode==="managed"){const add=btn("Importer dans la boîte de réception",()=>action(async()=>{const name=await invoke("import_media",{id:r.id});if(name===null){say("Importation annulée.");return;}say("Copie vérifiée : "+name);await invoke("library_scan",{id:r.id});}));add.disabled=busy||!r.online;card.append(add);}
       rootsNode.append(card);
     }
     const q=el("workspace-search").value.toLowerCase().trim(),filter=el("workspace-filter").value;
     const shown=items.filter(x=>(filter==="all"||filter==="favorites"&&x.favorite||filter===x.kind)&&[x.relative,x.collection,x.note].join(" ").toLowerCase().includes(q)).sort(ordered);
     page=Math.max(0,Math.min(page,Math.max(0,Math.ceil(shown.length/size)-1)));
-    el("workspace-count").textContent=shown.length+" files · page "+(page+1)+" of "+Math.max(1,Math.ceil(shown.length/size));
+    el("workspace-count").textContent=shown.length+" fichiers · page "+(page+1)+" sur "+Math.max(1,Math.ceil(shown.length/size));
     itemsNode.replaceChildren();
     for(const item of shown.slice(page*size,(page+1)*size)){
-      const card=node("article","","workspace-item");card.append(node("h3",item.relative),node("p",item.kind.toUpperCase()+" · "+(item.bytes/1000000).toFixed(2)+" MB · "+(online(item)?"Available":"Unavailable")+" · "+(item.collection||"Uncategorized"),"micro"));
+      const card=node("article","","workspace-item");card.append(node("h3",item.relative),node("p",item.kind.toUpperCase()+" · "+(item.bytes/1000000).toFixed(2)+" Mo · "+(online(item)?"Disponible":"Indisponible")+" · "+(item.collection||"Sans catégorie"),"micro"));
       const controls=node("div","","actions");
       if(["audio","video"].includes(item.kind)){
-        const play=btn("Open player",()=>open(item));play.disabled=busy||!online(item);controls.append(play);
-      }else{const openDoc=btn("Open in default app",()=>action(async()=>{await invoke("open_document",{id:item.id});say("Opened with the system viewer.");}));openDoc.disabled=busy||!online(item);const read=node("a","Read in Lisbook","action");read.href="reader.html?id="+encodeURIComponent(item.id);if(online(item))controls.append(read);controls.append(openDoc);}
-      controls.append(btn(item.favorite?"★ Edit metadata":"☆ Edit metadata",()=>edit(item)));
+        const play=btn("Ouvrir le lecteur",()=>open(item));play.disabled=busy||!online(item);controls.append(play);
+      }else{const openDoc=btn("Ouvrir avec l’application système",()=>action(async()=>{await invoke("open_document",{id:item.id});say("Ouvert dans la visionneuse système.");}));openDoc.disabled=busy||!online(item);const read=node("a","Lire dans Lisbook","action");read.href="reader.html?id="+encodeURIComponent(item.id);if(online(item))controls.append(read);controls.append(openDoc);}
+      controls.append(btn(item.favorite?"★ Modifier les informations":"☆ Modifier les informations",()=>edit(item)));
       card.append(controls);itemsNode.append(card);
     }
     el("page-back").disabled=page===0;el("page-next").disabled=(page+1)*size>=shown.length;
@@ -42,16 +42,16 @@ document.addEventListener("DOMContentLoaded",()=>{
     if(busy)return;busy=true;
     for(const id of ["managed","referenced","refresh-roots","export-meta","restore-meta","save-note"])el(id).disabled=true;
     render();
-    try{await fn();await refresh();}catch(e){say("Unable to complete operation: "+String(e));}
+    try{await fn();await refresh();}catch(e){say("Opération impossible : "+String(e));}
     finally{busy=false;for(const id of ["managed","referenced","refresh-roots","export-meta","restore-meta","save-note"])el(id).disabled=false;render();}
   }
   for(const mode of ["managed","referenced"])el(mode).addEventListener("click",()=>action(async()=>{
     const id=await invoke("choose_root",{mode});
-    if(id===null){say("Folder selection cancelled.");return;}
-    say("Location saved. Scanning…");
-    const count=await invoke("library_scan",{id});say("Location ready. "+count+" files indexed.");
+    if(id===null){say("Sélection du dossier annulée.");return;}
+    say("Emplacement enregistré. Analyse…");
+    const count=await invoke("library_scan",{id});say("Emplacement prêt. "+count+" fichiers indexés.");
   }));
-  el("refresh-roots").addEventListener("click",()=>action(async()=>say("Locations refreshed.")));
+  el("refresh-roots").addEventListener("click",()=>action(async()=>say("Emplacements actualisés.")));
   for(const id of ["workspace-search","workspace-filter"])el(id).addEventListener(id.endsWith("search")?"input":"change",()=>{page=0;render();});
   el("page-back").addEventListener("click",()=>{page--;render();});el("page-next").addEventListener("click",()=>{page++;render();});
   function edit(item){
@@ -63,7 +63,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   el("save-note").addEventListener("click",()=>action(async()=>{
     if(!selected)return;
     await invoke("save_annotation",{id:selected.id,favorite:el("edit-favorite").checked,collection:el("edit-collection").value,note:el("edit-note").value});
-    selected=null;el("editor").hidden=true;say("Metadata saved.");
+    selected=null;el("editor").hidden=true;say("Informations enregistrées.");
   }));
   el("mark-position").addEventListener("click",()=>{
     if(!selected||active?.id!==selected.id||!media)return;
@@ -75,7 +75,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     if(!force&&Date.now()-lastSaved<3000)return;lastSaved=Date.now();
     const position=finished?0:Math.max(0,media.currentTime);
     const saving=active;saving.position=position;
-    invoke("save_progress",{id:saving.id,position}).catch(()=>{el("media-state").textContent="Unable to save position.";});
+    invoke("save_progress",{id:saving.id,position}).catch(()=>{el("media-state").textContent="Impossible d’enregistrer la position.";});
   }
   function close(){
     save(true);mediaEpoch++;active=null;media=null;restoring=false;
@@ -84,11 +84,11 @@ document.addEventListener("DOMContentLoaded",()=>{
   }
   function open(item){
     close();active=item;media=item.kind==="audio"?audio:video;const current=media,epoch=mediaEpoch;
-    el("native-player").hidden=false;current.hidden=false;el("media-title").textContent=item.relative;el("media-state").textContent="Loading…";restoring=true;lastSaved=0;
+    el("native-player").hidden=false;current.hidden=false;el("media-title").textContent=item.relative;el("media-state").textContent="Chargement…";restoring=true;lastSaved=0;
     current.addEventListener("loadedmetadata",()=>{
       if(epoch!==mediaEpoch||media!==current)return;
       if(item.position>0&&item.position<current.duration)current.currentTime=item.position;
-      restoring=false;el("media-state").textContent="Ready. Press Play.";
+      restoring=false;el("media-state").textContent="Prêt. Appuyez sur Lecture.";
     },{once:true});
     current.src=core.convertFileSrc(String(item.id),"lisbook-media");
     el("native-player").scrollIntoView({block:"nearest"});
@@ -99,12 +99,19 @@ document.addEventListener("DOMContentLoaded",()=>{
     m.addEventListener("pause",()=>{if(media===m&&!m.ended)save(true);});
     m.addEventListener("seeked",()=>{if(media===m)save(true);});
     m.addEventListener("ended",()=>{if(media===m)save(true,true);});
-    m.addEventListener("error",()=>{if(media===m){restoring=false;el("media-state").textContent="File unavailable or codec unsupported.";}});
+    m.addEventListener("error",()=>{if(media===m){restoring=false;el("media-state").textContent="Fichier indisponible ou codec non pris en charge.";}});
   }
   el("close-media").addEventListener("click",close);
-  el("export-meta").addEventListener("click",()=>action(async()=>{const n=await invoke("export_metadata");say(n===null?"Export cancelled.":n+" metadata records exported.");}));
-  el("restore-meta").addEventListener("click",()=>{if(confirm("Restore metadata for matching files? Existing notes and positions for those files will be replaced."))action(async()=>{const n=await invoke("restore_metadata");say(n===null?"Restore cancelled.":n+" metadata records restored.");});});
+  el("export-meta").addEventListener("click",()=>action(async()=>{const n=await invoke("export_metadata");say(n===null?"Exportation annulée.":n+" enregistrements exportés.");}));
+  el("restore-meta").addEventListener("click",()=>{
+    if(busy||document.getElementById("restore-confirm"))return;
+    const dialog=node("dialog","");dialog.id="restore-confirm";dialog.className="lisbook-reader-dialog";dialog.setAttribute("aria-labelledby","restore-confirm-title");
+    const title=node("h2","Restaurer les informations ?");title.id="restore-confirm-title";
+    const text=node("p","Les notes et positions existantes des fichiers correspondants seront remplacées.");
+    const controls=node("div","","actions"),cancel=btn("Annuler",()=>dialog.close()),ok=btn("Restaurer",()=>{dialog.close();action(async()=>{const n=await invoke("restore_metadata");say(n===null?"Restauration annulée.":n+" enregistrements restaurés.");});});
+    controls.append(cancel,ok);dialog.append(title,text,controls);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();cancel.focus();
+  });
   const poll=setInterval(()=>{if(!busy&&!document.hidden&&!selected)refresh().catch(()=>{});},5000);
   window.addEventListener("pagehide",()=>{clearInterval(poll);save(true);});
-  refresh().catch(e=>say("Library unavailable: "+String(e)));
+  refresh().catch(e=>say("Bibliothèque indisponible : "+String(e)));
 });

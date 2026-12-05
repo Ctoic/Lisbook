@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as tmp:
             base=f"http://127.0.0.1:{server.server_port}"
             page.goto(base+"/workspace.html")
             page.locator("#offline-enable").click()
-            expect(page.locator("#offline-status")).to_contain_text("Offline application cache ready",timeout=35000)
+            expect(page.locator("#offline-status")).to_contain_text("Cache hors ligne prêt",timeout=35000)
             page.wait_for_function("!!navigator.serviceWorker.controller")
             page.evaluate("""async()=>{localStorage.setItem('update-test','keep');await new Promise((resolve,reject)=>{const r=indexedDB.open('update-test',1);r.onupgradeneeded=()=>r.result.createObjectStore('data');r.onerror=reject;r.onsuccess=()=>{const db=r.result,t=db.transaction('data','readwrite');t.objectStore('data').put('keep','book');t.oncomplete=()=>{db.close();resolve();};t.onerror=reject;};});}""")
             second=context.new_page();second.goto(base+"/index.html")
