@@ -19,7 +19,7 @@ try:
             z.writestr("OPS/one.xhtml","<html><body><h1>First chapter</h1><p>Local <em>knowledge</em>.</p><img src='art.png' alt='Local illustration'/><p id='after'>After illustration: <strong>repeat</strong> repeat. <a href='two.xhtml#target'>Jump inside</a></p><img src='https://invalid.example/remote.png'/><script>throw Error('active content')</script></body></html>")
             z.writestr("OPS/two.xhtml","<html><body><h1>Second chapter</h1><p id='target'>Read offline.</p></body></html>")
             z.writestr("OPS/nav.xhtml","<html><body><nav><ol><li><a href='one.xhtml'>First chapter</a><ol><li><a href='one.xhtml#after'>After illustration</a></li></ol></li><li><a href='two.xhtml#target'>Second chapter</a></li></ol></nav></body></html>")
-            z.writestr("OPS/art.png",base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0ioAAAAASUVORK5CYII="))
+            z.writestr("OPS/art.png",base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGOceN+MAQaYGJAAbg4AU8sBrh5wxh8AAAAASUVORK5CYII="))
         with zipfile.ZipFile(root/"legacy.epub","w",compression=zipfile.ZIP_DEFLATED) as z:
             z.writestr("META-INF/container.xml","<container><rootfile full-path='OPS/book.opf'/></container>")
             z.writestr("OPS/book.opf","<package><manifest><item id='a' href='a.xhtml' media-type='application/xhtml+xml'/><item id='ncx' href='toc.ncx' media-type='application/x-dtbncx+xml'/></manifest><spine toc='ncx'><itemref idref='a'/></spine></package>")
