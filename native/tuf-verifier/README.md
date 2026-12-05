@@ -1,0 +1,5 @@
+# Native TUF interoperability candidate
+
+This Rust core uses tough 0.24.0 to authorize exact top-level target hashes and lengths against a pinned root with a persistent trusted datastore. It does not implement its own TUF cryptography. It is not yet linked into either production app. Local fixture CLI is test-only; never ship a CLI accepting arbitrary trust roots. No network or installer invocation in this component. The native host must stage versioned root history and current timestamp/snapshot/targets through a bounded, fixed-origin transport and use a private serialized persistent state directory. Existing manifest, platform signer, anti-downgrade and final file digest checks remain mandatory.
+
+The dedicated workflow checks interoperability with disposable Python-TUF metadata on Linux and Windows. The dependency resolution is exploratory until its lockfile and audit are committed. Android NDK/JNI packaging and ABI/runtime tests, platform transport and install-path wiring are not completed. Production root, branch and key configuration remain external prerequisites. No TUF conformance or certification claim.

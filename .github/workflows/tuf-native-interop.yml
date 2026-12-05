@@ -1,0 +1,37 @@
+name: Native TUF interoperability
+on:
+  pull_request:
+    paths:
+      - 'native/tuf-verifier/**'
+      - 'scripts/tuf_*.py'
+      - 'requirements-tuf.txt'
+      - '.github/workflows/tuf-native-interop.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  interop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python -m pip install -r requirements-tuf.txt
+      # Evaluation only: generate the resolution on an isolated runner. Review
+      # and commit the lockfile before this component can ship in any client.
+      - run: cargo generate-lockfile --manifest-path native/tuf-verifier/Cargo.toml
+      - run: cargo build --locked --manifest-path native/tuf-verifier/Cargo.toml
+      - if: runner.os == 'Windows'
+        run: python scripts/tuf_native_interop.py native/tuf-verifier/target/debug/lisbook-tuf-verifier.exe
+      - if: runner.os == 'Linux'
+        run: python scripts/tuf_native_interop.py native/tuf-verifier/target/debug/lisbook-tuf-verifier
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tuf-verifier-lock-${{ runner.os }}
+          path: native/tuf-verifier/Cargo.lock
+          if-no-files-found: error
