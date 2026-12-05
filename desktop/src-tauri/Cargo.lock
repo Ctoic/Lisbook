@@ -1865,6 +1865,7 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 name = "lisbook"
 version = "1.0.0-rc.33"
 dependencies = [
+ "ed25519-compact",
  "open",
  "rfd",
  "roxmltree",
@@ -4640,3 +4641,9 @@ dependencies = [
  "log",
  "simd-adler32",
 ]
+
+[[package]]
+name = "ed25519-compact"
+version = "2.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9547879431a90e352a35863a54416d92898a787b9af09e6ae2e09a96bd78be80"

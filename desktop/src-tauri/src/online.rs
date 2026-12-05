@@ -76,7 +76,7 @@ fn release_metadata()->R<Value>{
  serde_json::from_slice(&body).map_err(|_|"Invalid release response".into())
 }
 pub fn stable_release()->R<Value>{
- let current=env!("CARGO_PKG_VERSION");let raw=release_metadata()?;let tag=release_tag(&raw);Ok(json!({"current":current,"latest":tag,"available":tag.is_some_and(|s|newer_stable(s,current)),"installer":windows_asset(&raw).is_some()}))
+ let current=env!("CARGO_PKG_VERSION");let raw=release_metadata()?;let tag=release_tag(&raw);Ok(json!({"current":current,"latest":tag,"available":tag.is_some_and(|s|newer_stable(s,current)),"installer":manifest_key().is_some()&&windows_asset(&raw).is_some()}))
 }
 #[cfg(test)]
 mod update_tests{
@@ -139,6 +139,7 @@ pub fn install_stable()->R<()>{
  if !newer_stable(&a.tag,env!("CARGO_PKG_VERSION")){return Err("No newer stable release".into())}
  let current=std::env::current_exe().map_err(|_|"Installed executable unavailable")?;
  authenticode(&current,None)?;
+ verify_release_manifest(&a)?;
  let bytes=installer_bytes(&a)?;
  let nonce=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|_|"Clock unavailable")?.as_nanos();
  let dir=std::env::temp_dir().join(format!("lisbook-update-{}-{nonce}",std::process::id()));
@@ -161,5 +162,51 @@ mod installer_tests{
   let mut j=json!({"draft":false,"prerelease":false,"tag_name":"v1.0.0","assets":[{"name":WINDOWS_ASSET,"state":"uploaded","size":1024,"digest":format!("sha256:{}","a".repeat(64)),"browser_download_url":url}]});
   assert!(windows_asset(&j).is_some());j["assets"][0]["browser_download_url"]=json!("https://evil.example/update.exe");assert!(windows_asset(&j).is_none());
   assert!(!release_mirror(&Url::parse("https://release-assets.githubusercontent.com.evil.example/a").unwrap()));
+ }
+}
+
+const MANIFEST_KEY_HEX:&str=include_str!("../../../security/update-root.hex");
+fn decode_hex(s:&str)->Option<Vec<u8>>{
+ if s.len()%2!=0||!s.bytes().all(|b|b.is_ascii_hexdigit()){return None}
+ (0..s.len()).step_by(2).map(|i|u8::from_str_radix(&s[i..i+2],16).ok()).collect()
+}
+fn manifest_key()->Option<Vec<u8>>{let k=decode_hex(MANIFEST_KEY_HEX.trim())?;if k.len()!=32||k.iter().all(|b|*b==0){return None}Some(k)}
+fn verify_ed25519(key:&[u8],body:&[u8],sig:&[u8])->R<()>{
+ let pk=ed25519_compact::PublicKey::from_slice(key).map_err(|_|"Invalid release public key")?;
+ let signature=ed25519_compact::Signature::from_slice(sig).map_err(|_|"Invalid manifest signature")?;
+ pk.verify(body,&signature).map_err(|_|"Manifest signature refused".into())
+}
+fn small_release_asset(tag:&str,name:&str,max:usize)->R<Vec<u8>>{
+ if !["release-manifest.json","release-manifest.sig"].contains(&name)||stable_version(tag.strip_prefix('v').unwrap_or("")).is_none(){return Err("Invalid metadata path".into())}
+ let mut url=Url::parse(&format!("{RELEASE_PAGE}/download/{tag}/{name}")).map_err(|_|"Invalid release URL")?;
+ for _ in 0..4{let(code,next,body)=one(&url,max,20,false)?;
+  if (300..400).contains(&code){url=url.join(&next).map_err(|_|"Invalid redirect")?;if !release_mirror(&url){return Err("Unsafe metadata redirect".into())}continue}
+  if code==200&&!body.is_empty(){return Ok(body)}return Err("Release metadata unavailable".into())
+ }Err("Too many metadata redirects".into())
+}
+fn manifest_matches(body:&[u8],a:&WindowsAsset)->R<()>{
+ let m:Value=serde_json::from_slice(body).map_err(|_|"Invalid signed manifest")?;
+ let source=m["source_commit"].as_str().unwrap_or("");
+ let item=&m["assets"][WINDOWS_ASSET];
+ if m["schema"].as_u64()!=Some(1)||m["repository"].as_str()!=Some("YakeDev/Lisbook")||m["channel"].as_str()!=Some("stable")||m["version"].as_str()!=Some(&a.tag[1..])||source.len()!=40||!source.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b))||item["sha256"].as_str()!=Some(a.digest.as_str())||item["size"].as_u64()!=Some(a.size as u64){return Err("Manifest artifact identity mismatch".into())}Ok(())
+}
+fn verify_release_manifest(a:&WindowsAsset)->R<()>{
+ let key=manifest_key().ok_or("Production update key not configured")?;
+ let body=small_release_asset(&a.tag,"release-manifest.json",16384)?;
+ let sig=small_release_asset(&a.tag,"release-manifest.sig",64)?;
+ verify_ed25519(&key,&body,&sig)?;manifest_matches(&body,a)
+}
+#[cfg(test)]
+mod manifest_client_tests{
+ use super::*;
+ #[test]fn rfc8032_vector(){
+  let pk=decode_hex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a").unwrap();
+  let mut sig=decode_hex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b").unwrap();
+  assert!(verify_ed25519(&pk,b"",&sig).is_ok());assert!(verify_ed25519(&pk,b"tampered",&sig).is_err());sig[0]^=1;assert!(verify_ed25519(&pk,b"",&sig).is_err());
+ }
+ #[test]fn artifact_binding(){
+  let a=WindowsAsset{tag:"v1.0.0".into(),url:Url::parse(RELEASE_PAGE).unwrap(),size:100,digest:"a".repeat(64)};
+  let mut m=json!({"schema":1,"repository":"YakeDev/Lisbook","channel":"stable","version":"1.0.0","source_commit":"b".repeat(40),"assets":{(WINDOWS_ASSET):{"sha256":a.digest.clone(),"size":100}}});
+  assert!(manifest_matches(&serde_json::to_vec(&m).unwrap(),&a).is_ok());m["assets"][WINDOWS_ASSET]["size"]=json!(101);assert!(manifest_matches(&serde_json::to_vec(&m).unwrap(),&a).is_err());
  }
 }
