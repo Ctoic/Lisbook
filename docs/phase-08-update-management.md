@@ -28,3 +28,6 @@ Native version/asset/mirror checks; Android rejects missing signing certificates
 
 ## 08.09 Documentation
 See [release acceptance record](release-acceptance.md), [user guide](user-guide.md), [CHANGELOG](../CHANGELOG.md). Previous green revisions do not certify the new update code.
+
+## 08.10 Supply-chain hardening
+Added independent Ed25519 manifest signing/verification at draft and promotion gates, with public key provisioned separately from release assets. Binds repository, channel, stable version, exact source commit, APK/EXE and SBOM/checksum files. Tests generate ephemeral keys and reject tampering, wrong key, version or SHA mismatch. Pinned GitHub attest action generates build provenance and CycloneDX SBOM attestations in each native build job; promotion verifies repository, workflow and exact source digest. Lockfile inventory is conservative, not a complete binary SBOM. Production key is absent and workflows have not yet run. Native updaters do not verify the new manifest, and full TUF (root/targets/snapshot/timestamp roles, expiry, persistent rollback state and key rotation) is not implemented. No SLSA level is claimed. See security/README.md.

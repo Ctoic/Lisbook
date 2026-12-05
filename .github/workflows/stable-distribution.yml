@@ -35,6 +35,11 @@ jobs:
           done
   android:
     needs: gate
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     runs-on: ubuntu-latest
     environment: android-release
     steps:
@@ -83,6 +88,19 @@ jobs:
           grep -F "versionName='$RELEASE_VERSION'" badging.txt
           mkdir -p signed
           cp "$APK" signed/Lisbook-android.apk
+      - name: Inventory Android runtime dependencies
+        run: |
+          gradle -p mobile --no-daemon dependencies --configuration releaseRuntimeClasspath > android-runtime.txt
+          python3 scripts/release_sbom.py android signed/android.sbom.cdx.json --version "$RELEASE_VERSION" --gradle-report android-runtime.txt
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: |
+            signed/Lisbook-android.apk
+            signed/android.sbom.cdx.json
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: signed/Lisbook-android.apk
+          sbom-path: signed/android.sbom.cdx.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: stable-android
@@ -90,6 +108,11 @@ jobs:
           if-no-files-found: error
   windows:
     needs: gate
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     runs-on: windows-latest
     environment: windows-release
     steps:
@@ -140,6 +163,16 @@ jobs:
             Remove-Item $pfx -Force -ErrorAction SilentlyContinue
             if ($cert) { Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -Force -ErrorAction SilentlyContinue }
           }
+      - run: python scripts/release_sbom.py windows signed/windows.sbom.cdx.json --version "$env:RELEASE_VERSION"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: |
+            signed/Lisbook-windows-x64-setup.exe
+            signed/windows.sbom.cdx.json
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: signed/Lisbook-windows-x64-setup.exe
+          sbom-path: signed/windows.sbom.cdx.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: stable-windows
@@ -148,9 +181,10 @@ jobs:
   draft:
     needs: [gate,android,windows]
     runs-on: ubuntu-latest
-    environment: release-publish
+    environment: release-manifest
     permissions:
       contents: write
+      attestations: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -164,6 +198,27 @@ jobs:
           name: stable-windows
           path: signed
       - run: python3 scripts/release_gate.py signed
+      - name: Verify provenance before signing release manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          for asset in signed/Lisbook-android.apk signed/Lisbook-windows-x64-setup.exe; do
+            gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/stable-distribution.yml" --source-digest "$GITHUB_SHA"
+            gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/stable-distribution.yml" --source-digest "$GITHUB_SHA" --predicate-type https://cyclonedx.org/bom
+          done
+      - name: Sign independent Ed25519 manifest
+        env:
+          MANIFEST_KEY_B64: ${{ secrets.LISBOOK_MANIFEST_KEY_BASE64 }}
+        run: |
+          set -eu
+          test -s security/update-root.pem
+          test -n "$MANIFEST_KEY_B64"
+          umask 077
+          key="$(mktemp)"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$MANIFEST_KEY_B64" | base64 --decode > "$key"
+          python3 scripts/release_manifest.py sign signed "$RELEASE_VERSION" "$GITHUB_SHA" --public-key security/update-root.pem --private-key "$key"
       - name: Create draft only
         env:
           GH_TOKEN: ${{ github.token }}
@@ -172,5 +227,5 @@ jobs:
           tag="v$RELEASE_VERSION"
           if gh release view "$tag" >/dev/null 2>&1; then echo 'Release already exists; refusing replacement'; exit 1; fi
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then echo 'Tag already exists'; exit 1; fi
-          gh release create "$tag" signed/Lisbook-android.apk signed/Lisbook-windows-x64-setup.exe signed/SHA256SUMS.txt --draft --target "$GITHUB_SHA" --title "Lisbook $tag" --notes "Signed candidate from $GITHUB_SHA. Physical upgrade acceptance required before publication."
+          gh release create "$tag" signed/Lisbook-android.apk signed/Lisbook-windows-x64-setup.exe signed/SHA256SUMS.txt signed/android.sbom.cdx.json signed/windows.sbom.cdx.json signed/release-manifest.json signed/release-manifest.sig --draft --target "$GITHUB_SHA" --title "Lisbook $tag" --notes "Signed candidate from $GITHUB_SHA. Physical upgrade acceptance required before publication."
           gh release view "$tag" --json isDraft,targetCommitish,assets

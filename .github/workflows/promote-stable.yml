@@ -22,6 +22,7 @@ jobs:
     environment: release-publish
     permissions:
       contents: write
+      attestations: read
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE_VERSION: ${{ inputs.version }}
@@ -41,4 +42,9 @@ jobs:
           cp signed/SHA256SUMS.txt "$RUNNER_TEMP/expected-checksums"
           python3 scripts/release_gate.py signed
           cmp signed/SHA256SUMS.txt "$RUNNER_TEMP/expected-checksums"
+          python3 scripts/release_manifest.py verify signed "$RELEASE_VERSION" "$GITHUB_SHA" --public-key security/update-root.pem
+          for asset in signed/Lisbook-android.apk signed/Lisbook-windows-x64-setup.exe; do
+            gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/stable-distribution.yml" --source-digest "$GITHUB_SHA"
+            gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/stable-distribution.yml" --source-digest "$GITHUB_SHA" --predicate-type https://cyclonedx.org/bom
+          done
           gh release edit "$tag" --draft=false --latest

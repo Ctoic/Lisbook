@@ -1,0 +1,23 @@
+"""Ephemeral test keys only. Never use test keys to sign a real release."""
+import tempfile, unittest, subprocess
+from pathlib import Path
+from release_manifest import ASSETS,sign,verify
+class ManifestTest(unittest.TestCase):
+    def test_tampering_and_wrong_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d=Path(tmp);private=d/"private.pem";public=d/"public.pem";other=d/"other.pem"
+            subprocess.run(["openssl","genpkey","-algorithm","ED25519","-out",str(private)],check=True)
+            subprocess.run(["openssl","pkey","-in",str(private),"-pubout","-out",str(public)],check=True)
+            subprocess.run(["openssl","genpkey","-algorithm","ED25519","-out",str(d/"other-private.pem")],check=True)
+            subprocess.run(["openssl","pkey","-in",str(d/"other-private.pem"),"-pubout","-out",str(other)],check=True)
+            for name in ASSETS:(d/name).write_bytes(name.encode())
+            sha="a"*40;sign(d,"1.0.0",sha,public,private);verify(d,"1.0.0",sha,public)
+            with self.assertRaises(ValueError):verify(d,"1.0.1",sha,public)
+            with self.assertRaises(ValueError):verify(d,"1.0.0","b"*40,public)
+            with self.assertRaises(subprocess.CalledProcessError):verify(d,"1.0.0",sha,other)
+            (d/ASSETS[0]).write_bytes(b"modified")
+            with self.assertRaises(ValueError):verify(d,"1.0.0",sha,public)
+            (d/ASSETS[0]).write_bytes(ASSETS[0].encode())
+            sig=d/"release-manifest.sig";s=sig.read_bytes();sig.write_bytes(bytes([s[0]^1])+s[1:])
+            with self.assertRaises(subprocess.CalledProcessError):verify(d,"1.0.0",sha,public)
+if __name__=="__main__":unittest.main()

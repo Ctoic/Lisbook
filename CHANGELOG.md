@@ -4,6 +4,11 @@ Changes are recorded by release candidate; entries describe implemented code, no
 
 ## Unreleased — stabilization of 1.0.0-rc.33
 
+### Added — Supply-chain hardening
+- Independent Ed25519 release manifest and negative tests; production root key must be provisioned.
+- Per-platform CycloneDX dependency inventories and pinned build/SBOM attestations; verify source and workflow identity before draft and promotion.
+- Full TUF and client-side manifest verification remain pending.
+
 ### Added — Phase 08 update implementation
 - Native explicit verified APK/NSIS updates: fixed GitHub asset URL, SHA-256, size, stable version and installed signing identity; system installer consent on Android.
 - Web waiting worker, explicit activation and multi-tab guard; real Chromium migration regression.
