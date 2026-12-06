@@ -39,6 +39,7 @@ class Audit(HTMLParser):
 # Virtual WebView origin, XML namespaces and recognized EPUB declarations.
 non_network_urls = {
     "reader.js": {"https://appassets.androidplatform.net"},
+    "library-store.js": {"https://appassets.androidplatform.net"},  # Android virtual origin only; no external request.
     "lisbook-icons.js": {"http://www.w3.org/2000/svg"},
     "web-reader.js": {
         "http://www.w3.org/1999/xhtml",
