@@ -294,6 +294,7 @@
     <string name="l10n_web_copy_documents" formatted="false">"Documents"</string>
     <string name="l10n_web_copy_english" formatted="false">"Anglais"</string>
     <string name="l10n_web_copy_explore_catalogue" formatted="false">"Explorer le catalogue"</string>
+    <string name="l10n_web_copy_external_app" formatted="false">"Ouvrir avec une autre application"</string>
     <string name="l10n_web_copy_favorite" formatted="false">"Favori"</string>
     <string name="l10n_web_copy_forward" formatted="false">"Avancer de 30 secondes"</string>
     <string name="l10n_web_copy_genre" formatted="false">"Genre"</string>
@@ -331,10 +332,15 @@
     <string name="l10n_web_library_options" formatted="false">"Options : {title}"</string>
     <string name="l10n_web_library_read" formatted="false">"Lire"</string>
     <string name="l10n_web_library_unfavorite" formatted="false">"Retirer des favoris"</string>
+    <string name="l10n_web_player_buffering" formatted="false">"Mise en mémoire tampon"</string>
+    <string name="l10n_web_player_ended" formatted="false">"Terminé"</string>
     <string name="l10n_web_player_paused" formatted="false">"En pause"</string>
+    <string name="l10n_web_player_playing" formatted="false">"Lecture"</string>
     <string name="l10n_web_reader_back_previous" formatted="false">"Retour à l’écran précédent"</string>
     <string name="l10n_web_storage_available" formatted="false">"Disponible"</string>
+    <string name="l10n_web_storage_codec_error" formatted="false">"Fichier indisponible ou codec non pris en charge."</string>
     <string name="l10n_web_storage_linked" formatted="false">"Dossier lié"</string>
+    <string name="l10n_web_storage_ready" formatted="false">"Prêt. Appuyez sur Lecture."</string>
     <string name="l10n_web_storage_unavailable" formatted="false">"Indisponible"</string>
     <string name="l10n_web_updates_beta" formatted="false">"Bêta"</string>
     <string name="l10n_web_updates_checking_beta" formatted="false">"Recherche de versions bêta et stables…"</string>
