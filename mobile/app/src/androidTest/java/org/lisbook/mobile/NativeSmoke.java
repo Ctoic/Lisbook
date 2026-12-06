@@ -162,6 +162,11 @@ public final class NativeSmoke extends Instrumentation {
                 picker.getDrawingRect(bounds);
                 scroll.offsetDescendantRectToMyCoords(picker,bounds);
                 scroll.scrollTo(0,Math.max(0,bounds.top-ui.dp(120)));
+                android.graphics.Rect visible=new android.graphics.Rect();
+                require(picker.getGlobalVisibleRect(visible)&&visible.height()==picker.getHeight(),"channel picker fully visible");
+                matches.clear();
+                root.findViewsWithText(matches,"Vérifier les mises à jour",android.view.View.FIND_VIEWS_WITH_TEXT);
+                require(!matches.isEmpty()&&matches.get(0).getGlobalVisibleRect(visible)&&visible.height()==matches.get(0).getHeight(),"check button fully visible");
             });
             waitForIdleSync();
             capture(c,settings,"mobile-settings");
