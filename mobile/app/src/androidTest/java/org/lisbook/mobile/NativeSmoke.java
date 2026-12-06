@@ -396,7 +396,15 @@ public final class NativeSmoke extends Instrumentation {
     }
     @Override public void onStart(){
         Bundle result=new Bundle();Context c=getTargetContext();AtomicReference<Intent> latest=new AtomicReference<>();
-        BroadcastReceiver receiver=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){latest.set(i);}};
+        java.util.List<String> offlinePlayback=java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        BroadcastReceiver receiver=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){
+            latest.set(i);
+            if("124".equals(i.getStringExtra("book_id"))&&offlinePlayback.size()<25){
+                offlinePlayback.add(i.getStringExtra("state")+" chapter "+i.getStringExtra("chapter_number")
+                    +" at "+i.getIntExtra("position",0)+"/"+i.getIntExtra("duration",0)+" ms"
+                    +" error="+i.getStringExtra("error"));
+            }
+        }};
         Activity activity=null;boolean registered=false;
         try{
             {byte[] pk=UpdateCheck.unhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"),sig=UpdateCheck.unhex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b");require(UpdateCheck.verifyEd25519(pk,new byte[0],sig),"RFC8032 Ed25519 vector");require(!UpdateCheck.verifyEd25519(pk,new byte[]{1},sig),"reject modified manifest");}
@@ -606,7 +614,9 @@ public final class NativeSmoke extends Instrumentation {
             }
             runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(downloads.uri("124","1")).putExtra("offline_only",true)));
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"124".equals(latest.get().getStringExtra("book_id"))&&"1".equals(latest.get().getStringExtra("chapter_number"))&&latest.get().getBooleanExtra("offline_only",false),"offline-only chapter one");
-            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"124".equals(latest.get().getStringExtra("book_id"))&&"2".equals(latest.get().getStringExtra("chapter_number"))&&latest.get().getBooleanExtra("offline_only",false),"offline-only automatic next chapter without a provider queue");
+            try{
+                waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"124".equals(latest.get().getStringExtra("book_id"))&&"2".equals(latest.get().getStringExtra("chapter_number"))&&latest.get().getBooleanExtra("offline_only",false),"offline-only automatic next chapter without a provider queue");
+            }catch(AssertionError failure){throw new AssertionError(failure.getMessage()+"; states: "+offlinePlayback,failure);}
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.STOP)));
             waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"offline-only queue stop");
             downloads.remove("124","2");
