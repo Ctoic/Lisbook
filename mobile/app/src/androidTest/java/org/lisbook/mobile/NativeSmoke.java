@@ -221,6 +221,50 @@ public final class NativeSmoke extends Instrumentation {
         runOnMainSync(()->found.set(contains(activity.getWindow().getDecorView(),expected)));
         return found.get();
     }
+    private void reviewEbookSearch(Context context)throws Exception{
+        EbookActivity catalogue=(EbookActivity)startActivitySync(new Intent(context,EbookActivity.class)
+            .putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try{
+            java.util.concurrent.atomic.AtomicBoolean failSecondPage=new java.util.concurrent.atomic.AtomicBoolean(true);
+            runOnMainSync(()->catalogue.setSearchLoaderForTest((archive,query,language,page)->{
+                if(page==2&&failSecondPage.getAndSet(false))throw new IOException("Synthetic catalogue interruption");
+                String title=page==1?"Document du premier résultat":"Document du second résultat";
+                return new EbookCatalog.Page(java.util.Collections.singletonList(new EbookCatalog.Entry(String.valueOf(page),title,"Autrice de test")),page==1);
+            }));
+            tapText(catalogue,"Rechercher");
+            waitFor(()->hasText(catalogue,"1 livre · page 1"),"initial ebook catalogue results");
+            tapText(catalogue,"Suivant");
+            waitFor(()->hasText(catalogue,"Les résultats précédents restent affichés."),"ebook catalogue interruption");
+            visibleText(catalogue,"Document du premier résultat");
+            tapText(catalogue,"Réessayer");
+            waitFor(()->hasText(catalogue,"1 livre · page 2"),"ebook catalogue retries the requested page");
+            visibleText(catalogue,"Document du second résultat");
+            tapText(catalogue,"Précédent");
+            waitFor(()->hasText(catalogue,"1 livre · page 1"),"ebook catalogue returns to the previous page");
+        }finally{runOnMainSync(catalogue::finish);waitForIdleSync();}
+    }
+    private void reviewOfflineBook(Context context)throws Exception{
+        Activity downloads=startActivitySync(new Intent(context,DownloadsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        Activity selectedBook=null;
+        ActivityMonitor monitor=addMonitor(LibraryActivity.class.getName(),null,false);
+        try{
+            waitFor(()->hasText(downloads,"Chapitres hors ligne : Fixture book 124"),"downloaded books are listed");
+            tapDescription(downloads,"Chapitres hors ligne : Fixture book 124");
+            selectedBook=waitForMonitorWithTimeout(monitor,8000);
+            require(selectedBook!=null,"the selected downloaded book opens");
+            Activity book=selectedBook;
+            waitFor(()->hasText(book,"Écouter hors ligne : Chapter one"),"the downloaded chapter is available");
+            visibleText(book,"Fixture book 124");
+            require(!hasText(book,"Offline regression book"),"only the selected downloaded book is displayed");
+            tapDescription(book,"Retour à l’écran précédent");
+            waitFor(()->hasWindowFocus(downloads),"closing the downloaded book returns to the downloads list");
+        }finally{
+            removeMonitor(monitor);
+            if(selectedBook!=null)runOnMainSync(selectedBook::finish);
+            runOnMainSync(downloads::finish);
+            waitForIdleSync();
+        }
+    }
     private void reviewCatalogueScroll(DiscoverActivity discover,java.util.List<LibriVox.Book> cached)throws Exception{
         java.util.List<LibriVox.Book> first=new java.util.ArrayList<>(cached);
         for(int n=first.size();n<LibriVox.PAGE;n++){
@@ -438,6 +482,8 @@ public final class NativeSmoke extends Instrumentation {
             capture(c,discover,"mobile-discover");
             reviewCatalogueScroll(discover,catalogue);
             runOnMainSync(discover::finish);waitForIdleSync();Thread.sleep(400);
+            reviewEbookSearch(c);
+            reviewOfflineBook(c);
             Activity saved=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("offline",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(saved,"Offline regression book");runOnMainSync(saved::finish);waitForIdleSync();
             Activity fav=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("favorites",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(fav,"Offline regression book");runOnMainSync(fav::finish);waitForIdleSync();
             reviewLibraryScroll(c,downloads);

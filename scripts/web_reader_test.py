@@ -320,8 +320,13 @@ try:
         expect(tp.locator("#chapter-title")).to_have_text("Long section")
         expect(tp.locator("#reader-horizontal")).to_be_visible()
         assert tp.locator("#chapter-text").evaluate("(e)=>e.scrollWidth>e.clientWidth*2")
+        progress=tp.locator("#reader-progress")
+        expect(progress).to_have_attribute("aria-label","Progression estimée dans le livre")
+        first_percent=int(progress.get_attribute("value"))
+        assert 0<first_percent<50
         tp.locator("#reader-horizontal-next").click()
         expect(tp.locator("#reader-horizontal-status")).to_contain_text("Page 2")
+        assert int(progress.get_attribute("value"))>first_percent
         expect(tp.locator("#chapter-title")).to_have_text("Long section")
         tp.locator("#reader-horizontal-prev").click()
         expect(tp.locator("#reader-horizontal-status")).to_contain_text("Page 1")
