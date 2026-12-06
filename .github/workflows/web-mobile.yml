@@ -193,6 +193,8 @@ jobs:
             python3 -c 'import pathlib; assert pathlib.Path("mobile-ui-review/mobile-library.png").read_bytes().startswith(bytes([137,80,78,71]))'
             adb exec-out run-as org.lisbook.mobile cat cache/mobile-discover.png > mobile-ui-review/mobile-discover.png
             python3 -c 'import pathlib; assert pathlib.Path("mobile-ui-review/mobile-discover.png").read_bytes().startswith(bytes([137,80,78,71]))'
+            adb exec-out run-as org.lisbook.mobile cat cache/mobile-audio-detail.png > mobile-ui-review/mobile-audio-detail.png
+            python3 -c 'import pathlib; assert pathlib.Path("mobile-ui-review/mobile-audio-detail.png").read_bytes().startswith(bytes([137,80,78,71]))'
             adb exec-out run-as org.lisbook.mobile cat cache/mobile-reading.png > mobile-ui-review/mobile-reading.png
             python3 -c 'import pathlib; assert pathlib.Path("mobile-ui-review/mobile-reading.png").read_bytes().startswith(bytes([137,80,78,71]))'
             adb exec-out run-as org.lisbook.mobile cat cache/mobile-epub.png > mobile-ui-review/mobile-epub.png

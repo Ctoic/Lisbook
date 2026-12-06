@@ -32,14 +32,15 @@ public final class DiscoverActivity extends Activity {
     private ListView catalogueList;
     private BookRows bookRows;
     private ScrollView scroll;
-    private LinearLayout catalogueHeader,detailHeader,detailBody,detailPage,results;
+    private LinearLayout catalogueHeader,detailHeader,detailFeedback,detailBody,detailPage,results;
     private int chapterPage,detailGeneration;
     private int cataloguePosition=-1,catalogueTop;
     private TextView status,catalogueStatus;
     private ProgressBar loading,catalogueLoading;
     private EditText search;
     private MobileUi.Choice field,language;
-    private Button go,loadMore,stop;
+    private Button go,loadMore;
+    private View stop;
     private boolean busy,detailMode,savedMode,downloading,active;
     private volatile boolean destroyed;
     private boolean catalogueNetwork,catalogueStarted,pageLoading,pageFailed;
@@ -134,7 +135,7 @@ public final class DiscoverActivity extends Activity {
             ()->startActivity(new Intent(this,DownloadsActivity.class))));
         headers.addView(catalogueHeader);
         detailHeader=ui.screenHeader("Livre audio");
-        Button back=ui.backAction("Retour au catalogue",this::returnToCatalogue);
+        Button back=ui.plainBackAction("Retour au catalogue",this::returnToCatalogue);
         if(ui.contentWidth()>=450)back.setText("Retour au catalogue");
         LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(-2,-2);
         backParams.setMarginEnd(ui.dp(8));
@@ -157,15 +158,20 @@ public final class DiscoverActivity extends Activity {
         detailPage.setVisibility(View.GONE);
         shell.addView(detailPage,new LinearLayout.LayoutParams(-1,0,1));
 
+        detailFeedback=ui.row();
+        detailFeedback.setVisibility(View.GONE);
         status=ui.text("",13,MobileUi.MUTED,false);
-        ui.add(detailBody,status,0);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        detailFeedback.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         loading=spinner("Chargement des chapitres");
-        addSpinner(detailBody,loading);
-        stop=ui.button("Annuler le téléchargement",false,()->cancel.set(true));
+        loading.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        detailFeedback.addView(loading,new LinearLayout.LayoutParams(ui.dp(22),ui.dp(22)));
+        stop=ui.plainIconAction("close","Annuler le téléchargement",false,()->cancel.set(true));
         stop.setVisibility(View.GONE);
-        ui.add(detailBody,stop,6);
+        ui.action(detailFeedback,stop,4);
+        ui.add(headers,detailFeedback,4);
         results=ui.column();
-        ui.add(detailBody,results,12);
+        ui.add(detailBody,results,0);
 
         mini=ui.new MiniPlayer(this::control);
         shell.addView(mini);
@@ -465,6 +471,7 @@ public final class DiscoverActivity extends Activity {
         savedMode=false;
         detailPage.setVisibility(View.GONE);
         detailHeader.setVisibility(View.GONE);
+        detailFeedback.setVisibility(View.GONE);
         scroll.setVisibility(View.GONE);
         catalogueHeader.setVisibility(View.VISIBLE);
         catalogueList.setVisibility(View.VISIBLE);
@@ -539,14 +546,29 @@ public final class DiscoverActivity extends Activity {
 
     private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception ignored){}}
     private void play(String book,String chapter,String title){
-        try{startForegroundService(new Intent(this,AudioService.class).setAction(AudioService.OPEN).setData(store.uri(book,chapter)).putExtra("title",title));status.setText("Lecture hors ligne");startActivity(new Intent(this,PlayerActivity.class));}
-        catch(Exception e){status.setText("Lecture indisponible");}
+        try{startForegroundService(new Intent(this,AudioService.class).setAction(AudioService.OPEN).setData(store.uri(book,chapter)).putExtra("title",title));setDetailStatus("Lecture hors ligne");startActivity(new Intent(this,PlayerActivity.class));}
+        catch(Exception e){setDetailStatus("Lecture indisponible");}
     }
 
     private void setBusy(boolean value){
         busy=value;
         loading.setVisibility(value?View.VISIBLE:View.GONE);
         go.setEnabled(!value);
+        updateDetailFeedback();
+    }
+
+    private void setDetailStatus(String message){
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        status.setText(message);
+        updateDetailFeedback();
+    }
+
+    private void updateDetailFeedback(){
+        boolean hasMessage=status.length()>0;
+        status.setVisibility(hasMessage?View.VISIBLE:View.GONE);
+        boolean show=detailHeader.getVisibility()==View.VISIBLE
+            &&(hasMessage||busy||stop.getVisibility()==View.VISIBLE);
+        detailFeedback.setVisibility(show?View.VISIBLE:View.GONE);
     }
 
     private boolean currentDetail(int generation){
@@ -573,7 +595,7 @@ public final class DiscoverActivity extends Activity {
         results.removeAllViews();
         scroll.scrollTo(0,0);
         setBusy(true);
-        status.setText("Chargement des chapitres…");
+        setDetailStatus("Chargement des chapitres…");
         int generation=++detailGeneration;
         DetailLoader loader=detailLoader;
         detailRequest=worker.submit(()->{
@@ -589,7 +611,7 @@ public final class DiscoverActivity extends Activity {
                 runOnUiThread(()->{
                     if(!currentDetail(generation))return;
                     setBusy(false);
-                    status.setText("Impossible de charger les chapitres.");
+                    setDetailStatus("Impossible de charger les chapitres.");
                     ui.add(results,ui.button("Réessayer",true,()->openBook(id)),8);
                 });
             }
@@ -618,13 +640,8 @@ public final class DiscoverActivity extends Activity {
         }
         LinearLayout target=split?detailPage:detailBody;
         if(results.getParent()!=target){
-            for(View view:new View[]{status,loading,stop,results})((ViewGroup)view.getParent()).removeView(view);
-            target.addView(status,new LinearLayout.LayoutParams(-1,-2));
-            addSpinner(target,loading);
-            ui.add(target,stop,6);
-            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,split?0:-2,split?1:0);
-            params.topMargin=ui.dp(12);
-            target.addView(results,params);
+            ((ViewGroup)results.getParent()).removeView(results);
+            target.addView(results,new LinearLayout.LayoutParams(-1,split?0:-2,split?1:0));
         }
         catalogueList.setVisibility(View.GONE);
         catalogueHeader.setVisibility(View.GONE);
@@ -634,37 +651,156 @@ public final class DiscoverActivity extends Activity {
     }
     private void renderChapters(LibriVox.Book book,List<LibriVox.Chapter> chapters){
         ChapterQueue.remember(book.id,chapters);
-        boolean split=ui.rail()&&ui.contentWidth()>=600&&!chapters.isEmpty();useDetailPane(split);
-        detailMode=true;results.removeAllViews();
-        LinearLayout detail=split?ui.row():ui.column();detail.setGravity(Gravity.TOP);LinearLayout summary=ui.column(),tracks=ui.column();if(split){
-            ScrollView summaryScroll=new ScrollView(this),trackScroll=new ScrollView(this);summaryScroll.setFillViewport(true);trackScroll.setFillViewport(true);summaryScroll.setVerticalScrollBarEnabled(false);
-            summaryScroll.addView(summary,new ScrollView.LayoutParams(-1,-2));trackScroll.addView(tracks,new ScrollView.LayoutParams(-1,-2));
-            detail.addView(summaryScroll,new LinearLayout.LayoutParams(ui.dp(ui.contentWidth()>=800?280:220),-1));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.leftMargin=ui.dp(16);detail.addView(trackScroll,lp);
-            LinearLayout.LayoutParams area=new LinearLayout.LayoutParams(-1,0,1);area.topMargin=ui.dp(8);results.addView(detail,area);
-        }else{detail.addView(summary,new LinearLayout.LayoutParams(-1,-2));ui.add(detail,tracks,16);ui.add(results,detail,14);}LinearLayout header=split?ui.column():ui.row();header.setGravity(split?Gravity.CENTER_HORIZONTAL:Gravity.TOP);header.setBackground(new EditorialUi(this,ui).gradient());ui.pad(header,12,12,12,12);header.addView(editorial.cover(book.title,"audio",book.id,book.cover,catalogueNetwork),new LinearLayout.LayoutParams(ui.dp(split?164:124),ui.dp(split?164:124)));LinearLayout meta=ui.column();ui.pad(meta,split?0:14,split?12:4,0,4);TextView bookTitle=ui.heading(book.title,21);meta.addView(bookTitle);ui.add(meta,ui.text(book.author,13,MobileUi.MUTED,false),8);ui.add(meta,ui.text(book.language+" · "+book.duration,12,MobileUi.MUTED,false),6);header.addView(meta,split?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,1));summary.addView(header);status.setText("");ui.add(tracks,ui.heading(chapters.size()+" chapitres",20),split?0:4);
+        boolean split=ui.rail()&&ui.contentWidth()>=600&&!chapters.isEmpty();
+        useDetailPane(split);
+        detailMode=true;
+        results.removeAllViews();
+        setDetailStatus("");
+
+        LinearLayout detail=split?ui.row():ui.column();
+        detail.setGravity(Gravity.TOP);
+        LinearLayout summary=ui.column(),tracks=ui.column();
+        if(split){
+            ScrollView summaryScroll=new ScrollView(this),trackScroll=new ScrollView(this);
+            summaryScroll.setFillViewport(true);
+            trackScroll.setFillViewport(true);
+            summaryScroll.setVerticalScrollBarEnabled(false);
+            summaryScroll.addView(summary,new ScrollView.LayoutParams(-1,-2));
+            trackScroll.addView(tracks,new ScrollView.LayoutParams(-1,-2));
+            detail.addView(summaryScroll,new LinearLayout.LayoutParams(ui.dp(ui.contentWidth()>=800?280:220),-1));
+            LinearLayout.LayoutParams trackParams=new LinearLayout.LayoutParams(0,-1,1);
+            trackParams.setMarginStart(ui.dp(24));
+            detail.addView(trackScroll,trackParams);
+            results.addView(detail,new LinearLayout.LayoutParams(-1,0,1));
+        }else{
+            detail.addView(summary,new LinearLayout.LayoutParams(-1,-2));
+            ui.add(detail,tracks,24);
+            ui.add(results,detail,8);
+        }
+        addBookSummary(summary,book,split);
         if(chapters.isEmpty()){
-            ui.add(results,ui.heading("Aucun chapitre disponible",18),16);
-            ui.add(results,ui.button("Masquer ce livre des résultats",false,()->{
+            ui.add(tracks,ui.heading("Aucun chapitre disponible",18),0);
+            ui.add(tracks,ui.button("Masquer ce livre des résultats",false,()->{
                 catalogue.hide(book.id);
                 new ReadingState(this).hideCatalogue(book.id);
                 returnToCatalogue();
-            }),12);
+            }),8);
             return;
         }
-        LinearLayout actions=split?ui.column():ui.row();Button listen=ui.button("Écouter",true,()->{LibriVox.Chapter first=chapters.get(0);if(store.saved(first.book,first.number))play(first.book,first.number,first.bookTitle+" · "+first.title);else stream(first);});View saveNext=ui.iconAction("download","Télécharger le prochain chapitre manquant",false,()->{for(LibriVox.Chapter c:chapters)if(!store.saved(c.book,c.number)){confirm(c,()->renderChapters(book,chapters));return;}status.setText("Tous les chapitres sont enregistrés.");});actions.setOrientation(LinearLayout.HORIZONTAL);ui.weight(actions,listen,0);ui.action(actions,saveNext,8);ui.add(summary,actions,12);
-        for(LibriVox.Chapter c:chapters.subList(Math.min(chapterPage*12,chapters.size()),Math.min((chapterPage+1)*12,chapters.size()))){
-            LinearLayout row=ui.row();ui.pad(row,10,10,10,10);row.setBackground(ui.shape(MobileUi.SURFACE,14,MobileUi.LINE));row.addView(ui.tileIcon("audio",MobileUi.ACCENT,36));LinearLayout info=ui.column();ui.pad(info,10,0,8,0);TextView title=ui.heading(c.number+". "+c.title.replaceFirst("^[0-9]+[_. -]+","").replace('_',' '),14);title.setMaxLines(3);info.addView(title);boolean saved=store.saved(c.book,c.number);ui.add(info,ui.text(saved?"Hors ligne":"MP3",11,MobileUi.MUTED,false),4);row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
-            row.addView(ui.iconAction("play",(saved?"Écouter hors ligne ":"Écouter en ligne ")+c.title,saved,()->{if(saved)play(c.book,c.number,c.bookTitle+" · "+c.title);else stream(c);}));
-            if(!saved){View download=ui.iconAction("download","Télécharger "+c.title,false,()->confirm(c,()->renderChapters(book,chapters)));LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)download.getLayoutParams();lp.leftMargin=ui.dp(6);row.addView(download,lp);}
-            ui.add(tracks,row,8);
+
+        LinearLayout actions=ui.row();
+        Button listen=catalogueAction("Écouter","play",true,()->playChapter(chapters.get(0)));
+        ui.weight(actions,listen,0);
+        Runnable refresh=()->renderChapters(book,chapters);
+        View downloadNext=ui.plainIconAction("download","Télécharger le prochain chapitre manquant",false,()->{
+            for(LibriVox.Chapter chapter:chapters){
+                if(!store.saved(chapter.book,chapter.number)){
+                    confirm(chapter,refresh);
+                    return;
+                }
+            }
+            setDetailStatus("Tous les chapitres sont enregistrés.");
+        });
+        ui.action(actions,downloadNext,8);
+        ui.add(summary,actions,16);
+
+        int total=chapters.size();
+        TextView heading=ui.heading(total==1?"1 chapitre":total+" chapitres",20);
+        if(Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
+        ui.add(tracks,heading,0);
+        int start=chapterPage*12;
+        int end=Math.min(start+12,total);
+        for(int index=start;index<end;index++){
+            View separator=new View(this);
+            separator.setBackgroundColor(MobileUi.LINE);
+            LinearLayout.LayoutParams rule=new LinearLayout.LayoutParams(-1,ui.dp(1));
+            if(index==start)rule.topMargin=ui.dp(8);
+            tracks.addView(separator,rule);
+            ui.add(tracks,chapterRow(chapters.get(index),refresh),0);
         }
-        if(chapters.size()>12){LinearLayout pages=ui.row();View back=ui.iconAction("previous","Chapitres précédents",false,()->{chapterPage--;renderChapters(book,chapters);scroll.smoothScrollTo(0,0);});back.setEnabled(chapterPage>0);View more=ui.iconAction("next","Autres chapitres",false,()->{chapterPage++;renderChapters(book,chapters);scroll.smoothScrollTo(0,0);});more.setEnabled((chapterPage+1)*12<chapters.size());ui.action(pages,back,0);TextView number=ui.text((chapterPage+1)+" / "+((chapters.size()+11)/12),13,MobileUi.MUTED,false);number.setGravity(Gravity.CENTER);pages.addView(number,new LinearLayout.LayoutParams(0,-2,1));ui.action(pages,more,0);ui.add(tracks,pages,12);}
+        if(total>12){
+            LinearLayout pages=ui.row();
+            View previous=ui.plainIconAction("previous","Chapitres précédents",false,()->{
+                chapterPage--;
+                renderChapters(book,chapters);
+            });
+            previous.setEnabled(chapterPage>0);
+            if(!previous.isEnabled())previous.setAlpha(.35f);
+            ui.action(pages,previous,0);
+            TextView number=ui.text((chapterPage+1)+" / "+((total+11)/12),13,MobileUi.MUTED,false);
+            number.setGravity(Gravity.CENTER);
+            pages.addView(number,new LinearLayout.LayoutParams(0,-2,1));
+            View next=ui.plainIconAction("next","Autres chapitres",false,()->{
+                chapterPage++;
+                renderChapters(book,chapters);
+            });
+            next.setEnabled(end<total);
+            if(!next.isEnabled())next.setAlpha(.35f);
+            ui.action(pages,next,0);
+            ui.add(tracks,pages,8);
+        }
         scroll.smoothScrollTo(0,0);
     }
+
+    private void addBookSummary(LinearLayout summary,LibriVox.Book book,boolean split){
+        LinearLayout header=split?ui.column():ui.row();
+        header.setGravity(split?Gravity.CENTER_HORIZONTAL:Gravity.TOP);
+        FrameLayout cover=editorial.cover(book.title,"audio",book.id,book.cover,catalogueNetwork);
+        cover.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        header.addView(cover,new LinearLayout.LayoutParams(ui.dp(split?156:100),ui.dp(split?184:122)));
+
+        LinearLayout meta=ui.column();
+        ui.pad(meta,split?0:14,split?12:4,0,0);
+        TextView title=ui.heading(book.title,23);
+        if(Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
+        ui.add(meta,title,0);
+        if(!book.author.isEmpty())ui.add(meta,ui.text(book.author,14,MobileUi.MUTED,false),5);
+        String languageAndDuration=book.duration.isEmpty()?book.language:book.language+" · "+book.duration;
+        ui.add(meta,ui.text(languageAndDuration,12,MobileUi.MUTED,false),6);
+        header.addView(meta,split?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,1));
+        summary.addView(header);
+    }
+
+    private LinearLayout chapterRow(LibriVox.Chapter chapter,Runnable refresh){
+        boolean saved=store.saved(chapter.book,chapter.number);
+        LinearLayout row=ui.row();
+        row.setMinimumHeight(ui.dp(56));
+        TextView number=ui.text(chapter.number,13,MobileUi.MUTED,true);
+        number.setMinWidth(ui.dp(30));
+        row.addView(number,new LinearLayout.LayoutParams(-2,-2));
+
+        LinearLayout info=ui.column();
+        ui.pad(info,4,8,8,8);
+        String label=chapter.title.replaceFirst("^[0-9]+[_. -]+","").replace('_',' ').trim();
+        TextView title=ui.heading(label.isEmpty()?chapter.title:label,14);
+        title.setMaxLines(3);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        ui.add(info,title,0);
+        if(saved)ui.add(info,ui.text("Hors ligne",11,MobileUi.ACCENT,false),3);
+        row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+
+        String playLabel=(saved?"Écouter hors ligne ":"Écouter en ligne ")+chapter.title;
+        ui.action(row,ui.plainIconAction("play",playLabel,saved,()->playChapter(chapter)),0);
+        if(saved){
+            row.addView(new View(this),new LinearLayout.LayoutParams(ui.dp(52),ui.dp(48)));
+        }else{
+            ui.action(row,ui.plainIconAction("download","Télécharger "+chapter.title,false,
+                ()->confirm(chapter,refresh)),4);
+        }
+        return row;
+    }
+
+    private void playChapter(LibriVox.Chapter chapter){
+        if(busy)return;
+        if(store.saved(chapter.book,chapter.number)){
+            play(chapter.book,chapter.number,chapter.bookTitle+" · "+chapter.title);
+        }else stream(chapter);
+    }
+
     private void stream(LibriVox.Chapter c){
         if(busy)return;
         setBusy(true);
-        status.setText("Connexion au serveur audio…");
+        setDetailStatus("Connexion au serveur audio…");
         int generation=detailGeneration;
         detailRequest=worker.submit(()->{
             try{
@@ -676,15 +812,15 @@ public final class DiscoverActivity extends Activity {
                         startForegroundService(new Intent(this,AudioService.class).setAction(AudioService.OPEN)
                             .setData(Uri.parse(url)).putExtra("title",c.bookTitle+" · "+c.title)
                             .putExtra("book_id",c.book).putExtra("chapter_number",c.number).putExtra("cover_url",c.cover));
-                        status.setText("Lecture en ligne");
+                        setDetailStatus("Lecture en ligne");
                         startActivity(new Intent(this,PlayerActivity.class));
-                    }catch(Exception e){status.setText("Lecture en ligne indisponible");}
+                    }catch(Exception e){setDetailStatus("Lecture en ligne indisponible");}
                 });
             }catch(Exception e){
                 runOnUiThread(()->{
                     if(!currentDetail(generation))return;
                     setBusy(false);
-                    status.setText("Audio en ligne indisponible. Essayez de le télécharger.");
+                    setDetailStatus("Audio en ligne indisponible. Essayez de le télécharger.");
                 });
             }
         });
@@ -693,7 +829,7 @@ public final class DiscoverActivity extends Activity {
     private void confirm(LibriVox.Chapter c,Runnable after){
         if(busy)return;
         if(downloading){
-            status.setText("Un téléchargement est déjà en cours.");
+            setDetailStatus("Un téléchargement est déjà en cours.");
             return;
         }
         new LisbookDialog.Builder(this).setTitle("Télécharger ?")
@@ -707,13 +843,15 @@ public final class DiscoverActivity extends Activity {
         setBusy(true);
         cancel.set(false);
         stop.setVisibility(View.VISIBLE);
-        status.setText("Téléchargement… Le chapitre sera disponible dans la bibliothèque.");
+        setDetailStatus("Téléchargement… Le chapitre sera disponible dans la bibliothèque.");
         int generation=detailGeneration;
         transferWorker.execute(()->{
             String message;
             try{
                 store.save(c,(bytes,total)->runOnUiThread(()->{
-                    if(currentDetail(generation))status.setText(String.format(Locale.ROOT,"Téléchargement %.1f Mio%s",
+                    if(!currentDetail(generation))return;
+                    status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_NONE);
+                    status.setText(String.format(Locale.ROOT,"Téléchargement %.1f Mio%s",
                         bytes/1048576.0,total>0?String.format(Locale.ROOT," / %.1f Mio",total/1048576.0):""));
                 }),cancel);
                 message="Chapitre enregistré hors ligne";
@@ -728,14 +866,14 @@ public final class DiscoverActivity extends Activity {
                 setBusy(false);
                 stop.setVisibility(View.GONE);
                 after.run();
-                status.setText(result);
+                setDetailStatus(result);
             });
         });
     }
-    private void showSaved(){if(busy)return;useDetailPane(false);savedMode=true;detailMode=false;results.removeAllViews();setBusy(false);List<JSONObject> list=store.list();status.setText(list.size()+" downloaded chapters · no internet needed");
+    private void showSaved(){if(busy)return;useDetailPane(false);savedMode=true;detailMode=false;results.removeAllViews();setBusy(false);List<JSONObject> list=store.list();setDetailStatus(list.size()+" downloaded chapters · no internet needed");
         if(list.isEmpty())ui.add(results,ui.text("No downloads yet. Search online to add a chapter.",15,MobileUi.MUTED,false),8);
         for(JSONObject item:list){LinearLayout row=ui.column();ui.pad(row,14,12,14,12);row.setBackground(ui.shape(MobileUi.SURFACE,14,MobileUi.LINE));row.addView(ui.heading(item.optString("bookTitle"),17));ui.add(row,ui.text(item.optString("title")+" · "+item.optString("author"),13,MobileUi.MUTED,false),6);ui.add(row,ui.button("Écouter hors ligne",true,()->play(item.optString("book"),item.optString("number"),item.optString("bookTitle")+" · "+item.optString("title"))),10);ui.add(row,ui.button("Supprimer le téléchargement",false,()->new LisbookDialog.Builder(this).setTitle("Supprimer ce téléchargement ?").setMessage("Seul le chapitre LibriVox enregistré est supprimé. Vos dossiers liés restent intacts.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->{
-                if(busy)return;setBusy(true);worker.execute(()->{String message;try{store.remove(item.optString("book"),item.optString("number"));message="Téléchargement supprimé";}catch(Exception e){message="Impossible de supprimer le téléchargement";}final String m=message;runOnUiThread(()->{if(destroyed)return;setBusy(false);showSaved();status.setText(m);});});
+                if(busy)return;setBusy(true);worker.execute(()->{String message;try{store.remove(item.optString("book"),item.optString("number"));message="Téléchargement supprimé";}catch(Exception e){message="Impossible de supprimer le téléchargement";}final String m=message;runOnUiThread(()->{if(destroyed)return;setBusy(false);showSaved();setDetailStatus(m);});});
             }).show()),8);ui.add(results,row,8);}
     }
     @Override public void onBackPressed(){if(detailMode||savedMode)returnToCatalogue();else super.onBackPressed();}

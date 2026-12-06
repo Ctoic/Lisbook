@@ -43,16 +43,50 @@ public final class NativeSmoke extends Instrumentation {
     }
     private void tapDescription(Activity activity,String caption){
         runOnMainSync(()->{
-            android.view.View root=activity.getWindow().getDecorView();
-            java.util.ArrayList<android.view.View> matches=new java.util.ArrayList<>();
-            root.findViewsWithText(matches,caption,android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
-            for(android.view.View item:matches){
-                if(caption.contentEquals(item.getContentDescription())&&item.isShown()&&item.isClickable()){
-                    require(item.performClick(),"Navigation tap: "+caption);
-                    return;
-                }
+            android.view.View item=describedAction(activity,caption);
+            require(item!=null&&item.performClick(),"Missing action: "+caption);
+        });
+    }
+    private android.view.View describedAction(Activity activity,String caption){
+        java.util.ArrayList<android.view.View> matches=new java.util.ArrayList<>();
+        activity.getWindow().getDecorView().findViewsWithText(matches,caption,android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        for(android.view.View item:matches){
+            if(caption.contentEquals(item.getContentDescription())&&item.isShown()&&item.isClickable())return item;
+        }
+        return null;
+    }
+    private boolean hasSelectedTab(Activity activity,String caption){
+        java.util.concurrent.atomic.AtomicBoolean selected=new java.util.concurrent.atomic.AtomicBoolean();
+        runOnMainSync(()->{
+            android.view.View item=describedAction(activity,caption);
+            selected.set(item!=null&&item.isSelected());
+        });
+        return selected.get();
+    }
+    private void reviewBottomNav(Activity activity){
+        runOnMainSync(()->{
+            android.content.res.Configuration largerText=new android.content.res.Configuration(activity.getResources().getConfiguration());
+            largerText.fontScale=1.4f;
+            MobileUi ui=new MobileUi(activity.createConfigurationContext(largerText));
+            android.widget.LinearLayout bar=ui.nav("Read",tab->{},false);
+            int width=ui.dp(320);
+            bar.measure(android.view.View.MeasureSpec.makeMeasureSpec(width,android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(0,android.view.View.MeasureSpec.UNSPECIFIED));
+            bar.layout(0,0,width,bar.getMeasuredHeight());
+            require(bar.getChildCount()==5,"five bottom navigation destinations");
+            int previousRight=0,iconTop=-1;
+            for(int i=0;i<bar.getChildCount();i++){
+                android.view.ViewGroup tab=(android.view.ViewGroup)bar.getChildAt(i);
+                require(tab.getWidth()>=ui.dp(48)&&tab.getHeight()>=ui.dp(48),"48 dp bottom tab touch target");
+                require(tab.getLeft()>=previousRight&&tab.getRight()<=width,"tab targets do not overlap");
+                require(tab.isSelected()==(i==3),"one programmatically selected tab");
+                android.view.View icon=tab.getChildAt(0);
+                if(iconTop<0)iconTop=tab.getTop()+icon.getTop();
+                require(iconTop==tab.getTop()+icon.getTop(),"bottom icons align with larger text");
+                android.text.Layout label=((android.widget.TextView)tab.getChildAt(1)).getLayout();
+                for(int line=0;line<label.getLineCount();line++)require(label.getEllipsisCount(line)==0,"larger navigation label fits");
+                previousRight=tab.getRight();
             }
-            throw new AssertionError("Missing navigation tab: "+caption);
         });
     }
     private void tapText(Activity activity,String text){
@@ -95,11 +129,11 @@ public final class NativeSmoke extends Instrumentation {
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
         waitForWeb(activity,"!document.body.classList.contains('reading-mode')","imported document returns to the reading tab");
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
-        waitFor(()->hasText(activity,"Accueil, sélectionné"),"system Back from the reading tab returns home");
+        waitFor(()->hasSelectedTab(activity,"Accueil"),"system Back from the reading tab returns home");
         tapDescription(activity,"Reprendre Parcours local.epub");
         waitForWeb(activity,"location.search.includes('from=home') && document.body.classList.contains('reading-mode') && document.querySelector('#chapter-title')?.textContent === 'Navigation fixture chapter'","Home reopens the exact IndexedDB document");
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
-        waitFor(()->hasText(activity,"Accueil, sélectionné"),"resuming an import from Home returns to Home");
+        waitFor(()->hasSelectedTab(activity,"Accueil"),"resuming an import from Home returns to Home");
     }
     private void waitForWeb(Activity activity,String expression,String label)throws Exception{
         AtomicReference<String> ready=new AtomicReference<>();
@@ -299,6 +333,29 @@ public final class NativeSmoke extends Instrumentation {
         require(requests.get()==2,"catalogue stops requesting pages at the end");
         reviewCatalogueBack(discover,list.get(),last);
     }
+    private void reviewAudioDetails(Context context,DiscoverActivity discover,LibriVox.Book book)throws Exception{
+        java.util.List<LibriVox.Chapter> chapters=new java.util.ArrayList<>();
+        String[] names={"Chapter one","Chapter two","The old harbour","The letter","Nightfall","A new departure"};
+        for(int i=0;i<names.length;i++){
+            chapters.add(new LibriVox.Chapter(book,new org.json.JSONObject().put("title",names[i])
+                .put("listen_url","https://archive.org/download/test/chapter"+(i+1)+".mp3"),i));
+        }
+        runOnMainSync(()->discover.setDetailLoaderForTest(id->new DiscoverActivity.BookDetail(book,chapters)));
+        tapText(discover,book.title);
+        waitFor(()->hasText(discover,"6 chapitres"),"audiobook chapters are displayed");
+        waitForIdleSync();
+        runOnMainSync(()->{
+            MobileUi ui=new MobileUi(discover);
+            android.view.View play=describedAction(discover,"Écouter en ligne Chapter two");
+            android.view.View download=describedAction(discover,"Télécharger Chapter two");
+            require(play!=null&&download!=null,"separate chapter actions");
+            require(play.getWidth()>=ui.dp(48)&&download.getWidth()>=ui.dp(48),"48 dp chapter action targets");
+            require(play.getRight()<=download.getLeft(),"chapter actions have separate targets");
+        });
+        capture(context,discover,"mobile-audio-detail");
+        tapDescription(discover,"Retour au catalogue");
+        waitFor(()->hasText(discover,"Livres audio, ebooks et documents."),"audiobook details return to the catalogue");
+    }
     private void reviewCatalogueBack(DiscoverActivity discover,android.widget.ListView list,LibriVox.Book book)throws Exception{
         java.util.concurrent.atomic.AtomicInteger position=new java.util.concurrent.atomic.AtomicInteger();
         runOnMainSync(()->{
@@ -441,7 +498,7 @@ public final class NativeSmoke extends Instrumentation {
             IntentFilter filter=new IntentFilter(AudioService.STATE);
             if(Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null);registered=true;
             activity=startActivitySync(new Intent(c,MainActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(activity,"Accueil");visibleText(activity,"Ouvrir un audio");visibleText(activity,"À la une · Livre audio");visibleText(activity,"Explorer le catalogue");visibleText(activity,"Continuer l’écoute");visibleText(activity,"Découvrir des livres");visibleText(activity,"Accueil, sélectionné");Thread.sleep(500);capture(c,activity,"mobile-home");
+            visibleText(activity,"Accueil");visibleText(activity,"Ouvrir un audio");visibleText(activity,"À la une · Livre audio");visibleText(activity,"Explorer le catalogue");visibleText(activity,"Continuer l’écoute");visibleText(activity,"Découvrir des livres");require(hasSelectedTab(activity,"Accueil"),"Home tab is selected");reviewBottomNav(activity);Thread.sleep(500);capture(c,activity,"mobile-home");
             reviewReadingHub(c,activity);
             Activity settings=startActivitySync(new Intent(c,SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             waitForIdleSync();
@@ -474,12 +531,14 @@ public final class NativeSmoke extends Instrumentation {
             runOnMainSync(settings::finish);
             waitForIdleSync();
             Activity lib=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("tab","Library").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(lib,"Ma bibliothèque");visibleText(lib,"Bibliothèque, sélectionné");Thread.sleep(1200);visibleText(lib,"Offline regression book");visibleText(lib,"6 éléments");visibleText(lib,"Affichage grille");visibleText(lib,"Affichage liste");capture(c,lib,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
+            visibleText(lib,"Ma bibliothèque");require(hasSelectedTab(lib,"Bibliothèque"),"Library tab is selected");Thread.sleep(1200);visibleText(lib,"Offline regression book");visibleText(lib,"6 éléments");visibleText(lib,"Affichage grille");visibleText(lib,"Affichage liste");capture(c,lib,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
             DiscoverActivity discover=(DiscoverActivity)startActivitySync(new Intent(c,DiscoverActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(discover,"Découvrir, sélectionné");visibleText(discover,"Livres audio, ebooks et documents.");
+            require(hasSelectedTab(discover,"Découvrir"),"Discover tab is selected");visibleText(discover,"Livres audio, ebooks et documents.");
             visibleText(discover,"Téléchargements");visibleText(discover,"Filtres");
             waitFor(()->hasText(discover,"Offline regression book"),"cached catalogue covers");
             capture(c,discover,"mobile-discover");
+            reviewAudioDetails(c,discover,catalogue.get(0));
+            ChapterQueue.remember("123",java.util.Arrays.asList(one,two));
             reviewCatalogueScroll(discover,catalogue);
             runOnMainSync(discover::finish);waitForIdleSync();Thread.sleep(400);
             reviewEbookSearch(c);
