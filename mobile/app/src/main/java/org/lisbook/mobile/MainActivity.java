@@ -402,7 +402,12 @@ public final class MainActivity extends Activity {
         return new WebResourceResponse("text/plain","UTF-8",code,code==404?"Not Found":"Forbidden",Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(new byte[0]));
     }
     @Override public void onCreate(Bundle state){
+        // The manifest launch theme is only for Android's starting window.
+        // Use the normal activity theme for the actual reader and release the
+        // system splash as soon as Android reports that content is ready.
+        setTheme(android.R.style.Theme_Material_NoActionBar);
         super.onCreate(state);
+        if(Build.VERSION.SDK_INT>=31)getSplashScreen().setOnExitAnimationListener(splash->splash.remove());
         getWindow().setStatusBarColor(Color.rgb(16,21,19));getWindow().setNavigationBarColor(Color.rgb(16,21,19));
         web=new WebView(this);web.setBackgroundColor(Color.rgb(16,21,19));
         ui=new MobileUi(this);shell=ui.mountPage(this);
