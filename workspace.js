@@ -6,6 +6,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   const el=id=>document.getElementById(id),invoke=(name,args={})=>core.invoke(name,args);
   el("web-mode").hidden=true;el("native-mode").hidden=false;
   const status=el("workspace-status"),rootsNode=el("roots"),itemsNode=el("workspace-items"),audio=el("native-audio"),video=el("native-video");
+  const videoOptions=window.LisbookLibrary.videoOptions(video,el("native-player"),el("media-state"));
   let roots=[],items=[],busy=false,page=0,selected=null,active=null,media=null,lastSaved=0,restoring=false,mediaEpoch=0;
   const size=40;
   const say=s=>{status.textContent=s;};
@@ -81,13 +82,13 @@ document.addEventListener("DOMContentLoaded",()=>{
     invoke("save_progress",{id:saving.id,position}).catch(()=>{el("media-state").textContent=tr("web.storage.position_error");});
   }
   function close(){
-    save(true);mediaEpoch++;active=null;media=null;restoring=false;
+    save(true);videoOptions.reset();mediaEpoch++;active=null;media=null;restoring=false;
     for(const m of [audio,video]){m.pause();m.removeAttribute("src");m.load();m.hidden=true;}
     el("native-player").hidden=true;el("mark-position").disabled=true;
   }
   function open(item){
     close();active=item;media=item.kind==="audio"?audio:video;const current=media,epoch=mediaEpoch;
-    el("native-player").hidden=false;current.hidden=false;el("media-title").textContent=item.relative;el("media-state").textContent=tr("common.loading");restoring=true;lastSaved=0;
+    el("native-player").hidden=false;current.hidden=false;if(current===video)videoOptions.show();el("media-title").textContent=item.relative;el("media-state").textContent=tr("common.loading");restoring=true;lastSaved=0;
     current.addEventListener("loadedmetadata",()=>{
       if(epoch!==mediaEpoch||media!==current)return;
       if(item.position>0&&item.position<current.duration)current.currentTime=item.position;
@@ -116,6 +117,6 @@ document.addEventListener("DOMContentLoaded",()=>{
     controls.append(cancel,ok);dialog.append(title,text,controls);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();cancel.focus();
   });
   const poll=setInterval(()=>{if(!busy&&!document.hidden&&!selected)refresh().catch(()=>{});},5000);
-  window.addEventListener("pagehide",()=>{clearInterval(poll);save(true);});
+  window.addEventListener("pagehide",()=>{clearInterval(poll);close();});
   refresh().catch(e=>say(tr("web.storage.library_unavailable",{error:String(e)})));
 });
