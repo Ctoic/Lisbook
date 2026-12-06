@@ -179,6 +179,19 @@ final class MobileUi {
     FrameLayout plainIconAction(String name,String label,boolean active,Runnable click){
         return iconAction(name,label,active,false,click);
     }
+    ImageButton playbackButton(int diameter,String idleLabel,Runnable click){
+        ImageButton button=new ImageButton(c);
+        int inset=diameter/4;
+        button.setLayoutParams(new LinearLayout.LayoutParams(dp(diameter),dp(diameter)));
+        button.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        pad(button,inset,inset,inset,inset);
+        button.setBackground(ripple(ACCENT,diameter/2,0));
+        playbackIcon(button,false,DARK);
+        button.setContentDescription(idleLabel);
+        button.setFocusable(true);
+        button.setOnClickListener(v->click.run());
+        return button;
+    }
     private FrameLayout iconAction(String name,String label,boolean active,boolean outlined,Runnable click){
         FrameLayout button=new FrameLayout(c){
             @Override public CharSequence getAccessibilityClassName(){return Button.class.getName();}
@@ -364,8 +377,8 @@ final class MobileUi {
         private String queueSignature="";private int currentChapter=-1;
         private final java.util.ArrayList<org.json.JSONObject> chapters=new java.util.ArrayList<>();
         MiniPlayer(Consumer<String> action){
-            super(c);control=action;setOrientation(VERTICAL);pad(this,14,4,14,6);setVisibility(GONE);
-            LinearLayout panel=column();panel.setBackground(shape(ELEVATED,14,0));pad(panel,9,6,9,6);addView(panel,new LinearLayout.LayoutParams(-1,-2));
+            super(c);control=action;setOrientation(VERTICAL);pad(this,SPACE_4,SPACE_1,SPACE_4,SPACE_2);setVisibility(GONE);
+            LinearLayout panel=column();panel.setBackground(shape(ELEVATED,PANEL_RADIUS,0));pad(panel,SPACE_2,SPACE_2,SPACE_2,SPACE_1);addView(panel,new LinearLayout.LayoutParams(-1,-2));
             LinearLayout top=row();identity=row();transportRow=row();transportRow.setGravity(Gravity.CENTER);
             identity.setMinimumHeight(dp(48));
             identity.setBackground(ripple(Color.TRANSPARENT,10,0));
@@ -381,24 +394,27 @@ final class MobileUi {
             art=new ImageView(c);art.setScaleType(ImageView.ScaleType.FIT_CENTER);cover.addView(art,new FrameLayout.LayoutParams(-1,-1));cover.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);identity.addView(cover,new LinearLayout.LayoutParams(dp(48),dp(48)));
             LinearLayout labels=column();pad(labels,10,0,5,0);labels.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             title=text("En cours de lecture",14,INK,true);title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);labels.addView(title);
-            subtitle=text("",11,MUTED,false);subtitle.setMaxLines(2);subtitle.setEllipsize(TextUtils.TruncateAt.END);add(labels,subtitle,4);identity.addView(labels,new LinearLayout.LayoutParams(0,-2,1));top.addView(identity,new LinearLayout.LayoutParams(0,-2,1));
+            subtitle=text("",12,MUTED,false);subtitle.setMaxLines(2);subtitle.setEllipsize(TextUtils.TruncateAt.END);add(labels,subtitle,2);identity.addView(labels,new LinearLayout.LayoutParams(0,-2,1));top.addView(identity,new LinearLayout.LayoutParams(0,-2,1));
             previous=plainIconAction("previous","Chapitre précédent",false,()->openChapter(currentChapter-1));transportRow.addView(previous);
             back=transport("rewind","15","Reculer de 15 secondes",()->control.accept(AudioService.BACK));transportRow.addView(back);
-            toggle=new ImageButton(c);toggle.setScaleType(ImageView.ScaleType.CENTER_INSIDE);pad(toggle,10,10,10,10);playbackIcon(toggle,false,ACCENT);toggle.setBackground(ripple(Color.TRANSPARENT,24,0));toggle.setContentDescription("Écouter");toggle.setFocusable(true);toggle.setOnClickListener(v->control.accept(AudioService.TOGGLE));transportRow.addView(toggle,new LinearLayout.LayoutParams(dp(48),dp(48)));
+            toggle=playbackButton(TARGET,"Écouter",()->control.accept(AudioService.TOGGLE));transportRow.addView(toggle);
             forward=transport("forward","30","Avancer de 30 secondes",()->control.accept(AudioService.FORWARD));transportRow.addView(forward);
             next=plainIconAction("next","Chapitre suivant",false,()->openChapter(currentChapter+1));transportRow.addView(next);
             secondary=row();speedLabel=text("1×",14,INK,true);speedLabel.setGravity(Gravity.CENTER);speedLabel.setBackground(ripple(Color.TRANSPARENT,24,0));speedLabel.setContentDescription("Vitesse de lecture : 1×");speedLabel.setFocusable(true);speedLabel.setOnClickListener(v->chooseSpeed());secondary.addView(speedLabel,new LinearLayout.LayoutParams(dp(56),dp(48)));
             timer=plainIconAction("moon","Minuterie de sommeil",false,()->chooseTimer());secondary.addView(timer);
-            queueButton=plainIconAction("list","Ouvrir le lecteur et la file de chapitres",false,()->openPlayer());secondary.addView(queueButton);secondary.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);top.addView(transportRow,new LinearLayout.LayoutParams(-2,-2));top.addView(secondary,new LinearLayout.LayoutParams(0,-2,1));panel.addView(top);
+            queueButton=plainIconAction("list","Ouvrir le lecteur et la file de chapitres",false,()->openPlayer());secondary.addView(queueButton);secondary.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams transportLayout=new LinearLayout.LayoutParams(-2,-2);transportLayout.setMarginStart(dp(SPACE_1));top.addView(transportRow,transportLayout);
+            LinearLayout.LayoutParams secondaryLayout=new LinearLayout.LayoutParams(-2,-2);secondaryLayout.setMarginStart(dp(SPACE_2));top.addView(secondary,secondaryLayout);
+            panel.addView(top);
             compactProgress=row();
-            progress=new ProgressBar(c,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(1000);progress.setProgressTintList(ColorStateList.valueOf(ACCENT));progress.setProgressBackgroundTintList(ColorStateList.valueOf(LINE));progress.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            progress=new ProgressBar(c,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(1000);progress.setProgressTintList(ColorStateList.valueOf(ACCENT));progress.setProgressBackgroundTintList(ColorStateList.valueOf(CONTROL_BORDER));progress.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             compactProgress.addView(progress,new LinearLayout.LayoutParams(0,dp(3),1));
             compactTime=text("",11,MUTED,false);
             pad(compactTime,8,0,0,0);
             compactProgress.addView(compactTime,new LinearLayout.LayoutParams(-2,-2));
-            add(panel,compactProgress,5);
+            add(panel,compactProgress,SPACE_1);
             seekRow=row();elapsed=text("0:00",11,MUTED,false);total=text("0:00",11,MUTED,false);seekRow.addView(elapsed);
-            seek=new SeekBar(c);seek.setMax(1000);seek.setProgressTintList(ColorStateList.valueOf(ACCENT));seek.setThumbTintList(ColorStateList.valueOf(ACCENT));seek.setContentDescription("Position de lecture");seekRow.addView(seek,new LinearLayout.LayoutParams(0,dp(48),1));seekRow.addView(total);panel.addView(seekRow);
+            seek=new SeekBar(c);seek.setMax(1000);seek.setProgressTintList(ColorStateList.valueOf(ACCENT));seek.setProgressBackgroundTintList(ColorStateList.valueOf(CONTROL_BORDER));seek.setThumbTintList(ColorStateList.valueOf(ACCENT));seek.setContentDescription("Position de lecture");seekRow.addView(seek,new LinearLayout.LayoutParams(0,dp(TARGET),1));seekRow.addView(total);panel.addView(seekRow);
             seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){dragging=true;}public void onProgressChanged(SeekBar b,int p,boolean user){if(user)elapsed.setText(clock((int)(duration*(long)p/1000)));}public void onStopTrackingTouch(SeekBar b){dragging=false;if(ready)send(new Intent(c,AudioService.class).setAction(AudioService.SEEK).putExtra("position",(int)(duration*(long)b.getProgress()/1000)));}});
             applyExpanded(false);
         }
@@ -411,7 +427,7 @@ final class MobileUi {
         private void send(Intent intent){try{c.startService(intent);}catch(Exception e){Toast.makeText(c,"Service audio indisponible",Toast.LENGTH_SHORT).show();}}
         private void chooseSpeed(){if(!ready)return;float[] values={.75f,1f,1.25f,1.5f,1.75f,2f};new LisbookDialog.Builder(c).setTitle("Vitesse de lecture").setItems(new String[]{"0.75×","1×","1.25×","1.5×","1.75×","2×"},(d,n)->send(new Intent(c,AudioService.class).setAction(AudioService.SPEED).putExtra("speed",values[n]))).setNegativeButton("Annuler",null).show();}
         private void chooseTimer(){if(!ready)return;int[] minutes={0,15,30,45,60};new LisbookDialog.Builder(c).setTitle("Minuterie de sommeil").setItems(new String[]{"Désactivée","15 minutes","30 minutes","45 minutes","60 minutes"},(d,n)->send(new Intent(c,AudioService.class).setAction(AudioService.TIMER).putExtra("minutes",minutes[n]))).setNegativeButton("Annuler",null).show();}
-        private void applyExpanded(boolean value){expanded=value;secondary.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));for(View v:new View[]{previous,back,forward,next,secondary,seekRow})v.setVisibility(value?VISIBLE:GONE);compactProgress.setVisibility(value?GONE:VISIBLE);}
+        private void applyExpanded(boolean value){expanded=value;for(View v:new View[]{previous,back,forward,next,secondary,seekRow})v.setVisibility(value?VISIBLE:GONE);compactProgress.setVisibility(value?GONE:VISIBLE);}
         @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);post(()->{android.content.res.Configuration cfg=c.getResources().getConfiguration();boolean value=railFor(cfg.screenWidthDp,cfg.screenHeightDp)&&expandedDockFor(Math.round(getWidth()/c.getResources().getDisplayMetrics().density),cfg.screenHeightDp);if(value!=expanded)applyExpanded(value);});}
         private void enabled(View v,boolean on){v.setEnabled(on);v.setAlpha(on?1f:.35f);}
         private void updateQueue(String id,String source){
@@ -453,7 +469,7 @@ final class MobileUi {
             updateQueue(activeBook,activeSource);
             enabled(previous,ready&&currentChapter>0);enabled(next,ready&&currentChapter>=0&&currentChapter+1<chapters.size());for(View v:new View[]{back,forward,toggle,speedLabel,timer,seek})enabled(v,ready);
             int percent=duration>0?(int)Math.min(1000,1000L*pos/duration):0;progress.setProgress(percent);if(!dragging){seek.setProgress(percent);elapsed.setText(elapsedTime);}total.setText(totalTime);
-            boolean playing="Playing".equals(state);playbackIcon(toggle,playing,ACCENT);toggle.setContentDescription(playing?"Pause":"Écouter");
+            boolean playing="Playing".equals(state);playbackIcon(toggle,playing,DARK);toggle.setContentDescription(playing?"Pause":"Écouter");
             String speed=new java.text.DecimalFormat("0.##").format(i.getFloatExtra("speed",1f))+"×";speedLabel.setText(speed);speedLabel.setContentDescription("Vitesse de lecture : "+speed);long remain=i.getLongExtra("sleep_remaining",0);timer.setContentDescription(remain>0?"Minuterie : "+((remain+59999)/60000)+" min restantes":"Minuterie de sommeil");timer.setBackground(ripple(remain>0?SOFT:Color.TRANSPARENT,24,0));
         }
     }

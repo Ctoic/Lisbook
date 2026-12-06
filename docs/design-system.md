@@ -12,4 +12,10 @@ Lisbook compose ses écrans avec Atomic Design. Les interfaces Android, Web et W
 
 Une action principale utilise l’accent vert. Une action d’icône possède un libellé accessible et un retour visuel au clic ou au focus. Le texte et l’état sélectionné restent explicites dans les onglets. Les formulaires, les erreurs et les commandes de lecture s’adaptent aux fenêtres étroites et aux grands caractères.
 
+## Hiérarchie des lecteurs
+
+Les principes de Refactoring UI guident le poids visuel des composants. Dans le lecteur audio, le bouton circulaire Lecture/Pause est le point de repère. Les sauts de 15 et 30 secondes l’entourent. Le titre, la progression et les temps restent lisibles ensemble. Les commandes de chapitre, la vitesse et la minuterie forment des groupes distincts.
+
+Dans les lecteurs PDF et EPUB, le document occupe la surface principale. La barre d’outils regroupe les commandes de navigation et les panneaux reprennent les réglages du format. Le contraste des icônes et l’indicateur de sélection rendent les commandes repérables dans chaque thème.
+
 Pour modifier un composant partagé, vérifier au moins un écran qui l’utilise dans chaque contexte concerné. `web-mobile.yml` capture les principaux écrans Android sur émulateur. `scripts/responsive_review.py` capture l’interface Web à plusieurs tailles et `scripts/desktop_audit.py` vérifie que Windows embarque les mêmes ressources locales.
