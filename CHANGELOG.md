@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-rc.36 — Android test prerelease
+
+- Group the installed version, selected channel and update status in Android Settings.
+- Open the detected release on GitHub and announce update results to TalkBack.
+- Discover versioned Android test prereleases in the opt-in Beta channel for manual installation.
+
 ## 1.0.0-rc.35 — First official beta candidate (not published)
 
 - Dedicated protected beta promotion validates the exact draft, signed manifest, artifact digests and provenance without changing the stable latest release.

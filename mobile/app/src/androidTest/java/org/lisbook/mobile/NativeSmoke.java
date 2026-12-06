@@ -76,6 +76,11 @@ public final class NativeSmoke extends Instrumentation {
                 &&UpdateCheck.manualTestVersion(new org.json.JSONObject(manual.toString()).put("prerelease",false),true).isEmpty(),"manual candidate must be a published prerelease");
             org.json.JSONObject official=new org.json.JSONObject(candidate.toString()).put("tag_name","v1.0.0-rc.35");
             require(UpdateCheck.select(withManual.put(official),true,true)==official,"official beta wins at the same version");
+            org.json.JSONObject versioned=new org.json.JSONObject(manual.toString()).put("tag_name","android-test-v1.0.0-rc.36");
+            require(UpdateCheck.select(withManual.put(versioned),true,true)==versioned
+                &&UpdateCheck.manualTestVersion(versioned,true).equals("1.0.0-rc.36"),"newer versioned Android prerelease wins discovery");
+            require(UpdateCheck.select(withManual,true)==official&&UpdateCheck.asset(versioned,true)==null
+                &&UpdateCheck.manualTestVersion(versioned,false).isEmpty(),"versioned Android test prerelease is beta display only");
             require(UpdateCheck.release(new org.json.JSONObject().put("draft",false).put("prerelease",false).put("tag_name","v1.0.0")).equals("v1.0.0"),"stable release parsing");
             require(UpdateCheck.release(new org.json.JSONObject().put("draft",true).put("prerelease",false).put("tag_name","v1.0.0")).isEmpty(),"reject draft");
             require("audio".equals(LibraryStore.kind("chapter.M4B","application/octet-stream")),"M4B classification");
