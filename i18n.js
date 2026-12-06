@@ -6,6 +6,7 @@
   // Keep French as the default until dynamic strings and native locale parity are complete.
   let locale="fr";
   try{if(!nativeShell)locale=normalize(localStorage.getItem(key));}catch{}
+  if(nativeShell)locale=/\bLisbookLocale\/en\b/.test(navigator.userAgent)?"en":"fr";
   function t(id,params={}){
     const value=catalogue[locale][id]??catalogue.fr[id]??id;
     return value.replace(/\{([a-z][a-z0-9_]*)\}/g,(match,name)=>Object.hasOwn(params,name)?String(params[name]):match);

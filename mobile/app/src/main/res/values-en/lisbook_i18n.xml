@@ -3,16 +3,22 @@
 <resources>
     <string name="l10n_android_components_audio_unavailable" formatted="false">"Audio service unavailable"</string>
     <string name="l10n_android_components_disabled" formatted="false">"Off"</string>
+    <string name="l10n_android_components_elapsed_duration" formatted="false">"Elapsed time: {elapsed}. Duration: {total}"</string>
+    <string name="l10n_android_components_open_audio" formatted="false">"Open audio player: {title}"</string>
     <string name="l10n_android_components_playing" formatted="false">"Now playing"</string>
     <string name="l10n_android_components_queue" formatted="false">"Open player and chapter queue"</string>
     <string name="l10n_android_components_reading" formatted="false">"Reading"</string>
+    <string name="l10n_android_components_speed_one" formatted="false">"Playback speed: 1×"</string>
+    <string name="l10n_android_components_speed_value" formatted="false">"Playback speed: {speed}"</string>
     <string name="l10n_android_components_timer" formatted="false">"Sleep timer"</string>
+    <string name="l10n_android_components_timer_remaining" formatted="false">"Timer: {minutes} min remaining"</string>
     <string name="l10n_android_discover_about" formatted="false">"About LibriVox"</string>
     <string name="l10n_android_discover_all_saved" formatted="false">"All chapters are saved."</string>
     <string name="l10n_android_discover_already_downloading" formatted="false">"A download is already in progress."</string>
     <string name="l10n_android_discover_author_hint" formatted="false">"Author name"</string>
     <string name="l10n_android_discover_catalogue" formatted="false">"LibriVox catalogue"</string>
     <string name="l10n_android_discover_catalogue_search" formatted="false">"Search for an audiobook in the LibriVox catalogue."</string>
+    <string name="l10n_android_discover_chapter_count_one" formatted="false">"{count} chapter"</string>
     <string name="l10n_android_discover_chapter_error" formatted="false">"Unable to load chapters."</string>
     <string name="l10n_android_discover_chapter_saved" formatted="false">"Chapter saved offline"</string>
     <string name="l10n_android_discover_chapters_unavailable" formatted="false">"This book\'s chapters are currently unavailable."</string>
@@ -22,6 +28,7 @@
     <string name="l10n_android_discover_delete_warning" formatted="false">"Only the saved LibriVox chapter is deleted. Linked folders remain intact."</string>
     <string name="l10n_android_discover_deleted" formatted="false">"Download deleted"</string>
     <string name="l10n_android_discover_download_cancelled" formatted="false">"Download cancelled"</string>
+    <string name="l10n_android_discover_download_named" formatted="false">"Download {title}"</string>
     <string name="l10n_android_discover_download_next" formatted="false">"Download next missing chapter"</string>
     <string name="l10n_android_discover_download_prompt" formatted="false">"Download?"</string>
     <string name="l10n_android_discover_download_warning" formatted="false">"The chapter will be available offline. Up to 100 MiB per chapter. Check applicable rights in your country."</string>
@@ -39,6 +46,7 @@
     <string name="l10n_android_discover_load_more" formatted="false">"Load more"</string>
     <string name="l10n_android_discover_more_chapters" formatted="false">"More chapters"</string>
     <string name="l10n_android_discover_no_chapters" formatted="false">"No chapters available"</string>
+    <string name="l10n_android_discover_no_downloads" formatted="false">"No downloads yet. Search online to add a chapter."</string>
     <string name="l10n_android_discover_offline_playback" formatted="false">"Offline playback"</string>
     <string name="l10n_android_discover_playback_unavailable" formatted="false">"Playback unavailable"</string>
     <string name="l10n_android_discover_rights" formatted="false">"Recordings are public domain in the United States. Check rights in your country. Downloads use your Internet connection and are stored locally."</string>
@@ -48,9 +56,15 @@
     <string name="l10n_android_discover_streaming_unavailable" formatted="false">"Online playback unavailable"</string>
     <string name="l10n_android_discover_title_hint" formatted="false">"Audiobook title"</string>
     <string name="l10n_android_discover_unavailable" formatted="false">"Catalogue unavailable. Try again."</string>
+    <string name="l10n_android_discover_verified_count_many" formatted="false">"{count} verified audiobooks"</string>
+    <string name="l10n_android_discover_verified_count_one" formatted="false">"{count} verified audiobook"</string>
     <string name="l10n_android_downloads_audiobooks" formatted="false">"Audiobooks"</string>
+    <string name="l10n_android_downloads_book_count_many" formatted="false">"{count} offline books"</string>
+    <string name="l10n_android_downloads_book_count_one" formatted="false">"{count} offline book"</string>
+    <string name="l10n_android_downloads_chapter_title" formatted="false">"Offline chapters: {title}"</string>
     <string name="l10n_android_downloads_empty_hint" formatted="false">"Downloaded chapters and documents appear here."</string>
     <string name="l10n_android_downloads_manage" formatted="false">"Manage in library"</string>
+    <string name="l10n_android_downloads_open_title" formatted="false">"Open offline: {title}"</string>
     <string name="l10n_android_downloads_show" formatted="false">"Show downloaded content"</string>
     <string name="l10n_android_ebooks_broaden" formatted="false">"Broaden search"</string>
     <string name="l10n_android_ebooks_browser_unavailable" formatted="false">"Browser unavailable"</string>
@@ -58,6 +72,7 @@
     <string name="l10n_android_ebooks_checking_formats" formatted="false">"Checking available formats…"</string>
     <string name="l10n_android_ebooks_choose_format" formatted="false">"Choose a format to download."</string>
     <string name="l10n_android_ebooks_download_failed" formatted="false">"Download failed or file restricted. Try another edition."</string>
+    <string name="l10n_android_ebooks_download_format" formatted="false">"Downloading {format}…"</string>
     <string name="l10n_android_ebooks_empty_hint" formatted="false">"Try another title, author or catalogue."</string>
     <string name="l10n_android_ebooks_format_error" formatted="false">"Unable to check files. Try again."</string>
     <string name="l10n_android_ebooks_formats" formatted="false">"Available formats"</string>
@@ -83,8 +98,10 @@
     <string name="l10n_android_home_featured" formatted="false">"Featured · Audiobook"</string>
     <string name="l10n_android_home_folders" formatted="false">"Folders"</string>
     <string name="l10n_android_home_linked_unavailable" formatted="false">"Linked document unavailable"</string>
+    <string name="l10n_android_home_listen_title" formatted="false">"Play {title}"</string>
     <string name="l10n_android_home_no_saved_chapters" formatted="false">"No chapters saved on this device."</string>
     <string name="l10n_android_home_open_audio" formatted="false">"Open audio"</string>
+    <string name="l10n_android_home_resume_title" formatted="false">"Resume {title}"</string>
     <string name="l10n_android_home_view_chapters" formatted="false">"View chapters"</string>
     <string name="l10n_android_home_web_library" formatted="false">"Web library"</string>
     <string name="l10n_android_library_all_collections" formatted="false">"All collections"</string>
@@ -103,6 +120,9 @@
     <string name="l10n_android_library_delete_download" formatted="false">"Delete download"</string>
     <string name="l10n_android_library_delete_failed" formatted="false">"Unable to delete."</string>
     <string name="l10n_android_library_delete_failed_short" formatted="false">"Unable to delete"</string>
+    <string name="l10n_android_library_delete_named" formatted="false">"Delete: {name}"</string>
+    <string name="l10n_android_library_download_count_many" formatted="false">"{count} downloaded chapters"</string>
+    <string name="l10n_android_library_download_count_one" formatted="false">"{count} downloaded chapter"</string>
     <string name="l10n_android_library_downloaded" formatted="false">"Downloaded"</string>
     <string name="l10n_android_library_empty_downloads" formatted="false">"Downloaded books appear here."</string>
     <string name="l10n_android_library_empty_favorites" formatted="false">"Add a book to your favourites to find it here."</string>
@@ -112,6 +132,9 @@
     <string name="l10n_android_library_external_warning" formatted="false">"The linked file will be shared only with the selected player. Use Lisbook\'s built-in reader for compatible formats."</string>
     <string name="l10n_android_library_folder_saved" formatted="false">"Folder saved"</string>
     <string name="l10n_android_library_index_unavailable" formatted="false">"Index unavailable. Try again."</string>
+    <string name="l10n_android_library_item_count_many" formatted="false">"{count} items"</string>
+    <string name="l10n_android_library_item_count_one" formatted="false">"{count} item"</string>
+    <string name="l10n_android_library_listen_named" formatted="false">"Listen offline: {name}"</string>
     <string name="l10n_android_library_loading_index" formatted="false">"Loading index…"</string>
     <string name="l10n_android_library_local_audio" formatted="false">"Local audiobook"</string>
     <string name="l10n_android_library_local_file" formatted="false">"Local file"</string>
@@ -131,10 +154,12 @@
     <string name="l10n_android_library_open_audio" formatted="false">"Open an audio file"</string>
     <string name="l10n_android_library_open_external" formatted="false">"Open in another app?"</string>
     <string name="l10n_android_library_open_file" formatted="false">"Open file"</string>
+    <string name="l10n_android_library_opening" formatted="false">"Opening: {name}"</string>
     <string name="l10n_android_library_originals" formatted="false">"Original files remain in their location."</string>
     <string name="l10n_android_library_permission_unavailable" formatted="false">"Persistent permission unavailable. Select another local provider."</string>
     <string name="l10n_android_library_picker_unavailable" formatted="false">"Document picker unavailable"</string>
     <string name="l10n_android_library_prepare" formatted="false">"Prepare Lisbook subfolders"</string>
+    <string name="l10n_android_library_prepare_error" formatted="false">"Unable to prepare folder: {error}"</string>
     <string name="l10n_android_library_preparing" formatted="false">"Preparing authorised folder…"</string>
     <string name="l10n_android_library_recent_picker" formatted="false">"Last activity ▾"</string>
     <string name="l10n_android_library_refresh_failed" formatted="false">"Refresh failed · last index retained."</string>
@@ -145,26 +170,42 @@
     <string name="l10n_android_library_search_library" formatted="false">"Search library"</string>
     <string name="l10n_android_library_title_picker" formatted="false">"Title A–Z ▾"</string>
     <string name="l10n_android_library_unlink" formatted="false">"Unlink"</string>
+    <string name="l10n_android_library_unlink_named" formatted="false">"Unlink: {name}"</string>
     <string name="l10n_android_library_unlink_prompt" formatted="false">"Unlink this folder?"</string>
     <string name="l10n_android_library_unlink_warning" formatted="false">"Only the index and permission are removed. Original files are retained."</string>
+    <string name="l10n_android_library_zero_items" formatted="false">"0 items"</string>
     <string name="l10n_android_player_audio_output_error" formatted="false">"Audio output unavailable."</string>
     <string name="l10n_android_player_back_player" formatted="false">"Back to player"</string>
     <string name="l10n_android_player_book_downloads" formatted="false">"View book downloads"</string>
+    <string name="l10n_android_player_chapter_count" formatted="false">"Chapters · {count}"</string>
+    <string name="l10n_android_player_chapter_progress" formatted="false">"Chapter {current} of {total}"</string>
     <string name="l10n_android_player_choose_audio" formatted="false">"Choose audio from the library."</string>
+    <string name="l10n_android_player_current_title" formatted="false">"Now playing: {title}"</string>
+    <string name="l10n_android_player_elapsed" formatted="false">"Elapsed time: {time}"</string>
     <string name="l10n_android_player_empty_queue" formatted="false">"No chapters available in your queue."</string>
+    <string name="l10n_android_player_listen_title" formatted="false">"Play: {title}"</string>
     <string name="l10n_android_player_no_audio" formatted="false">"No audio playing"</string>
     <string name="l10n_android_player_off" formatted="false">"Off"</string>
     <string name="l10n_android_player_on_device" formatted="false">"On device"</string>
     <string name="l10n_android_player_online" formatted="false">"Online"</string>
     <string name="l10n_android_player_pause" formatted="false">"Pause"</string>
     <string name="l10n_android_player_play_failed" formatted="false">"Unable to play this audio."</string>
+    <string name="l10n_android_player_remaining" formatted="false">"Remaining time: {time}"</string>
     <string name="l10n_android_player_secondary" formatted="false">"Secondary controls"</string>
     <string name="l10n_android_player_show_chapters" formatted="false">"Show chapters"</string>
     <string name="l10n_android_player_stop" formatted="false">"Stop audio playback"</string>
     <string name="l10n_android_player_stop_after" formatted="false">"Stop after"</string>
     <string name="l10n_android_player_timer" formatted="false">"Timer"</string>
+    <string name="l10n_android_player_timer_value" formatted="false">"Timer: {time} remaining"</string>
     <string name="l10n_android_player_unknown_duration" formatted="false">"Unknown duration"</string>
     <string name="l10n_android_player_view_catalogue" formatted="false">"View book in catalogue"</string>
+    <string name="l10n_android_service_channel" formatted="false">"Audiobook playback"</string>
+    <string name="l10n_android_service_chapter_unavailable" formatted="false">"Chapter unavailable. Try again."</string>
+    <string name="l10n_android_service_file_error" formatted="false">"Unable to play this file"</string>
+    <string name="l10n_android_service_focus_error" formatted="false">"Audio output unavailable"</string>
+    <string name="l10n_android_service_open_error" formatted="false">"Unable to open audio"</string>
+    <string name="l10n_android_service_player" formatted="false">"Audio player"</string>
+    <string name="l10n_android_service_stopped" formatted="false">"Stopped"</string>
     <string name="l10n_android_settings_about" formatted="false">"About"</string>
     <string name="l10n_android_settings_activate" formatted="false">"Enable"</string>
     <string name="l10n_android_settings_allow_install" formatted="false">"Allow installation for Lisbook, then return and try again."</string>
@@ -180,6 +221,7 @@
     <string name="l10n_android_settings_clear_history_title" formatted="false">"Clear recent history?"</string>
     <string name="l10n_android_settings_clear_recent" formatted="false">"Clear recent activity"</string>
     <string name="l10n_android_settings_digital_reader" formatted="false">"Digital reader"</string>
+    <string name="l10n_android_settings_download_progress" formatted="false">"Downloading: {size} MiB"</string>
     <string name="l10n_android_settings_downloads" formatted="false">"Downloads"</string>
     <string name="l10n_android_settings_enable_beta" formatted="false">"Enable beta channel?"</string>
     <string name="l10n_android_settings_folders" formatted="false">"Library folders"</string>
@@ -198,6 +240,7 @@
     <string name="l10n_android_settings_saved_device" formatted="false">"Content saved on this device"</string>
     <string name="l10n_android_settings_stable_channel" formatted="false">"Stable — Official releases"</string>
     <string name="l10n_android_settings_storage" formatted="false">"Library and storage"</string>
+    <string name="l10n_android_settings_update_error" formatted="false">"Update rejected or unavailable: {error}"</string>
     <string name="l10n_android_settings_verified" formatted="false">"Hash and identity verified. Confirm in Android."</string>
     <string name="l10n_android_settings_verify_file" formatted="false">"The file will be verified before opening the Android installer. A different signature will be rejected."</string>
     <string name="l10n_android_settings_verifying" formatted="false">"Downloading and verifying…"</string>
@@ -225,6 +268,7 @@
     <string name="l10n_settings_theme_system" formatted="false">"System"</string>
     <string name="l10n_web_catalogue_audio_unavailable" formatted="false">"Audio unavailable"</string>
     <string name="l10n_web_catalogue_back" formatted="false">"Back to catalogue"</string>
+    <string name="l10n_web_catalogue_chapter_count" formatted="false">"{count} chapters"</string>
     <string name="l10n_web_catalogue_checking_books" formatted="false">"Checking audiobooks…"</string>
     <string name="l10n_web_catalogue_download" formatted="false">"Download"</string>
     <string name="l10n_web_catalogue_listen_offline" formatted="false">"Listen offline"</string>
@@ -238,6 +282,7 @@
     <string name="l10n_web_copy_auto_check" formatted="false">"Check when settings open"</string>
     <string name="l10n_web_copy_cancel_download" formatted="false">"Cancel download"</string>
     <string name="l10n_web_copy_catalogue_results" formatted="false">"Catalogue results"</string>
+    <string name="l10n_web_copy_chapter_number" formatted="false">"Chapter {number}"</string>
     <string name="l10n_web_copy_chapters" formatted="false">"Chapters"</string>
     <string name="l10n_web_copy_check_updates" formatted="false">"Check for updates"</string>
     <string name="l10n_web_copy_collection" formatted="false">"Collection"</string>
@@ -261,6 +306,7 @@
     <string name="l10n_web_copy_playback_position" formatted="false">"Playback position"</string>
     <string name="l10n_web_copy_prev_chapter" formatted="false">"Previous chapter"</string>
     <string name="l10n_web_copy_previous" formatted="false">"Previous"</string>
+    <string name="l10n_web_copy_resume_at" formatted="false">"Resume at {position}"</string>
     <string name="l10n_web_copy_rewind" formatted="false">"Back 15 seconds"</string>
     <string name="l10n_web_copy_save" formatted="false">"Save"</string>
     <string name="l10n_web_copy_search_by" formatted="false">"Search by"</string>
@@ -268,6 +314,7 @@
     <string name="l10n_web_copy_speed" formatted="false">"Playback speed"</string>
     <string name="l10n_web_copy_speed_short" formatted="false">"Speed"</string>
     <string name="l10n_web_copy_stable" formatted="false">"Stable"</string>
+    <string name="l10n_web_copy_stop" formatted="false">"Stop"</string>
     <string name="l10n_web_copy_title" formatted="false">"Title"</string>
     <string name="l10n_web_copy_title_az" formatted="false">"Title A–Z"</string>
     <string name="l10n_web_copy_update_channel" formatted="false">"Update channel"</string>
@@ -276,6 +323,7 @@
     <string name="l10n_web_library_delete" formatted="false">"Delete"</string>
     <string name="l10n_web_library_edit_collection" formatted="false">"Edit collection"</string>
     <string name="l10n_web_library_favorite" formatted="false">"Add to favourites"</string>
+    <string name="l10n_web_library_options" formatted="false">"Options: {title}"</string>
     <string name="l10n_web_library_read" formatted="false">"Read"</string>
     <string name="l10n_web_library_unfavorite" formatted="false">"Remove from favourites"</string>
     <string name="l10n_web_player_paused" formatted="false">"Paused"</string>
@@ -287,6 +335,7 @@
     <string name="l10n_web_updates_checking_beta" formatted="false">"Checking beta and stable releases…"</string>
     <string name="l10n_web_updates_checking_stable" formatted="false">"Checking stable releases…"</string>
     <string name="l10n_web_updates_continue" formatted="false">"Continue"</string>
+    <string name="l10n_web_updates_install_version" formatted="false">"Install {version}?"</string>
     <string name="l10n_web_updates_no_beta" formatted="false">"No beta or stable releases published."</string>
     <string name="l10n_web_updates_no_stable" formatted="false">"No stable release available."</string>
     <string name="l10n_web_updates_up_to_date" formatted="false">"You already have this version or a newer version."</string>

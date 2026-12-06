@@ -17,9 +17,18 @@ final class AppLanguage {
     static void set(Context context,String value){
         context.getSharedPreferences(FILE,Context.MODE_PRIVATE).edit().putString(KEY,normalize(value)).apply();
     }
-    static String text(Context context,int id){
+    static String text(Context context,int id,Object... args){
         Configuration config=new Configuration(context.getResources().getConfiguration());
         config.setLocales(new LocaleList(Locale.forLanguageTag(locale(context))));
-        return context.createConfigurationContext(config).getString(id);
+        return format(context.createConfigurationContext(config).getString(id),args);
+    }
+    static String format(String template,Object... args){
+        java.util.Map<String,String> values=new java.util.HashMap<>();
+        for(int i=0;i+1<args.length;i+=2)values.put(String.valueOf(args[i]),String.valueOf(args[i+1]));
+        java.util.regex.Matcher matcher=java.util.regex.Pattern.compile("\\{([a-z][a-z0-9_]*)\\}").matcher(template);
+        StringBuffer out=new StringBuffer();
+        while(matcher.find())matcher.appendReplacement(out,java.util.regex.Matcher.quoteReplacement(values.getOrDefault(matcher.group(1),matcher.group())));
+        matcher.appendTail(out);
+        return out.toString();
     }
 }

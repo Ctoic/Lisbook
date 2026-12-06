@@ -31,7 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class PlayerActivity extends AppearanceActivity {
-    private String tr(int id){return AppLanguage.text(this,id);}
+    private String tr(int id,Object... args){return AppLanguage.text(this,id,args);}
     private MobileUi ui;
     private ReadingState reading;
     private LinearLayout playerPage, chaptersPage, chapterControls, favorite, download, speedTile, timerTile;
@@ -404,14 +404,14 @@ public final class PlayerActivity extends AppearanceActivity {
         }
         void bind(JSONObject entry,boolean selected){
             String index=entry.optString("number");
-            String label=entry.optString("title","Chapitre "+index);
+            String label=entry.optString("title",tr(R.string.l10n_web_copy_chapter_number,"number",index));
             number.setText(index);
             number.setTextColor(selected?ui.ACCENT:ui.MUTED);
             name.setText(label);
             current.setVisibility(selected?View.VISIBLE:View.GONE);
             setBackground(ui.ripple(selected?ui.SOFT:Color.TRANSPARENT,10,0));
             setSelected(selected);
-            setContentDescription((selected?"En cours : ":"Écouter : ")+label);
+            setContentDescription(selected?tr(R.string.l10n_android_player_current_title,"title",label):tr(R.string.l10n_android_player_listen_title,"title",label));
         }
     }
 
@@ -460,13 +460,13 @@ public final class PlayerActivity extends AppearanceActivity {
         setControlEnabled(timerTile,ready);
         String speedText=new java.text.DecimalFormat("0.##").format(intent.getFloatExtra("speed",1f))+"×";
         speed.setText(speedText);
-        speedTile.setContentDescription("Vitesse de lecture : "+speedText);
+        speedTile.setContentDescription(tr(R.string.l10n_android_components_speed_value,"speed",speedText));
         long sleep=intent.getLongExtra("sleep_remaining",0);
         String minutes=((sleep+59999)/60000)+" min";
         timer.setText(sleep>0?minutes:tr(R.string.l10n_android_player_timer));
         timer.setTextColor(sleep>0?ui.ACCENT:ui.MUTED);
         timerTile.setSelected(sleep>0);
-        timerTile.setContentDescription(sleep>0?"Minuterie : "+minutes+" restantes":tr(R.string.l10n_android_player_timer));
+        timerTile.setContentDescription(sleep>0?tr(R.string.l10n_android_player_timer_value,"time",minutes):tr(R.string.l10n_android_player_timer));
 
         favoriteKey=DownloadStore.valid(activeBook)?"book:"+activeBook
             :source.startsWith("content:")?ReadingState.key(Uri.parse(source)):"";
@@ -485,7 +485,7 @@ public final class PlayerActivity extends AppearanceActivity {
 
     private void updatePlaybackStatus(String state,boolean online,String error){
         if(error!=null&&!error.isEmpty()){
-            if(!TextUtils.equals(status.getText(),error))status.setText(error);
+            String localized=AudioService.displayError(this,error);if(!TextUtils.equals(status.getText(),localized))status.setText(localized);
             return;
         }
         String message;
@@ -550,12 +550,12 @@ public final class PlayerActivity extends AppearanceActivity {
         setControlEnabled(chapterPrev,ready&&currentChapter>0);
         setControlEnabled(chapterNext,ready&&currentChapter>=0&&currentChapter+1<queue.size());
         chapterControls.setVisibility(hasBook?View.VISIBLE:View.GONE);
-        chaptersButton.setText(queue.isEmpty()?tr(R.string.l10n_web_copy_chapters):"Chapitres · "+queue.size());
+        chaptersButton.setText(queue.isEmpty()?tr(R.string.l10n_web_copy_chapters):tr(R.string.l10n_android_player_chapter_count,"count",queue.size()));
         chapterBook.setText(titleText);
         chapterBook.setVisibility(titleText.isEmpty()?View.GONE:View.VISIBLE);
         String summary="";
         if(currentChapter>=0){
-            summary="Chapitre "+(currentChapter+1)+" sur "+queue.size();
+            summary=tr(R.string.l10n_android_player_chapter_progress,"current",currentChapter+1,"total",queue.size());
         }else if(localQueue&&!queue.isEmpty()){
             summary=tr(R.string.l10n_android_home_downloaded);
         }
@@ -615,9 +615,9 @@ public final class PlayerActivity extends AppearanceActivity {
         String start=MobileUi.clock(Math.max(0,position));
         String end=MobileUi.clock(Math.max(0,duration-position));
         elapsed.setText(start);
-        elapsed.setContentDescription("Temps écoulé : "+start);
+        elapsed.setContentDescription(tr(R.string.l10n_android_player_elapsed,"time",start));
         remaining.setText(duration==0?"—":"−"+end);
-        remaining.setContentDescription(duration==0?tr(R.string.l10n_android_player_unknown_duration):"Temps restant : "+end);
+        remaining.setContentDescription(duration==0?tr(R.string.l10n_android_player_unknown_duration):tr(R.string.l10n_android_player_remaining,"time",end));
     }
     private void seekTo(int position){
         send(new Intent(this,AudioService.class).setAction(AudioService.SEEK).putExtra("position",position));

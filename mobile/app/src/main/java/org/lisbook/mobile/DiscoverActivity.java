@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.*;
 
 public final class DiscoverActivity extends AppearanceActivity {
-    private String tr(int id){return AppLanguage.text(this,id);}
+    private String tr(int id,Object... args){return AppLanguage.text(this,id,args);}
     private static final String[] FIELDS={"title","author","genre"};
     private static final int[] SEARCH_HINTS={R.string.l10n_android_discover_title_hint,R.string.l10n_android_discover_author_hint,R.string.l10n_android_discover_genre_hint};
     private static final String[] LANGUAGES={"","English","French"};
@@ -433,7 +433,7 @@ public final class DiscoverActivity extends AppearanceActivity {
 
     private void refreshCatalogueStatus(){
         int count=bookRows.books.size();
-        String label=count==1?"1 livre audio vérifié":count+" livres audio vérifiés";
+        String label=(count==1?tr(R.string.l10n_android_discover_verified_count_one,"count",count):tr(R.string.l10n_android_discover_verified_count_many,"count",count));
         if(pageLoading)label=count==0?tr(R.string.l10n_web_catalogue_checking_books):label+" · Chargement de la suite…";
         else if(pageFailed)label=count==0?tr(R.string.l10n_android_discover_unavailable):label+" · Impossible de charger la suite.";
         else if(!catalogueStarted)label=tr(R.string.l10n_android_discover_catalogue_search);
@@ -689,7 +689,7 @@ public final class DiscoverActivity extends AppearanceActivity {
         ui.add(summary,actions,16);
 
         int total=chapters.size();
-        ui.add(tracks,ui.sectionTitle(total==1?"1 chapitre":total+" chapitres"),0);
+        ui.add(tracks,ui.sectionTitle((total==1?tr(R.string.l10n_android_discover_chapter_count_one,"count",total):tr(R.string.l10n_web_catalogue_chapter_count,"count",total))),0);
         int start=chapterPage*12;
         int end=Math.min(start+12,total);
         for(int index=start;index<end;index++){
@@ -763,7 +763,7 @@ public final class DiscoverActivity extends AppearanceActivity {
         if(saved){
             row.addView(new View(this),new LinearLayout.LayoutParams(ui.dp(52),ui.dp(48)));
         }else{
-            ui.action(row,ui.plainIconAction("download","Télécharger "+chapter.title,false,
+            ui.action(row,ui.plainIconAction("download",tr(R.string.l10n_android_discover_download_named,"title",chapter.title),false,
                 ()->confirm(chapter,refresh)),4);
         }
         return row;
@@ -850,7 +850,7 @@ public final class DiscoverActivity extends AppearanceActivity {
         });
     }
     private void showSaved(){if(busy)return;useDetailPane(false);savedMode=true;detailMode=false;results.removeAllViews();setBusy(false);List<JSONObject> list=store.list();setDetailStatus(list.size()+" downloaded chapters · no internet needed");
-        if(list.isEmpty())ui.add(results,ui.text("No downloads yet. Search online to add a chapter.",15,ui.MUTED,false),8);
+        if(list.isEmpty())ui.add(results,ui.text(tr(R.string.l10n_android_discover_no_downloads),15,ui.MUTED,false),8);
         for(JSONObject item:list){LinearLayout row=ui.column();ui.pad(row,14,12,14,12);row.setBackground(ui.shape(ui.SURFACE,14,ui.LINE));row.addView(ui.heading(item.optString("bookTitle"),17));ui.add(row,ui.text(item.optString("title")+" · "+item.optString("author"),13,ui.MUTED,false),6);ui.add(row,ui.button(tr(R.string.l10n_web_catalogue_listen_offline),true,()->play(item.optString("book"),item.optString("number"),item.optString("bookTitle")+" · "+item.optString("title"))),10);ui.add(row,ui.button(tr(R.string.l10n_android_library_delete_download),false,()->new LisbookDialog.Builder(this).setTitle(tr(R.string.l10n_android_discover_delete_prompt)).setMessage(tr(R.string.l10n_android_discover_delete_warning)).setNegativeButton(tr(R.string.l10n_common_cancel),null).setPositiveButton(tr(R.string.l10n_web_library_delete),(d,w)->{
                 if(busy)return;setBusy(true);worker.execute(()->{String message;try{store.remove(item.optString("book"),item.optString("number"));message=tr(R.string.l10n_android_discover_deleted);}catch(Exception e){message=tr(R.string.l10n_android_discover_delete_failed);}final String m=message;runOnUiThread(()->{if(destroyed)return;setBusy(false);showSaved();setDetailStatus(m);});});
             }).show()),8);ui.add(results,row,8);}

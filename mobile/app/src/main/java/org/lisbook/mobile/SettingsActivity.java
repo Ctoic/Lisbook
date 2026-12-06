@@ -44,7 +44,7 @@ public final class SettingsActivity extends AppearanceActivity {
         ui.add(body,ui.text("Lisbook · "+BuildConfig.VERSION_NAME+"\n"+BuildConfig.REVISION+" · "+BuildConfig.BUILT_AT,12,ui.MUTED,false),MobileUi.SPACE_2);
         ui.add(body,ui.text(tr(R.string.l10n_android_settings_rights),12,ui.MUTED,false),MobileUi.SPACE_3);
     }
-    private String tr(int id){return AppLanguage.text(this,id);}
+    private String tr(int id,Object... args){return AppLanguage.text(this,id,args);}
     private void chooseAppearance(){
         if(transferring||checking)return;
         final String[] modes={AppAppearance.SYSTEM,AppAppearance.LIGHT,AppAppearance.DARK};
@@ -154,11 +154,11 @@ public final class SettingsActivity extends AppearanceActivity {
     private void confirmUpdate(){
         if(transferring||checking||detectedTag.isEmpty()||!UpdateCheck.newer(detectedTag,BuildConfig.VERSION_NAME,beta))return;
         final boolean selectedBeta=beta;final String confirmedTag=detectedTag;
-        new LisbookDialog.Builder(this).setTitle("Installer "+confirmedTag+" ?").setMessage((confirmedTag.contains("-rc.")?"Cette version Bêta peut présenter des anomalies. Sauvegardez vos données. ":"")+tr(R.string.l10n_android_settings_verify_file)).setNegativeButton(tr(R.string.l10n_common_cancel),null).setPositiveButton(tr(R.string.l10n_web_updates_continue),(d,w)->{
+        new LisbookDialog.Builder(this).setTitle(tr(R.string.l10n_web_updates_install_version,"version",confirmedTag)").setMessage((confirmedTag.contains("-rc.")?"Cette version Bêta peut présenter des anomalies. Sauvegardez vos données. ":"")+tr(R.string.l10n_android_settings_verify_file)).setNegativeButton(tr(R.string.l10n_common_cancel),null).setPositiveButton(tr(R.string.l10n_web_updates_continue),(d,w)->{
             if(!getPackageManager().canRequestPackageInstalls()){try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,android.net.Uri.parse("package:"+getPackageName())));updateStatus.setText(tr(R.string.l10n_android_settings_allow_install));}catch(Exception e){updateStatus.setText(tr(R.string.l10n_android_settings_permission_unavailable));}return;}
             transferring=true;channelButton.setEnabled(false);transferCancel.set(false);updateButton.setEnabled(false);installButton.setEnabled(false);cancelUpdate.setVisibility(View.VISIBLE);updateStatus.setText(tr(R.string.l10n_android_settings_verifying));
             updateStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_NONE);
-            new Thread(()->{java.io.File file=null;String error=null;try{final long[] last={0};file=UpdateCheck.stage(this,selectedBeta,confirmedTag,transferCancel,bytes->{long now=android.os.SystemClock.elapsedRealtime();if(now-last[0]>500){last[0]=now;runOnUiThread(()->{if(!isDestroyed())updateStatus.setText("Téléchargement : "+(bytes/1048576)+" Mio");});}});}catch(Exception e){error=transferCancel.get()?tr(R.string.l10n_android_settings_cancelled):"Mise à jour refusée ou indisponible : "+e.getMessage();}
+            new Thread(()->{java.io.File file=null;String error=null;try{final long[] last={0};file=UpdateCheck.stage(this,selectedBeta,confirmedTag,transferCancel,bytes->{long now=android.os.SystemClock.elapsedRealtime();if(now-last[0]>500){last[0]=now;runOnUiThread(()->{if(!isDestroyed())updateStatus.setText(tr(R.string.l10n_android_settings_download_progress,"size",bytes/1048576));});}});}catch(Exception e){error=transferCancel.get()?tr(R.string.l10n_android_settings_cancelled):tr(R.string.l10n_android_settings_update_error,"error",e.getMessage());}
                 final java.io.File result=file;final String message=error;runOnUiThread(()->{if(isFinishing()||isDestroyed()){if(result!=null)result.delete();return;}transferring=false;channelButton.setEnabled(true);updateButton.setEnabled(true);installButton.setEnabled(true);cancelUpdate.setVisibility(View.GONE);
                     updateStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
                     if(result==null){updateStatus.setText(message);return;}if(staged!=null)staged.delete();staged=result;updateStatus.setText(tr(R.string.l10n_android_settings_verified));

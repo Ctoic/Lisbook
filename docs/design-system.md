@@ -75,3 +75,7 @@ Le manifeste `i18n/android-keys.json` sélectionne les clés natives dans le cat
 ### 12.05 — Deuxième incrément Android
 
 Les libellés, états simples, dialogues, filtres et messages d'erreur des cinq écrans natifs restants (bibliothèque, découverte LibriVox, téléchargements, catalogue PDF/EPUB, lecteur audio) utilisent les ressources générées. Les identifiants techniques de navigation, états du service audio et codes des fournisseurs restent inchangés. Les tests natifs vérifient aussi les libellés anglais du lecteur, des téléchargements et de la navigation. Les chaînes composées, compteurs, notifications et erreurs du service restent à migrer; la synchronisation linguistique du WebView et le choix public de langue restent à implémenter.
+
+### 12.05 — Troisième incrément Android
+
+Les ressources communes prennent en charge les paramètres nommés, compteurs singulier/pluriel et messages dynamiques natifs. Les notifications audio et les erreurs affichées sont localisées sans modifier les états internes du service. Le WebView reçoit la langue native effective au démarrage via un marqueur de langue dans son agent utilisateur; le moteur Web ne consulte pas sa préférence locale en mode natif. La sélection publique, le changement en cours de session, le choix automatique de la langue système et l'audit des dernières chaînes restent à réaliser. Les tests ajoutés vérifient l'interpolation et la traduction des erreurs sans altérer les valeurs utilisateur.

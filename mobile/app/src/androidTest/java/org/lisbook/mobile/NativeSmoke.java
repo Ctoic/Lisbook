@@ -456,6 +456,9 @@ public final class NativeSmoke extends Instrumentation {
             AppLanguage.set(context,"en");
             require(AppLanguage.text(context,R.string.l10n_navigation_home).equals("Home"),"English native resources");
             require(AppLanguage.locale(context).equals("en"),"persisted locale");
+            require(AppLanguage.text(context,R.string.l10n_android_player_chapter_progress,"current",2,"total",9).equals("Chapter 2 of 9"),"parameterized native translation");
+            require(AudioService.displayError(context,"Impossible de lire ce fichier").equals("Unable to play this file"),"localized service error");
+            require(AppLanguage.format("{title}","title","$5 {current}").equals("$5 {current}"),"user text is not reinterpreted");
             require(AppLanguage.text(context,R.string.l10n_android_settings_downloads).equals("Downloads"),"English downloads label");
             require(AppLanguage.text(context,R.string.l10n_android_player_no_audio).equals("No audio playing"),"English player state");
             runOnMainSync(()->{

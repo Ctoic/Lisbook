@@ -14,7 +14,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public final class LibraryActivity extends AppearanceActivity {
-    private String tr(int id){return AppLanguage.text(this,id);}
+    private String tr(int id,Object... args){return AppLanguage.text(this,id,args);}
     private static final int MANAGED=51,REFERENCED=52,AUDIO=53;
     private static final int SHELF_BATCH=24;
     private static final String OFFLINE_BOOK="offline_book";
@@ -114,7 +114,7 @@ public final class LibraryActivity extends AppearanceActivity {
         ui.add(body,filters,MobileUi.SPACE_3);
 
         LinearLayout toolbar=ui.row();
-        countLabel=ui.text("0 éléments",13,ui.MUTED,true);
+        countLabel=ui.text(tr(R.string.l10n_android_library_zero_items),13,ui.MUTED,true);
         toolbar.addView(countLabel,new LinearLayout.LayoutParams(0,-2,1));
         gridButton=shelfAction("grid",tr(R.string.l10n_web_copy_grid_view),()->setGrid(true));
         listButton=shelfAction("list",tr(R.string.l10n_web_copy_list_view),()->setGrid(false));
@@ -259,11 +259,11 @@ public final class LibraryActivity extends AppearanceActivity {
         if(request==AUDIO){String name=tr(R.string.l10n_android_library_local_audio);try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst()&&c.getString(0)!=null)name=c.getString(0);}catch(Exception ignored){}play(uri,name);return;}
         if(request!=MANAGED&&request!=REFERENCED)return;
         busy=true;status.setText(tr(R.string.l10n_android_library_preparing));
-        worker.execute(()->{String message;try{store.register(uri,request==MANAGED);message=tr(R.string.l10n_android_library_folder_saved);}catch(Exception e){message="Impossible de préparer le dossier : "+e.getMessage();}
+        worker.execute(()->{String message;try{store.register(uri,request==MANAGED);message=tr(R.string.l10n_android_library_folder_saved);}catch(Exception e){message=tr(R.string.l10n_android_library_prepare_error,"error",e.getMessage());}
             final String m=message;runOnUiThread(()->{if(destroyed)return;busy=false;status.setText(m);reload(true);});});
     }
     private void play(Uri uri,String name){
-        try{startForegroundService(new Intent(this,AudioService.class).setAction(AudioService.OPEN).setData(uri).putExtra("title",name));status.setText("Ouverture : "+name);}
+        try{startForegroundService(new Intent(this,AudioService.class).setAction(AudioService.OPEN).setData(uri).putExtra("title",name));status.setText(tr(R.string.l10n_android_library_opening,"name",name));}
         catch(Exception e){status.setText("Unable to start playback: "+e.getClass().getSimpleName());}
     }
     private void open(LibraryStore.Item item){
@@ -358,7 +358,7 @@ public final class LibraryActivity extends AppearanceActivity {
                     });
                 }).show());
             unlink.setBackground(ui.ripple(Color.TRANSPARENT,12,0));
-            unlink.setContentDescription("Délier : "+root.name);
+            unlink.setContentDescription(tr(R.string.l10n_android_library_unlink_named,"name",root.name));
             line.addView(unlink);
             ui.add(rootPanel,line,MobileUi.SPACE_1);
             rootPanel.addView(ui.divider());
@@ -398,13 +398,13 @@ public final class LibraryActivity extends AppearanceActivity {
         labels.addView(ui.heading(title,22));
         String author=first.optString("author");
         if(!author.isEmpty())ui.add(labels,text(author,13),4);
-        ui.add(labels,text(chapters.size()+(chapters.size()==1?" chapitre téléchargé":" chapitres téléchargés"),12),6);
+        ui.add(labels,text((chapters.size()==1?tr(R.string.l10n_android_library_download_count_one,"count",chapters.size()):tr(R.string.l10n_android_library_download_count_many,"count",chapters.size())),12),6);
         summary.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
         ui.add(offlineChapters,summary,8);
 
         for(JSONObject chapter:chapters){
             String number=chapter.optString("number");
-            String name=chapter.optString("title","Chapitre "+number);
+            String name=chapter.optString("title",tr(R.string.l10n_web_copy_chapter_number,"number",number));
             LinearLayout row=ui.row();
             LinearLayout listen=ui.row();
             listen.setMinimumHeight(ui.dp(56));
@@ -414,11 +414,11 @@ public final class LibraryActivity extends AppearanceActivity {
             TextView label=ui.text(number+". "+name,15,ui.INK,true);
             ui.pad(label,12,0,0,0);
             listen.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-            listen.setContentDescription("Écouter hors ligne : "+name);
+            listen.setContentDescription(tr(R.string.l10n_android_library_listen_named,"name",name));
             listen.setFocusable(true);
             listen.setOnClickListener(view->playOfflineChapter(chapter,title,name));
             row.addView(listen,new LinearLayout.LayoutParams(0,-2,1));
-            ui.action(row,ui.plainIconAction("trash","Supprimer : "+name,false,()->removeOfflineChapter(number,name)),0);
+            ui.action(row,ui.plainIconAction("trash",tr(R.string.l10n_android_library_delete_named,"name",name),false,()->removeOfflineChapter(number,name)),0);
             ui.add(offlineChapters,row,MobileUi.SPACE_1);
             offlineChapters.addView(ui.divider());
         }
@@ -463,7 +463,7 @@ public final class LibraryActivity extends AppearanceActivity {
         for(org.json.JSONObject o:documents){String key=o.optString("key");ShelfEntry e=new ShelfEntry(o.optString("title"),o.optString("author"),o.optString("kind"),"ebook:"+key);e.documentKey=key;e.documentItem=o.optString("item");e.rank=recent.getOrDefault(e.favoriteKey,9999);e.open=()->EbookActivity.open(this,key);e.remove=()->new LisbookDialog.Builder(this).setTitle(tr(R.string.l10n_android_library_delete_book)).setNegativeButton(tr(R.string.l10n_common_cancel),null).setPositiveButton(tr(R.string.l10n_web_library_delete),(d,w)->worker.execute(()->{try{docs.remove(key);runOnUiThread(()->{if(!destroyed)render();});}catch(Exception ex){runOnUiThread(()->{if(!destroyed)status.setText(tr(R.string.l10n_android_library_delete_failed_short));});}})).show();if(matches(e,q))entries.add(e);}
         if(!offlineOnly)for(LibraryStore.Item item:items){ShelfEntry e=new ShelfEntry(LinkedDocuments.title(item.name),tr(R.string.l10n_android_library_local_file),item.kind,item.uri);e.linkedUri=item.uri;e.available=item.available&&Boolean.TRUE.equals(online.get(item.root));e.open=()->open(item);e.rank=recent.getOrDefault("ebook:"+LinkedDocuments.key(item.uri),recent.getOrDefault(e.favoriteKey,9999));if(e.kind.equals("audio"))e.percent=editorial.percent(item.uri);if(matches(e,q))entries.add(e);}
         Comparator<ShelfEntry> byTitle=Comparator.comparing(e->e.title.toLowerCase(Locale.ROOT));entries.sort(recentSort?Comparator.comparingInt((ShelfEntry e)->e.rank).thenComparing(byTitle):byTitle);
-        countLabel.setText(entries.size()+(entries.size()==1?" élément":" éléments"));
+        countLabel.setText((entries.size()==1?tr(R.string.l10n_android_library_item_count_one,"count",entries.size()):tr(R.string.l10n_android_library_item_count_many,"count",entries.size())));
         int width=ui.contentWidth();
         int newColumns=width>=840?5:width>=600?4:width>=450?3:2;
         if(reuseTiles&&columns==newColumns&&keepRenderedTiles(entries))return;
@@ -582,7 +582,7 @@ public final class LibraryActivity extends AppearanceActivity {
         if(!gridMode)ui.pad(info,12,0,0,0);
         LinearLayout titleRow=ui.row();
         titleRow.addView(editorial.label(entry.title,gridMode?14:16),new LinearLayout.LayoutParams(0,-2,1));
-        FrameLayout more=ui.plainIconAction("more","Options : "+entry.title,false,()->{});
+        FrameLayout more=ui.plainIconAction("more",tr(R.string.l10n_web_library_options,"title",entry.title),false,()->{});
         more.setOnClickListener(v->showShelfOptions(more,entry));
         titleRow.addView(more,new LinearLayout.LayoutParams(ui.dp(48),ui.dp(48)));
         info.addView(titleRow);

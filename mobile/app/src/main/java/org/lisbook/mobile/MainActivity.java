@@ -85,7 +85,7 @@ public final class MainActivity extends AppearanceActivity {
             web.goBack();
         }else route("Read");
     }
-    private String tr(int id){return AppLanguage.text(this,id);}
+    private String tr(int id,Object... args){return AppLanguage.text(this,id,args);}
     private void rebuildNav(){LinearLayout previous=nav;nav=ui.nav(selected,this::route);ui.placeNav(shell,previous,nav);nav.setVisibility(readerImmersive?View.GONE:View.VISIBLE);}
     private View createHome(){
         ScrollView scroll=new ScrollView(this);
@@ -195,7 +195,7 @@ public final class MainActivity extends AppearanceActivity {
                         .putExtra("book_id",id).putExtra("cover_url",cover).putExtra("offline_only",true));
                 }catch(Exception ex){Toast.makeText(this,tr(R.string.l10n_web_catalogue_audio_unavailable),Toast.LENGTH_SHORT).show();}
             });
-            chapterLink.setContentDescription("Écouter "+chapter);
+            chapterLink.setContentDescription(tr(R.string.l10n_android_home_listen_title,"title",chapter));
             ui.add(contextPanel,chapterLink,4);
             if(++shown>=5)break;
         }
@@ -299,7 +299,7 @@ public final class MainActivity extends AppearanceActivity {
         ui.add(info,ui.text(detail,12,ui.MUTED,false),5);
         e.progress(info,progress);
         line.addView(info,new LinearLayout.LayoutParams(0,-2,1));
-        line.addView(ui.plainIconAction(icon,"Reprendre "+title,true,resume));
+        line.addView(ui.plainIconAction(icon,tr(R.string.l10n_android_home_resume_title,"title",title),true,resume));
         ui.add(panel,line,12);
     }
     private void renderRecent(){
@@ -323,7 +323,7 @@ public final class MainActivity extends AppearanceActivity {
             if(!"content".equals(uri.getScheme())&&!"https".equals(uri.getScheme()))continue;
             String title=item.optString("title",tr(R.string.l10n_web_copy_audiobook)),bookId=id;
             int pos=getSharedPreferences("audio-progress",MODE_PRIVATE).getInt(uri.toString(),0);
-            String detail=pos>0?"Reprendre à "+MobileUi.clock(pos):tr(R.string.l10n_audio_play);
+            String detail=pos>0?tr(R.string.l10n_web_copy_resume_at,"position",MobileUi.clock(pos)):tr(R.string.l10n_audio_play);
             addResumeItem(listening,e,e.cover(title,"audio",id,cover,false),title,detail,e.percent(uri.toString()),"play",()->{
                 try{
                     startForegroundService(new Intent(this,AudioService.class).setAction(AudioService.OPEN).setData(uri)
@@ -422,7 +422,7 @@ public final class MainActivity extends AppearanceActivity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setSupportMultipleWindows(false);s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setMediaPlaybackRequiresUserGesture(true);
-        s.setUserAgentString(s.getUserAgentString()+" LisbookAndroid/1.0");
+        s.setUserAgentString(s.getUserAgentString()+" LisbookAndroid/1.0 LisbookLocale/"+AppLanguage.locale(this));
         CookieManager.getInstance().setAcceptCookie(false);
         web.setWebViewClient(new WebViewClient(){
             @Override public void onPageFinished(WebView v,String url){if(url==null||!"/reader.html".equals(Uri.parse(url).getPath()))setReaderImmersive(false);if(url!=null&&local(Uri.parse(url)))syncReaderAppearance();}

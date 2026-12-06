@@ -19,7 +19,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class EbookActivity extends AppearanceActivity {
-    private String tr(int id){return AppLanguage.text(this,id);}
+    private String tr(int id,Object... args){return AppLanguage.text(this,id,args);}
     private static final int MAX_PAGE=100;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private MobileUi ui;
@@ -307,7 +307,7 @@ public final class EbookActivity extends AppearanceActivity {
     private void save(EbookCatalog.Entry entry,EbookCatalog.Choice format){
         if(busy)return;
         working(true);
-        status.setText("Téléchargement "+format.kind.toUpperCase(Locale.ROOT)+"…");
+        status.setText(tr(R.string.l10n_android_ebooks_download_format,"format",format.kind.toUpperCase(Locale.ROOT)));
         worker.execute(()->{
             try{
                 String key=new DocumentStore(this).save(entry,format);

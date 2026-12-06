@@ -59,7 +59,7 @@ final class MobileUi {
         DARK=light?DesignTokens.LIGHT_INK:DesignTokens.DARK_INK;
         CONTROL_BORDER=light?DesignTokens.LIGHT_CONTROL_LINE:DesignTokens.DARK_CONTROL_LINE;
     }
-    String tr(int id){return AppLanguage.text(c,id);}
+    String tr(int id,Object... args){return AppLanguage.text(c,id,args);}
     static int contentWidth(int widthDp){return Math.min(widthDp,1280);}
     static int contentLimit(int width,int height){return railFor(width,height)?1280:720;}
     private int contentLimit(){android.content.res.Configuration cfg=c.getResources().getConfiguration();return contentLimit(cfg.screenWidthDp,cfg.screenHeightDp);}
@@ -413,7 +413,7 @@ final class MobileUi {
             toggle=playbackButton(TARGET,tr(R.string.l10n_audio_play),()->control.accept(AudioService.TOGGLE));transportRow.addView(toggle);
             forward=transport("forward","30",tr(R.string.l10n_web_copy_forward),()->control.accept(AudioService.FORWARD));transportRow.addView(forward);
             next=plainIconAction("next",tr(R.string.l10n_web_copy_next_chapter),false,()->openChapter(currentChapter+1));transportRow.addView(next);
-            secondary=row();speedLabel=text("1×",14,INK,true);speedLabel.setGravity(Gravity.CENTER);speedLabel.setBackground(ripple(Color.TRANSPARENT,24,0));speedLabel.setContentDescription("Vitesse de lecture : 1×");speedLabel.setFocusable(true);speedLabel.setOnClickListener(v->chooseSpeed());secondary.addView(speedLabel,new LinearLayout.LayoutParams(dp(56),dp(48)));
+            secondary=row();speedLabel=text("1×",14,INK,true);speedLabel.setGravity(Gravity.CENTER);speedLabel.setBackground(ripple(Color.TRANSPARENT,24,0));speedLabel.setContentDescription(tr(R.string.l10n_android_components_speed_one));speedLabel.setFocusable(true);speedLabel.setOnClickListener(v->chooseSpeed());secondary.addView(speedLabel,new LinearLayout.LayoutParams(dp(56),dp(48)));
             timer=plainIconAction("moon",tr(R.string.l10n_android_components_timer),false,()->chooseTimer());secondary.addView(timer);
             queueButton=plainIconAction("list",tr(R.string.l10n_android_components_queue),false,()->openPlayer());secondary.addView(queueButton);secondary.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
             LinearLayout.LayoutParams transportLayout=new LinearLayout.LayoutParams(-2,-2);transportLayout.setMarginStart(dp(SPACE_1));top.addView(transportRow,transportLayout);
@@ -460,13 +460,13 @@ final class MobileUi {
             title.setText(parts[0]);
             subtitle.setText(parts.length>1?parts[1]:"");
             subtitle.setVisibility(parts.length>1?VISIBLE:GONE);
-            String openLabel="Ouvrir le lecteur audio : "+nowPlaying;
+            String openLabel=tr(R.string.l10n_android_components_open_audio,"title",nowPlaying);
             if(!TextUtils.equals(identity.getContentDescription(),openLabel))identity.setContentDescription(openLabel);
             int pos=i.getIntExtra("position",0);duration=i.getIntExtra("duration",0);ready=!stopped&&duration>0;
             String elapsedTime=clock(pos),totalTime=clock(duration);
             if(ready){
                 compactTime.setText(elapsedTime+" / "+totalTime);
-                compactTime.setContentDescription("Temps écoulé : "+elapsedTime+". Durée : "+totalTime);
+                compactTime.setContentDescription(tr(R.string.l10n_android_components_elapsed_duration,"elapsed",elapsedTime,"total",totalTime));
             }else{
                 compactTime.setText("Loading".equals(state)?tr(R.string.l10n_common_loading):"");
                 compactTime.setContentDescription(null);
@@ -483,7 +483,7 @@ final class MobileUi {
             enabled(previous,ready&&currentChapter>0);enabled(next,ready&&currentChapter>=0&&currentChapter+1<chapters.size());for(View v:new View[]{back,forward,toggle,speedLabel,timer,seek})enabled(v,ready);
             int percent=duration>0?(int)Math.min(1000,1000L*pos/duration):0;progress.setProgress(percent);if(!dragging){seek.setProgress(percent);elapsed.setText(elapsedTime);}total.setText(totalTime);
             boolean playing="Playing".equals(state);playbackIcon(toggle,playing,DARK);toggle.setContentDescription(playing?tr(R.string.l10n_audio_pause):tr(R.string.l10n_audio_play));
-            String speed=new java.text.DecimalFormat("0.##").format(i.getFloatExtra("speed",1f))+"×";speedLabel.setText(speed);speedLabel.setContentDescription("Vitesse de lecture : "+speed);long remain=i.getLongExtra("sleep_remaining",0);timer.setContentDescription(remain>0?"Minuterie : "+((remain+59999)/60000)+" min restantes":tr(R.string.l10n_android_components_timer));timer.setBackground(ripple(remain>0?SOFT:Color.TRANSPARENT,24,0));
+            String speed=new java.text.DecimalFormat("0.##").format(i.getFloatExtra("speed",1f))+"×";speedLabel.setText(speed);speedLabel.setContentDescription(tr(R.string.l10n_android_components_speed_value,"speed",speed));long remain=i.getLongExtra("sleep_remaining",0);timer.setContentDescription(remain>0?tr(R.string.l10n_android_components_timer_remaining,"minutes",(remain+59999)/60000):tr(R.string.l10n_android_components_timer));timer.setBackground(ripple(remain>0?SOFT:Color.TRANSPARENT,24,0));
         }
     }
     static android.graphics.drawable.Drawable lucide(Context c,String name,int color){String resource;switch(name){case "brand": resource="lisbook_brand_symbol";break;case "home": resource="lucide_house";break;case "library": resource="lucide_library_big";break;case "audio": resource="lucide_headphones";break;case "book": resource="lucide_book_open";break;case "discover": resource="lucide_compass";break;case "folder": resource="lucide_folder";break;case "pdf": resource="lucide_file_text";break;case "play": resource="lucide_play";break;case "pause": resource="lucide_pause";break;case "download": resource="lucide_download";break;case "heart": resource="lucide_heart";break;case "search": resource="lucide_search";break;case "settings": resource="lucide_settings";break;case "more": resource="lucide_ellipsis_vertical";break;case "previous": resource="lucide_skip_back";break;case "next": resource="lucide_skip_forward";break;case "rewind": resource="lucide_rotate_ccw";break;case "forward": resource="lucide_rotate_cw";break;case "close": resource="lucide_x";break;case "chevron": resource="lucide_chevron_right";break;default:return null;}int id=c.getResources().getIdentifier(resource,"drawable",c.getPackageName());if(id==0)return null;android.graphics.drawable.Drawable d=c.getDrawable(id).mutate();d.setTint(color);return d;}

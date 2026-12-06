@@ -33,14 +33,19 @@ public final class AudioService extends Service {
     private String title="Lisbook",bookId="",coverUrl="";private float speed=1f;private long sleepDeadline=0;private final Runnable sleep=()->{sleepDeadline=0;pause(false);publish(true);};
     private boolean ready=false,foreground=false,focusHeld=false,resumeOnGain=false,offlineOnly=false;
     // Translate the notification, not the internal playback protocol.
-    private static String displayState(String state){switch(state){case "Loading":return "Chargement…";case "Playing":return "En cours de lecture";case "Paused":return "En pause";case "Stopped":return "Arrêté";case "Unable to play this file":return "Impossible de lire ce fichier";case "Unable to open audio":return "Impossible d’ouvrir l’audio";case "Audio focus unavailable":return "Sortie audio indisponible";case "Playback unavailable":return "Lecture indisponible";default:return "Lecteur audio";}}
+    private static String displayState(Context context,String state){switch(state){case "Loading":return AppLanguage.text(context,R.string.l10n_common_loading);case "Playing":return AppLanguage.text(context,R.string.l10n_android_components_playing);case "Paused":return AppLanguage.text(context,R.string.l10n_web_player_paused);case "Stopped":return AppLanguage.text(context,R.string.l10n_android_service_stopped);case "Unable to play this file":return AppLanguage.text(context,R.string.l10n_android_service_file_error);case "Unable to open audio":return AppLanguage.text(context,R.string.l10n_android_service_open_error);case "Audio focus unavailable":return AppLanguage.text(context,R.string.l10n_android_service_focus_error);case "Playback unavailable":return AppLanguage.text(context,R.string.l10n_android_discover_playback_unavailable);default:return AppLanguage.text(context,R.string.l10n_android_service_player);}}
+    static String displayError(Context context,String error){
+        if("Impossible de lire ce fichier".equals(error))return displayState(context,"Unable to play this file");
+        if("Impossible d’ouvrir l’audio".equals(error))return displayState(context,"Unable to open audio");
+        return error;
+    }
     private String state="Stopped";
     private final Runnable tick=new Runnable(){public void run(){if(sleepDeadline>0&&SystemClock.elapsedRealtime()>=sleepDeadline){handler.removeCallbacks(sleep);sleep.run();}if(ready){save();publish(false);}handler.postDelayed(this,2000);}};
     private final BroadcastReceiver noisy=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){pause(false);}};
     @Override public void onCreate(){
         super.onCreate();speed=getSharedPreferences("audio-settings",MODE_PRIVATE).getFloat("speed",1f);if(!validSpeed(speed))speed=1f;
         NotificationManager nm=getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Lecture de livres audio",NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL,AppLanguage.text(this,R.string.l10n_android_service_channel),NotificationManager.IMPORTANCE_LOW));
         session=new MediaSession(this,"Lisbook");
         session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS|MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
         session.setCallback(new MediaSession.Callback(){
@@ -177,7 +182,7 @@ public final class AudioService extends Service {
                     onStartCommand(new Intent(this,AudioService.class).setAction(OPEN).setData(uri).putExtra("title",chapterTitle)
                         .putExtra("book_id",book).putExtra("chapter_number",number).putExtra("cover_url",art).putExtra("offline_only",keepOffline),0,0);
                 });
-            }catch(Exception ex){handler.post(()->{if(request==selectionGeneration){android.widget.Toast.makeText(this,"Chapitre indisponible. Réessayez.",android.widget.Toast.LENGTH_SHORT).show();if(automatic)stop();else publish(false);}});}
+            }catch(Exception ex){handler.post(()->{if(request==selectionGeneration){android.widget.Toast.makeText(this,AppLanguage.text(this,R.string.l10n_android_service_chapter_unavailable),android.widget.Toast.LENGTH_SHORT).show();if(automatic)stop();else publish(false);}});}
         });
     }
     static boolean validSpeed(float v){return v==.75f||v==1f||v==1.25f||v==1.5f||v==1.75f||v==2f;}
@@ -208,11 +213,11 @@ public final class AudioService extends Service {
     private PendingIntent action(String action,int request){return PendingIntent.getService(this,request,new Intent(this,AudioService.class).setAction(action),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
     private Notification notification(){
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,PlayerActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(title).setContentText(displayState(state)).setContentIntent(open).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(playing())
+        return new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(title).setContentText(displayState(this,state)).setContentIntent(open).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(playing())
           .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_rew,"−15s",action(BACK,1)).build())
-          .addAction(new Notification.Action.Builder(playing()?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,playing()?"Pause":"Play",action(TOGGLE,2)).build())
+          .addAction(new Notification.Action.Builder(playing()?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,AppLanguage.text(this,playing()?R.string.l10n_audio_pause:R.string.l10n_audio_play),action(TOGGLE,2)).build())
           .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_ff,"+30s",action(FORWARD,3)).build())
-          .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Stop",action(STOP,4)).build())
+          .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,AppLanguage.text(this,R.string.l10n_web_copy_stop),action(STOP,4)).build())
           .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0,1,2)).build();
     }
     private void publish(boolean notify){

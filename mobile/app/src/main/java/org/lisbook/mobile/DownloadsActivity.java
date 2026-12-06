@@ -20,7 +20,7 @@ import java.util.Locale;
 import java.util.Map;
 
 public final class DownloadsActivity extends AppearanceActivity {
-    private String tr(int id){return AppLanguage.text(this,id);}
+    private String tr(int id,Object... args){return AppLanguage.text(this,id,args);}
     private MobileUi ui;
     private EditorialUi editorial;
     private MobileUi.AuxiliaryAudio auxiliaryAudio;
@@ -84,16 +84,16 @@ public final class DownloadsActivity extends AppearanceActivity {
         }
 
         int total=groups.size()+books.size();
-        ui.add(content,ui.text(total+(total==1?" livre hors ligne":" livres hors ligne"),14,ui.MUTED,false),0);
+        ui.add(content,ui.text((total==1?tr(R.string.l10n_android_downloads_book_count_one,"count",total):tr(R.string.l10n_android_downloads_book_count_many,"count",total)),14,ui.MUTED,false),0);
         if(!groups.isEmpty())ui.add(content,ui.sectionTitle(tr(R.string.l10n_android_downloads_audiobooks)),MobileUi.SPACE_4);
         for(Map.Entry<String,List<JSONObject>> group:groups.entrySet()){
             List<JSONObject> entries=group.getValue();
             JSONObject first=entries.get(0);
             String book=group.getKey();
             String title=first.optString("bookTitle",tr(R.string.l10n_web_copy_audiobook));
-            String count=entries.size()+(entries.size()==1?" chapitre":" chapitres");
+            String count=(entries.size()==1?tr(R.string.l10n_android_discover_chapter_count_one,"count",entries.size()):tr(R.string.l10n_web_catalogue_chapter_count,"count",entries.size()));
             View cover=editorial.cover(title,"audio",book,first.optString("cover"),false);
-            entry(cover,title,count+" · Audio","Chapitres hors ligne : "+title,()->LibraryActivity.openOfflineBook(this,book));
+            entry(cover,title,count+" · Audio",tr(R.string.l10n_android_downloads_chapter_title,"title",title),()->LibraryActivity.openOfflineBook(this,book));
         }
         if(!books.isEmpty())ui.add(content,ui.sectionTitle(tr(R.string.l10n_web_copy_documents)),MobileUi.SPACE_4);
         for(JSONObject document:books){
@@ -101,7 +101,7 @@ public final class DownloadsActivity extends AppearanceActivity {
             String kind=document.optString("kind");
             String key=document.optString("key");
             View cover=editorial.documentCover(title,kind,document.optString("item"),key,false);
-            entry(cover,title,kind.toUpperCase(Locale.ROOT),"Ouvrir hors ligne : "+title,()->EbookActivity.open(this,key));
+            entry(cover,title,kind.toUpperCase(Locale.ROOT),tr(R.string.l10n_android_downloads_open_title,"title",title),()->EbookActivity.open(this,key));
         }
     }
 
