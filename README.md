@@ -2,7 +2,7 @@
 
 A local-first personal reading and listening library for Web/PWA, Windows and Android. Original project by Najam Ali Abbas and community contributors: [Ctoic/Lisbook](https://github.com/Ctoic/Lisbook). This fork is maintained by YakeDev under the [MIT license](LICENSE).
 
-**Development status:** 1.0.0-rc.36, release stabilization. This branch is not a stable release. See [CHANGELOG](CHANGELOG.md), [user guide](docs/user-guide.md), [physical acceptance and signing checklist](docs/release-acceptance.md) and [release gates](docs/phase-06-adaptive-premium-experience.md#phase-07--release-stabilization-rc33-corrected).
+**Development status:** 1.0.0-rc.37, release stabilization. This branch is not a stable release. See [CHANGELOG](CHANGELOG.md), [user guide](docs/user-guide.md), [physical acceptance and signing checklist](docs/release-acceptance.md) and [release gates](docs/phase-06-adaptive-premium-experience.md#phase-07--release-stabilization-rc33-corrected).
 
 ## Features and platform differences
 

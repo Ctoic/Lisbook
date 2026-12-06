@@ -353,3 +353,192 @@ html body.reading-mode #reader-text[data-flow=pages]:not(.illustration-only) .ep
   html body.reading-mode #reader-settings,html body.reading-mode #reader-panel #reader-notebook,html body.reading-mode #reader-sidebar{position:sticky;top:76px;left:auto;right:auto;flex:0 0 clamp(208px,25vw,260px);width:clamp(208px,25vw,260px);max-height:calc(100dvh - 160px);margin:0;box-shadow:none;overflow:auto}
 }
 @media(max-width:600px){.reading-mode #reader-settings{top:112px;max-height:calc(100dvh - 210px)}}
+
+/* Android reading hub. The active document keeps its own layout. */
+.reader-hub-mark,.reader-hub-shortcuts,#reader-open-file,.reader-exit-label{display:none}
+.android-shell body:has(>.reader-hub):not(.reading-mode)>.reader-hub{
+  max-width:760px;
+  padding:clamp(20px,5vw,32px) clamp(16px,4vw,28px) 32px;
+}
+.android-shell .reader-hub>.reader-hub-heading{margin:0 0 20px;padding:0}
+.android-shell .reader-hub-heading .eyebrow{display:none}
+.android-shell .reader-hub-heading h1{margin:0;font-size:clamp(2rem,7vw,2.65rem);line-height:1.06;letter-spacing:-.045em;overflow-wrap:anywhere}
+.android-shell .reader-hub-heading #reader-status{margin:8px 0 0;color:var(--muted);font-size:.9375rem;line-height:1.5}
+.android-shell body:not(.reading-mode) .reader-hub-shortcuts{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin:0 0 16px;
+}
+.android-shell .reader-hub-shortcuts a{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  min-height:44px;
+  padding:8px 12px;
+  border:1px solid var(--border);
+  border-radius:100px;
+  background:var(--surface);
+  color:var(--text);
+  font-size:.875rem;
+  font-weight:600;
+}
+.android-shell .reader-hub-shortcuts svg,
+.android-shell .reader-hub #reader-open-file svg{width:18px;height:18px}
+.android-shell .reader-hub-shortcuts svg{color:var(--accent)}
+.android-shell .reader-hub>.reader-return-link{display:none}
+.android-shell .reader-hub>#reader-local,
+.android-shell .reader-hub>#reader-saved,
+.android-shell .reader-hub>#reader-notebook{
+  margin:0 0 14px;
+  padding:clamp(16px,4vw,22px);
+  border:1px solid var(--border);
+  border-radius:20px;
+  background:var(--surface);
+}
+.android-shell .reader-hub>#reader-local{
+  background:linear-gradient(145deg,var(--accent-soft),var(--surface) 78%);
+}
+.android-shell .reader-hub #reader-local h2,
+.android-shell .reader-hub #reader-saved h2,
+.android-shell .reader-hub>#reader-notebook h2{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:0;
+  font-size:1.23rem;
+  line-height:1.2;
+  letter-spacing:-.02em;
+}
+.android-shell .reader-hub #reader-local .reader-hub-mark,
+.android-shell .reader-hub #reader-saved .reader-hub-mark,
+.android-shell .reader-hub>#reader-notebook .reader-hub-mark{
+  display:inline-grid;
+  flex:none;
+  place-items:center;
+  width:36px;
+  height:36px;
+  border-radius:11px;
+  background:var(--accent-soft);
+  color:var(--accent);
+}
+.android-shell .reader-hub-mark svg{width:19px;height:19px}
+.android-shell .reader-hub #reader-local label[for=reader-file],
+.android-shell .reader-hub #reader-file{display:none}
+.android-shell .reader-hub #reader-open-file{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  width:100%;
+  min-height:48px;
+  margin-top:16px;
+  white-space:normal;
+}
+.android-shell .reader-hub #reader-local .micro,
+.android-shell .reader-hub>#reader-notebook>.micro,
+.android-shell .reader-hub>#reader-saved>.micro{
+  margin:10px 0 0;
+  color:var(--muted);
+  font-size:.8125rem;
+  line-height:1.45;
+}
+.android-shell .reader-hub #reader-local .reader-save-choice{
+  flex-wrap:nowrap;
+  min-height:48px;
+  gap:10px;
+  margin:12px 0 0;
+  padding:6px 0;
+  font-size:.875rem;
+  line-height:1.35;
+}
+.android-shell .reader-hub #reader-keep{
+  flex:0 0 20px;
+  width:20px;
+  height:20px;
+  margin:0;
+}
+.android-shell .reader-hub #reader-saved-status:empty{display:none}
+.android-shell .reader-hub #reader-saved-list{display:grid;gap:8px;margin-top:12px}
+.android-shell .reader-hub #reader-saved-list:empty{margin:0}
+.android-shell .reader-hub #reader-saved-list:not(:has(.reader-saved-item)):not(:empty){
+  padding:14px;
+  border-radius:12px;
+  background:var(--canvas);
+  color:var(--muted);
+  font-size:.875rem;
+}
+.android-shell .reader-hub .reader-saved-item{
+  display:grid;
+  grid-template-columns:48px minmax(0,1fr);
+  padding:12px;
+  border:0;
+  border-radius:12px;
+  background:var(--canvas);
+}
+.android-shell .reader-hub .reader-document-cover{
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+  width:48px;
+  aspect-ratio:3/4;
+  border-radius:7px;
+  background:var(--accent-soft);
+  color:var(--accent);
+  font-size:.7rem;
+  font-weight:700;
+}
+.android-shell .reader-hub .reader-document-cover img{display:block;width:100%;height:100%;object-fit:cover}
+.android-shell .reader-hub .reader-document-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.android-shell .reader-hub .reader-document-actions button{flex:1 1 110px;font-size:.8125rem}
+.android-shell .reader-hub>#reader-notebook .notebook-heading{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.android-shell .reader-hub>#reader-notebook label{color:var(--muted);font-size:.8125rem}
+.android-shell .reader-hub>#reader-notebook .notebook-heading label{margin:6px 0 0}
+.android-shell .reader-hub>#reader-notebook .reader-note-filters{
+  grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);
+  grid-template-areas:"type-label search-label" "type search";
+  align-items:start;
+  gap:4px 10px;
+  margin-top:12px;
+}
+.android-shell .reader-hub>#reader-notebook label[for=reader-notes-kind]{grid-area:type-label}
+.android-shell .reader-hub>#reader-notebook #reader-notes-kind{grid-area:type}
+.android-shell .reader-hub>#reader-notebook label[for=reader-notes-query]{grid-area:search-label}
+.android-shell .reader-hub>#reader-notebook #reader-notes-query{grid-area:search}
+.android-shell .reader-hub>#reader-notebook label[for=reader-notes-tag]{display:block;margin:10px 0 4px}
+.android-shell .reader-hub>#reader-notebook select,
+.android-shell .reader-hub>#reader-notebook input[type=search]{
+  width:100%;
+  min-width:0;
+  min-height:44px;
+  margin:0;
+  padding:8px 10px;
+  border-radius:10px;
+  background:var(--canvas);
+  font-size:1rem;
+}
+.android-shell .reader-hub>#reader-notebook .notebook-entry{
+  content-visibility:auto;
+  contain-intrinsic-block-size:auto 144px;
+}
+.android-shell .reader-hub>#reader-notebook>details{padding:10px 0 0}
+.android-shell .reader-hub>#reader-notebook>details summary{padding:8px 0}
+.android-shell .reader-topbar #reader-exit{
+  flex:0 0 auto;
+  padding:8px 10px;
+  border-color:var(--border);
+  border-radius:12px;
+  background:var(--surface);
+  color:var(--text);
+}
+.android-shell #reader-exit svg{width:19px;height:19px}
+.android-shell #reader-exit .reader-exit-label{display:inline;font-size:.875rem;font-weight:650}
+@media(max-width:600px){
+  .android-shell .reader-topbar .reader-current{flex:1 1 calc(100% - 104px)}
+}
+@media(max-width:330px){
+  .android-shell .reader-hub>#reader-notebook .reader-note-filters{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"type-label" "type" "search-label" "search";
+  }
+}

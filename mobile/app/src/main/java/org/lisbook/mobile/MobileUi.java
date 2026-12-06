@@ -95,6 +95,16 @@ final class MobileUi {
     LinearLayout row(){LinearLayout l=new LinearLayout(c);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
     TextView text(String value,float sp,int color,boolean bold){TextView t=new TextView(c);t.setText(value);t.setTextSize(sp);t.setTextColor(color);if(bold)t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));t.setIncludeFontPadding(false);return t;}
     TextView heading(String value,float sp){TextView t=text(value,sp,INK,true);t.setLetterSpacing(-.025f);return t;}
+    LinearLayout screenHeader(String title){
+        LinearLayout header=row();
+        TextView heading=heading(title,25);
+        heading.setMaxLines(2);
+        heading.setEllipsize(TextUtils.TruncateAt.END);
+        if(android.os.Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
+        pad(heading,0,4,8,4);
+        header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        return header;
+    }
     GradientDrawable shape(int color,int radius,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));if(stroke!=0)d.setStroke(dp(1),stroke);return d;}
     Drawable ripple(int color,int radius,int stroke){return new RippleDrawable(ColorStateList.valueOf(0x258fd14f),shape(color,radius,stroke),shape(Color.WHITE,radius,0));}
     void pad(View v,int l,int t,int r,int b){v.setPadding(dp(l),dp(t),dp(r),dp(b));}
@@ -103,6 +113,16 @@ final class MobileUi {
     void weight(LinearLayout row,View child,int margin){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=dp(margin);row.addView(child,lp);}
     Button button(String value,boolean primary,Runnable click){
         Button b=new Button(c);b.setAllCaps(false);b.setText(value);b.setTextSize(14);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{0xff829087,primary?DARK:INK}));b.setBackground(ripple(primary?ACCENT:ELEVATED,12,primary?0:LINE));b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setMinWidth(0);b.setMinimumWidth(0);pad(b,12,10,12,10);b.setOnClickListener(v->click.run());return b;
+    }
+    Button backAction(String label,Runnable click){
+        Button button=button("Retour",false,click);
+        Drawable chevron=c.getDrawable(R.drawable.lucide_chevron_left).mutate();
+        chevron.setTint(INK);
+        chevron.setBounds(0,0,dp(18),dp(18));
+        button.setCompoundDrawablesRelative(chevron,null,null,null);
+        button.setCompoundDrawablePadding(dp(5));
+        button.setContentDescription(label);
+        return button;
     }
     FrameLayout iconAction(String name,String label,boolean active,Runnable click){
         FrameLayout b=new FrameLayout(c);b.setBackground(ripple(active?SOFT:ELEVATED,12,LINE));b.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER);b.addView(new Icon(c,name,active?ACCENT:INK),p);b.setContentDescription(label);b.setFocusable(true);b.setOnClickListener(v->click.run());return b;

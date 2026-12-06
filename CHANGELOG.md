@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-rc.37 — Android test prerelease
+
+- Refine the home, library, discovery and reading screens around clearer page titles and contextual actions.
+- Load more books as readers scroll in the Android library and LibriVox catalogue.
+- Return from book details to the same catalogue results, and from the Android reader to its source screen.
+- Add a French file picker and clearer access to documents, notes and bookmarks.
+
 ## 1.0.0-rc.36 — Android test prerelease
 
 - Group the installed version, selected channel and update status in Android Settings.
