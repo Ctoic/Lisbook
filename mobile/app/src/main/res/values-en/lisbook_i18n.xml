@@ -271,6 +271,14 @@
     <string name="l10n_settings_theme_dark" formatted="false">"Dark"</string>
     <string name="l10n_settings_theme_light" formatted="false">"Light"</string>
     <string name="l10n_settings_theme_system" formatted="false">"System"</string>
+    <string name="l10n_video_exit_fullscreen" formatted="false">"Exit fullscreen"</string>
+    <string name="l10n_video_fullscreen" formatted="false">"Fullscreen"</string>
+    <string name="l10n_video_no_subtitles" formatted="false">"No compatible subtitles"</string>
+    <string name="l10n_video_open" formatted="false">"Open video"</string>
+    <string name="l10n_video_play" formatted="false">"Play video"</string>
+    <string name="l10n_video_subtitles" formatted="false">"Subtitles"</string>
+    <string name="l10n_video_subtitles_off" formatted="false">"Off"</string>
+    <string name="l10n_video_track" formatted="false">"Track {number}"</string>
     <string name="l10n_web_catalogue_audio_unavailable" formatted="false">"Audio unavailable"</string>
     <string name="l10n_web_catalogue_back" formatted="false">"Back to catalogue"</string>
     <string name="l10n_web_catalogue_chapter_count" formatted="false">"{count} chapters"</string>
