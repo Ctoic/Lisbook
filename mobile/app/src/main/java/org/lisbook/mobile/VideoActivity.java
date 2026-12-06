@@ -35,7 +35,11 @@ public final class VideoActivity extends AppearanceActivity {
     private PlayerView surface;
     private ExoPlayer player;
     private TextView status, times;
-    private View play, pause, subtitles, headerView, titleView, external;
+    private View play, pause, rewind, forward, subtitles, headerView, titleView, external;
+    private android.widget.Button mute, loop;
+    private String historyKey;
+    private long lastHistoryWrite;
+    private boolean muted, looping;
     private android.widget.Button speed, fullscreen;
     private boolean expanded;
     private int originalFlags;
@@ -44,7 +48,7 @@ public final class VideoActivity extends AppearanceActivity {
     private boolean dragging, failed, rendered;
     private long position;
     private final Handler handler=new Handler(Looper.getMainLooper());
-    private final Runnable tick=new Runnable(){public void run(){refresh();if(player!=null)handler.postDelayed(this,250);}};
+    private final Runnable tick=new Runnable(){public void run(){refresh();if(player!=null){saveHistory(false);handler.postDelayed(this,250);}}};
     private String tr(int id,Object... args){return AppLanguage.text(this,id,args);}
 
     static void open(android.app.Activity from,Uri uri,String name,String mime){
@@ -59,7 +63,8 @@ public final class VideoActivity extends AppearanceActivity {
         if(source==null||!"content".equals(source.getScheme())){finish();return;}
         mime=getIntent().getStringExtra("mime");
         if(mime==null||!mime.startsWith("video/"))mime="video/*";
-        position=state==null?0:Math.max(0,state.getLong("position"));
+        historyKey=historyKey(source);
+        position=state==null?readHistory():Math.max(0,state.getLong("position"));
         if(state!=null)rate=state.getFloat("rate",1f);
         ui=new MobileUi(this);
         LinearLayout root=ui.mountPage(this);
@@ -105,7 +110,13 @@ public final class VideoActivity extends AppearanceActivity {
             if(player!=null&&!failed){if(player.getPlaybackState()==Player.STATE_ENDED)player.seekTo(0);player.play();}
         });
         pause=ui.plainIconAction("pause",tr(R.string.l10n_audio_pause),false,()->{if(player!=null)player.pause();});
-        ui.action(controls,play,0);ui.action(controls,pause,MobileUi.SPACE_1);
+        rewind=ui.plainIconAction("rewind",tr(R.string.l10n_video_rewind),false,()->jump(-10000));
+        forward=ui.plainIconAction("forward",tr(R.string.l10n_video_forward),false,()->jump(10000));
+        ui.action(controls,rewind,0);
+        android.widget.FrameLayout toggle=new android.widget.FrameLayout(this);
+        toggle.addView(play,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        toggle.addView(pause,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        ui.action(controls,toggle,MobileUi.SPACE_1);ui.action(controls,forward,MobileUi.SPACE_1);
         times=ui.text("0:00 / 0:00",13,ui.INK,false);
         times.setGravity(android.view.Gravity.END|android.view.Gravity.CENTER_VERTICAL);
         controls.addView(times,new LinearLayout.LayoutParams(0,-2,1));
@@ -116,6 +127,10 @@ public final class VideoActivity extends AppearanceActivity {
         subtitles=ui.button(tr(R.string.l10n_video_subtitles),false,this::chooseSubtitles);
         ui.weight(options,speed,0);ui.weight(options,subtitles,MobileUi.SPACE_2);
         ui.add(root,options,0);
+        LinearLayout soundOptions=ui.row();
+        mute=ui.button(tr(R.string.l10n_video_mute),false,()->{muted=!muted;if(player!=null)player.setVolume(muted?0f:1f);refresh();});
+        loop=ui.button(tr(R.string.l10n_video_loop),false,()->{looping=!looping;if(player!=null)player.setRepeatMode(looping?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF);refresh();});
+        ui.weight(soundOptions,mute,0);ui.weight(soundOptions,loop,MobileUi.SPACE_2);ui.add(root,soundOptions,0);
         fullscreen=ui.button(tr(R.string.l10n_video_fullscreen),false,()->setFullscreen(!expanded));
         ui.add(root,fullscreen,MobileUi.SPACE_1);
         external=ui.button(tr(R.string.l10n_web_copy_external_app),false,this::confirmExternal);
@@ -131,18 +146,19 @@ public final class VideoActivity extends AppearanceActivity {
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true);
         player.setHandleAudioBecomingNoisy(true);
         player.setPlaybackSpeed(rate);
+        player.setVolume(muted?0f:1f);player.setRepeatMode(looping?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF);
         player.addListener(new Player.Listener(){
             @Override public void onRenderedFirstFrame(){rendered=true;}
             @Override public void onPlaybackStateChanged(int state){
                 if(!failed){
                     if(state==Player.STATE_READY)status.setText(tr(R.string.l10n_web_storage_ready));
                     else if(state==Player.STATE_BUFFERING)status.setText(tr(R.string.l10n_web_player_buffering));
-                    else if(state==Player.STATE_ENDED){position=0;status.setText(tr(R.string.l10n_web_player_ended));}
+                    else if(state==Player.STATE_ENDED){position=0;saveHistory(true);status.setText(tr(R.string.l10n_web_player_ended));}
                 }refresh();
             }
             @Override public void onIsPlayingChanged(boolean playing){
                 if(playing){getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);status.setText(tr(R.string.l10n_web_player_playing));}
-                else {getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);if(!failed&&player!=null&&player.getPlaybackState()==Player.STATE_READY)status.setText(tr(R.string.l10n_web_player_paused));}
+                else {saveHistory(true);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);if(!failed&&player!=null&&player.getPlaybackState()==Player.STATE_READY)status.setText(tr(R.string.l10n_web_player_paused));}
                 refresh();
             }
             @Override public void onPlayerError(PlaybackException error){
@@ -160,11 +176,39 @@ public final class VideoActivity extends AppearanceActivity {
         if(seek==null)return;
         long d=duration(),p=player==null?position:Math.max(0,player.getCurrentPosition());
         boolean ready=player!=null&&!failed&&(player.getPlaybackState()==Player.STATE_READY||player.getPlaybackState()==Player.STATE_ENDED);
-        play.setEnabled(ready&&!player.getPlayWhenReady()||ready&&player.getPlaybackState()==Player.STATE_ENDED);
-        pause.setEnabled(ready&&player.getPlayWhenReady()&&player.getPlaybackState()!=Player.STATE_ENDED);
+        boolean wantsPlay=player!=null&&player.getPlayWhenReady()&&player.getPlaybackState()!=Player.STATE_ENDED;
+        play.setVisibility(wantsPlay?View.GONE:View.VISIBLE);pause.setVisibility(wantsPlay?View.VISIBLE:View.GONE);
+        play.setEnabled(ready&&!wantsPlay);pause.setEnabled(player!=null&&wantsPlay&&!failed);
+        rewind.setEnabled(ready&&d>0&&player.isCurrentMediaItemSeekable());forward.setEnabled(rewind.isEnabled());
+        mute.setEnabled(ready);loop.setEnabled(ready);
+        mute.setText(tr(muted?R.string.l10n_video_unmute:R.string.l10n_video_mute));mute.setSelected(muted);
+        loop.setSelected(looping);loop.setText(tr(R.string.l10n_video_loop)+(looping?" ✓":""));
         seek.setEnabled(ready&&d>0&&player.isCurrentMediaItemSeekable());
         speed.setEnabled(ready);subtitles.setEnabled(ready);
         if(!dragging){seek.setProgress(d>0?(int)Math.min(1000,p*1000/d):0);times.setText(clock(p)+" / "+clock(d));}
+    }
+    private void jump(long delta){if(player!=null&&duration()>0&&player.isCurrentMediaItemSeekable())player.seekTo(Math.min(duration(),Math.max(0,player.getCurrentPosition()+delta)));}
+    private static String historyKey(Uri uri){
+        try{
+            byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(uri.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder out=new StringBuilder();for(byte b:hash)out.append(String.format(java.util.Locale.ROOT,"%02x",b&255));return out.toString();
+        }catch(java.security.NoSuchAlgorithmException impossible){throw new IllegalStateException(impossible);}
+    }
+    private long readHistory(){
+        try{return Math.max(0,getSharedPreferences("video-progress",MODE_PRIVATE).getLong(historyKey,0));}
+        catch(ClassCastException invalid){return 0;}
+    }
+    private void saveHistory(boolean force){
+        if(player==null||failed||historyKey==null||duration()<=0||(!rendered&&player.getPlaybackState()!=Player.STATE_ENDED))return;
+        long now=System.currentTimeMillis();if(!force&&now-lastHistoryWrite<2500)return;lastHistoryWrite=now;
+        android.content.SharedPreferences prefs=getSharedPreferences("video-progress",MODE_PRIVATE);
+        android.content.SharedPreferences.Editor edit=prefs.edit().putLong(historyKey,savedPosition()).putLong("time:"+historyKey,now);
+        java.util.ArrayList<String> keys=new java.util.ArrayList<>();
+        java.util.Map<String,?> all=prefs.getAll();
+        for(String key:all.keySet())if(key.matches("[a-f0-9]{64}")&&!key.equals(historyKey))keys.add(key);
+        keys.sort((a,b)->Long.compare(prefs.getLong("time:"+b,0),prefs.getLong("time:"+a,0)));
+        for(int i=99;i<keys.size();i++){String key=keys.get(i);edit.remove(key).remove("time:"+key);}
+        edit.apply();
     }
     private void chooseSpeed(){
         if(player==null)return;
@@ -224,12 +268,12 @@ public final class VideoActivity extends AppearanceActivity {
                 catch(Exception e){status.setText(tr(R.string.l10n_android_library_no_player));}
             }).show();
     }
-    @Override protected void onPause(){if(player!=null)player.pause();super.onPause();}
+    @Override protected void onPause(){if(player!=null){player.pause();saveHistory(true);}super.onPause();}
     @Override protected void onSaveInstanceState(Bundle out){out.putLong("position",savedPosition());out.putFloat("rate",rate);super.onSaveInstanceState(out);}
     private long savedPosition(){return player==null?position:player.getPlaybackState()==Player.STATE_ENDED?0:Math.max(0,player.getCurrentPosition());}
     @Override protected void onStop(){
         handler.removeCallbacks(tick);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if(player!=null){position=savedPosition();surface.setPlayer(null);player.release();player=null;}
+        if(player!=null){saveHistory(true);position=savedPosition();surface.setPlayer(null);player.release();player=null;}
         super.onStop();
     }
     // Package-private read-only observations for real decoder instrumentation.
