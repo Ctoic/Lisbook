@@ -28,7 +28,7 @@ public final class MainActivity extends Activity {
     private MobileUi.MiniPlayer mini;
     private LinearLayout shell,nav;
     private FrameLayout content;
-    private View home;private LinearLayout recentPanel,shelfPanel,featuredPanel,contextPanel;private org.json.JSONObject contextBook;private final java.util.concurrent.ExecutorService catalogueWorker=java.util.concurrent.Executors.newSingleThreadExecutor();private boolean catalogueRequested=false;
+    private View home;private ScrollView homeScroll;private LinearLayout recentPanel,shelfPanel,featuredPanel,contextPanel;private org.json.JSONObject contextBook;private final java.util.concurrent.ExecutorService catalogueWorker=java.util.concurrent.Executors.newSingleThreadExecutor();private boolean catalogueRequested=false;
     private String selected="Home";private boolean readerImmersive=false;
     private boolean readerOpenedFromSource;
     private android.window.OnBackInvokedCallback backCallback;
@@ -88,6 +88,7 @@ public final class MainActivity extends Activity {
     private void rebuildNav(){LinearLayout previous=nav;nav=ui.nav(selected,this::route);ui.placeNav(shell,previous,nav);nav.setVisibility(readerImmersive?View.GONE:View.VISIBLE);}
     private View createHome(){
         ScrollView scroll=new ScrollView(this);
+        homeScroll=scroll;
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
         LinearLayout page=ui.column();
@@ -128,7 +129,7 @@ public final class MainActivity extends Activity {
         ui.gap(main,24);
         main.addView(ui.divider());
         ui.add(main,ui.actionRow("book","Explorer les PDF et EPUB","",()->startActivity(new Intent(this,EbookActivity.class))),8);
-        if(!landscape)ui.add(main,ui.actionRow("library","Bibliothèque web","",()->showWeb("library.html")),0);
+        ui.add(main,ui.actionRow("library","Bibliothèque web","",()->showWeb("library.html")),0);
         renderRecent();
         renderShelf();
         return page;
@@ -507,7 +508,20 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);handleIntent(intent);}
     @Override protected void onSaveInstanceState(Bundle state){state.putString("tab",selected);web.saveState(state);super.onSaveInstanceState(state);}
     @Override protected void onPause(){super.onPause();if(!choosing){web.evaluateJavascript("document.querySelectorAll('audio,video').forEach(m=>m.pause())",null);web.onPause();}}
-    @Override public void onConfigurationChanged(android.content.res.Configuration config){super.onConfigurationChanged(config);if(content!=null&&home!=null){boolean visible=home.getVisibility()==View.VISIBLE;content.removeView(home);home=createHome();content.addView(home,new FrameLayout.LayoutParams(-1,-1));home.setVisibility(visible?View.VISIBLE:View.GONE);rebuildNav();}}
+    @Override public void onConfigurationChanged(android.content.res.Configuration config){
+        super.onConfigurationChanged(config);
+        if(content!=null&&home!=null){
+            boolean visible=home.getVisibility()==View.VISIBLE;
+            int previousScroll=homeScroll==null?0:homeScroll.getScrollY();
+            content.removeView(home);
+            home=createHome();
+            content.addView(home,new FrameLayout.LayoutParams(-1,-1));
+            home.setVisibility(visible?View.VISIBLE:View.GONE);
+            ScrollView restoredScroll=homeScroll;
+            if(visible&&restoredScroll!=null)restoredScroll.post(()->restoredScroll.scrollTo(0,previousScroll));
+            rebuildNav();
+        }
+    }
     @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();renderRecent();renderShelf();loadShelf();}
     @Override public void onBackPressed(){handleBack();}
     private void handleBack(){

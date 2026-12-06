@@ -1145,3 +1145,81 @@ html body.reading-mode #reader-text[data-flow=pages]:not(.illustration-only) .ep
   .lisbook-reader-dialog { padding:var(--space-4); }
   .lisbook-reader-dialog .actions > button { flex-basis:100%; }
 }
+
+/* Tablet portrait uses the compact shell, not a narrow desktop sidebar.
+   Wide landscape windows retain the desktop composition. */
+@media (min-width:600px) and (max-width:1100px) and (orientation:portrait) {
+  html:not(.android-shell) body:has(.app-header):not(.reading-mode) {
+    display:flex;
+    flex-direction:column;
+    padding-bottom:calc(76px + env(safe-area-inset-bottom,0px));
+  }
+  html:not(.android-shell) body:has(.app-header):not(.reading-mode) > .app-header {
+    position:sticky;
+    inset-block-start:0;
+    align-self:stretch;
+    z-index:20;
+    width:100%;
+    height:auto;
+    min-height:60px;
+    flex-direction:row;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:space-between;
+    gap:var(--space-2);
+    padding:var(--space-2) clamp(16px,4vw,32px);
+    background:var(--canvas);
+    border:0;
+    border-bottom:1px solid var(--border);
+    overflow:visible;
+    flex-shrink:0;
+  }
+  html:not(.android-shell) .app-header .brand { font-size:1.8rem; gap:6px; }
+  html:not(.android-shell) .app-header .app-settings { margin:0; font-size:.875rem; }
+  html:not(.android-shell) .app-header :is(.personal-nav,.nav-group-label) { display:none; }
+  html:not(.android-shell) .app-header .app-nav {
+    position:fixed;
+    z-index:20;
+    inset:auto 0 0;
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    width:100%;
+    padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));
+    gap:var(--space-2);
+    background:var(--surface);
+    border:0;
+    border-top:1px solid var(--border);
+  }
+  html:not(.android-shell) .app-header .app-nav a {
+    min-height:56px;
+    min-width:0;
+    padding:var(--space-1);
+    gap:var(--space-1);
+    font-size:.75rem;
+    text-align:center;
+    justify-content:center;
+  }
+  html:not(.android-shell) body:has(.app-header):not(.reading-mode) > main {
+    width:100%;
+    max-width:900px;
+    padding-inline:clamp(16px,4vw,32px);
+  }
+  html:not(.android-shell) body:has(.app-header):not(.reading-mode) > footer { display:none; }
+  html:not(.android-shell) body:has(.app-header):not(.reading-mode) > main > :is(.home-page-title,.page-heading) { position:static; }
+  html:not(.android-shell):has(body:not(.reading-mode) > .app-header) {
+    scroll-padding-block-start:80px;
+    scroll-padding-block-end:calc(76px + env(safe-area-inset-bottom,0px));
+  }
+  .audio-workspace .player-grid {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"player" "import" "queue";
+    grid-template-rows:auto;
+    max-width:720px;
+    margin-inline:auto;
+  }
+  #online-player:not([hidden]) {
+    left:var(--space-3);
+    right:var(--space-3);
+    bottom:calc(var(--audio-nav-height,76px) + var(--space-2));
+  }
+}

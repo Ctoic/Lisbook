@@ -9,10 +9,14 @@ from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 out=root/"responsive-review";out.mkdir(exist_ok=True)
 checks=[]
+def compact_shell(width,height):
+    return width<600 or (width<=1100 and height>=width)
+
 def sticky_header(page, width):
+    compact=compact_shell(width,page.viewport_size["height"])
     # Extend short fixture pages temporarily so every layout can actually scroll.
     # Do not alter the header, its parent or its positioning rules.
-    selector = ".app-header" if width < 600 else "main > :is(.home-page-title,.page-heading)"
+    selector = ".app-header" if compact else "main > :is(.home-page-title,.page-heading)"
     header = page.locator(selector).first
     assert header.evaluate("(e)=>getComputedStyle(e).position") == "sticky", selector
     page.evaluate("""() => {
@@ -27,7 +31,7 @@ def sticky_header(page, width):
         page.wait_for_function("window.scrollY >= 300")
         bounds = header.bounding_box()
         assert bounds and abs(bounds["y"]) <= 2, (width, selector, bounds)
-        if width >= 600:
+        if not compact:
             rail=page.locator(".app-header").bounding_box()
             assert rail and abs(rail["y"]) <= 2, (width, rail)
         else:
@@ -52,7 +56,7 @@ Thread(target=server.serve_forever,daemon=True).start()
 try:
     with sync_playwright() as p:
         browser=p.chromium.launch()
-        for width,height in [(320,720),(360,800),(599,900),(600,900),(768,1024),(999,768),(1000,768),(1280,800),(1282,590),(1440,900)]:
+        for width,height in [(320,720),(360,800),(599,900),(600,900),(768,1024),(900,1200),(1024,1366),(1024,768),(999,768),(1000,768),(1280,800),(1282,590),(1440,900)]:
             page=browser.new_page(viewport={"width":width,"height":height})
             def fixture(route):
                 q=parse_qs(urlparse(route.request.url).query)
@@ -75,8 +79,8 @@ try:
                 if file=="index.html":
                     assert page.locator(".home-search-link").is_visible()
                     nav=page.locator(".app-nav").bounding_box()
-                    assert (nav["height"]>nav["width"]) if width>=600 else (nav["width"]>nav["height"])
-                    assert page.locator(".personal-nav").is_visible()==(width>=1000)
+                    assert (nav["width"]>nav["height"]) if compact_shell(width,height) else (nav["height"]>nav["width"])
+                    assert page.locator(".personal-nav").is_visible()==(width>=1000 and not compact_shell(width,height))
                 sticky_header(page,width)
                 checks.append({"page":file,"width":width,"height":height,"check":"sticky header during vertical scroll"})
                 page.screenshot(path=str(out/f"{file[:-5]}-{width}.png"),full_page=True)
@@ -100,6 +104,21 @@ try:
                     assert page.locator(".editorial-grid .online-book").count()==6
                     assert page.locator(".catalogue-pick").first.evaluate("(e)=>document.activeElement===e")
             page.close()
+        # Resize the existing page rather than reloading: navigation and playback
+        # controls must reflow while retaining the current route and DOM.
+        rotation=browser.new_page(viewport={"width":768,"height":1024})
+        rotation.goto(f"http://127.0.0.1:{server.server_port}/player.html")
+        rotation.locator("#keyboard-player").wait_for()
+        rotation.evaluate("document.querySelector('#keyboard-player').dataset.rotationFixture='kept'")
+        for width,height in [(768,1024),(1024,768),(768,1024)]:
+            rotation.set_viewport_size({"width":width,"height":height})
+            assert rotation.locator("#keyboard-player").get_attribute("data-rotation-fixture")=="kept"
+            nav=rotation.locator(".app-nav").bounding_box()
+            assert (nav["width"]>nav["height"]) if compact_shell(width,height) else (nav["height"]>nav["width"])
+            assert rotation.evaluate("document.documentElement.scrollWidth <= innerWidth+2")
+            sticky_header(rotation,width)
+            checks.append({"page":"player.html","width":width,"height":height,"check":"live rotation without reload"})
+        rotation.close()
         # Separate checks for the alternate color palette, landscape and text enlargement.
         for width,height in [(320,720),(360,800),(768,1024),(900,500),(1440,900)]:
             page=browser.new_page(viewport={"width":width,"height":height},reduced_motion="reduce")

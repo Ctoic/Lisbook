@@ -33,3 +33,7 @@ Les écrans natifs utilisent `MobileUi.pinHeader` hors du conteneur défilant. E
 ## Menus et dialogues
 
 Les menus contextuels de la bibliothèque conservent la sémantique native de disclosure, se ferment lors d'une action, d'un clic extérieur ou d'Échap et restituent le focus au déclencheur au clavier. Les dialogues partagent les atomes de boutons/champs et privilégient Annuler pour les confirmations ; les suppressions identifiées utilisent un traitement d'alerte explicite. Android borne le corps défilant des dialogues et empile les actions aux petites largeurs ou avec les grandes polices. Les sélecteurs de fichiers et autorisations du système restent natifs. Les tests Chromium vérifient fermeture, restitution du focus et réouverture du menu avant modification d'une collection.
+
+## Adaptation portrait / paysage
+
+La tablette Web en portrait (600–1100 px) adopte la navigation inférieure et une composition verticale ; la rotation vers le paysage restitue le rail et les panneaux, sans recharger la page. Le hub Lecture et le lecteur audio conservent une largeur de lecture bornée en portrait. Android conserve son seuil natif (720 dp, hauteur minimale 400 dp, largeur supérieure à la hauteur) ; l'accueil garde sa position de défilement lorsque sa vue est recomposée, dans la limite du nouveau contenu. Le raccourci Bibliothèque web reste disponible en paysage. La validation responsive inclut des fenêtres portrait supplémentaires et un cycle de redimensionnement du lecteur audio sans rechargement. Les tests sur appareils physiques restent nécessaires.
