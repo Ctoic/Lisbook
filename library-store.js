@@ -63,7 +63,7 @@
   document.addEventListener("DOMContentLoaded",()=>{
     const picker=document.getElementById("app-theme");if(!picker)return;
     picker.value=appearance;
-    picker.addEventListener("change",()=>{applyAppearance(picker.value);try{localStorage.setItem(appearanceKey,appearance);}catch{document.getElementById("appearance-status").textContent="Préférence non enregistrée."; }});
+    picker.addEventListener("change",()=>{applyAppearance(picker.value);try{localStorage.setItem(appearanceKey,appearance);}catch{document.getElementById("appearance-status").textContent=window.LisbookI18n?.t("settings.save_error")||"Préférence non enregistrée."; }});
   });
   window.LisbookLibrary=Object.freeze({
     documents,

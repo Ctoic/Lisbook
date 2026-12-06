@@ -13,7 +13,7 @@ ASSETS = (
     "index.html", "explore.html", "player.html", "about.html", "faq.html",
     "contact.html", "profile.html", "scan.html", "gd.html", "pbd.html", "fs.html",
     "adventures.html", "rdpd.html", "pages/login.html", "pages/signup.html",
-    "data/books.json", "phase1.css","reader-atomic.css","branding/headphones-v1/lisbook-symbol.svg","lisbook-icons.js","lucide-LICENSE.txt","LICENSE", "home.js", "explore.js", "player.js",
+    "data/books.json", "phase1.css","reader-atomic.css","branding/headphones-v1/lisbook-symbol.svg","i18n-catalogue.js","i18n.js","lisbook-icons.js","lucide-LICENSE.txt","LICENSE", "home.js", "explore.js", "player.js",
     "library.html", "library.js", "library-store.js", "workspace.html", "workspace.js", "offline.js", "reader.html", "reader.js", "web-reader.js", "manifest.webmanifest", "online.html", "online.js",
 )
 

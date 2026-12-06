@@ -91,6 +91,20 @@ try:
         settings.emulate_media(color_scheme="light")
         expect(settings.locator("html")).to_have_attribute("data-app-theme","light")
         appearance.close()
+        # Preview explicit English without exposing an incomplete language picker.
+        language=browser.new_context(viewport={"width":360,"height":800},reduced_motion="reduce")
+        translated=language.new_page()
+        translated.add_init_script("localStorage.setItem('lisbook-app-language','en')")
+        for route,heading in [("index.html","Your reading space"),("workspace.html","Settings"),("library.html","My library"),("reader.html","Reading")]:
+            translated.goto(base+"/"+route)
+            expect(translated.locator("html")).to_have_attribute("lang","en")
+            expect(translated.locator(".app-nav a").first).to_have_text("Home")
+            assert translated.evaluate("document.documentElement.scrollWidth <= innerWidth+2"),route
+            if route in ("index.html","workspace.html"):
+                expect(translated.locator("h1")).to_have_text(heading)
+        assert translated.evaluate("() => window.LisbookI18n.t('reader.page_count',{current:2,total:9})")=="Page 2 of 9"
+        assert translated.evaluate("() => window.LisbookI18n.t('navigation.home')")=="Home"
+        language.close()
         # Embedded Android reader uses the native effective theme, not browser storage.
         embedded=browser.new_page(user_agent="LisbookAndroid/1.0",color_scheme="light")
         embedded.goto(base+"/reader.html")
