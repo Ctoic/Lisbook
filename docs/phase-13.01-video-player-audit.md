@@ -3,8 +3,8 @@
 Status: source audit complete; device/codec qualification pending. Baseline: main after PR #22 (RC40).
 
 ## Observed implementation
-- Web: library.html, library.js and library-store.js implement audiobook and document storage; player.js targets an audio element. No dedicated Web video route or video library persistence was observed. workspace.html includes a video element, but workspace.js uses native Tauri invocation for local media.
-- Windows: workspace.html/workspace.js already implement basic HTML video controls, native media selection, saved position, seek, pause and completion handling. desktop/src-tauri/src/library.rs classifies MP4/M4V, WebM and MKV, validates local media and serves bounded byte ranges; main.rs exposes the restricted lisbook-media protocol. Playback depends on WebView2 codecs. Existing implementation is a starting point, not evidence of physical-device compatibility.
+- Web: library.html, library.js and library-store.js implement audiobook and document storage; player.js targets an audio element. reader.html and reader.js already support temporary local HTML5 video playback; existing Chromium smoke tests cover VP8/WebM playback and seek. No dedicated Web video route or video library persistence was observed. workspace.html includes a video element, but workspace.js uses native Tauri invocation for local media.
+- Windows: workspace.html/workspace.js already implement basic HTML video controls, native media selection, saved position, seek, pause and completion handling. desktop/src-tauri/src/library.rs classifies MP4/M4V, WebM and MKV, validates local media and serves bounded byte ranges; main.rs exposes the restricted lisbook-media protocol. Playback depends on WebView2 codecs. Existing WebView2 smoke includes VP8/WebM playback and seek. This is a starting point, not evidence of physical-device compatibility.
 - Android: LibraryStore.java recognizes MP4/M4V, WebM, MKV and video MIME types; LibraryActivity.java lists videos but opens them through ACTION_VIEW with read-only URI grants after explicit consent. MainActivity file chooser accepts video MIME types. No integrated video player or native video resume path was established by this audit. Keep the external-player fallback.
 
 ## Proposed architecture
@@ -40,3 +40,9 @@ Extensions and MIME identify containers, not the actual audio/video codecs; test
 - MDN video codecs: https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Video_codecs
 - MDN canPlayType: https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/canPlayType
 - Microsoft Edge playback troubleshooting: https://learn.microsoft.com/en-us/troubleshoot/microsoft-edge/development/video-playback-issues
+
+## Phase 13.02 — POC implementation
+- Web/shared reader: reuse the existing local video element; compose a themed panel, Lucide close action and localized status with the shared design system. Release the blob URL on close/navigation and report decoder failure. Native browser transport controls remain for the POC.
+- Windows: apply the shared video-stage styling to the existing restricted local-media path. Extend real WebView2 smoke assertions for video dimensions, frame decoding and cleanup. No new IPC permission.
+- Android: add private VideoActivity based on AppearanceActivity, MobileUi and DesignTokens; use pinned Media3 1.6.1 with a progressive ContentDataSource (content URIs only) and explicit external-player fallback. Playback is user initiated, audio focus handled by Media3, pause on background and release on stop; preserve position during activity recreation. No additional storage permissions. Media3 dependency compatibility/security review and physical qualification are release gates.
+- Tests: reuse the existing synthetic silent green VP8/WebM fixture to verify decoded frames and controls on all three platforms. The fixture proves video decode only, not an audio track or other codec support. Add non-silent moving MP4/H.264/AAC, M4V, WebM/Opus, invalid clips and multi-device tests before claiming full qualification. Durable library video resume, subtitles, fullscreen design and speed remain follow-up work.
