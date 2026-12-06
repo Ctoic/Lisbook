@@ -111,6 +111,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     const title=node("h2","Restaurer les informations ?");title.id="restore-confirm-title";
     const text=node("p","Les notes et positions existantes des fichiers correspondants seront remplacées.");
     const controls=node("div","","actions ui-actions"),cancel=btn("Annuler",()=>dialog.close()),ok=btn("Restaurer",()=>{dialog.close();action(async()=>{const n=await invoke("restore_metadata");say(n===null?"Restauration annulée.":n+" enregistrements restaurés.");});});
+    cancel.className="ui-button";ok.className="ui-button ui-button--primary";
     controls.append(cancel,ok);dialog.append(title,text,controls);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();cancel.focus();
   });
   const poll=setInterval(()=>{if(!busy&&!document.hidden&&!selected)refresh().catch(()=>{});},5000);

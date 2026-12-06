@@ -151,11 +151,11 @@ document.addEventListener("DOMContentLoaded",()=>{
   function confirmDownload(count){
     if(downloadPrompt)return Promise.resolve(false);
     return new Promise(resolve=>{
-      const d=document.createElement("dialog");downloadPrompt=d;d.className="lisbook-reader-dialog";d.setAttribute("aria-labelledby","download-dialog-title");
+      const trigger=document.activeElement;const d=document.createElement("dialog");downloadPrompt=d;d.className="lisbook-reader-dialog";d.setAttribute("aria-labelledby","download-dialog-title");
       const h=node("h2","Télécharger pour écouter hors ligne");h.id="download-dialog-title";
       const p=node("p",count===1?"Enregistrer ce chapitre sur cet appareil ?":"Enregistrer "+count+" chapitres manquants ? Jusqu’à 500 Mo par livre. Privilégiez le Wi-Fi.");
-      const actions=node("div","","actions ui-actions"),cancel=btn("Annuler",()=>d.close("cancel")),ok=btn("Télécharger",()=>d.close("ok"));ok.className="action ui-button ui-button--primary";actions.append(cancel,ok);d.append(h,p,actions);document.body.append(d);
-      d.addEventListener("close",()=>{const accepted=d.returnValue==="ok";d.remove();downloadPrompt=null;resolve(accepted);},{once:true});d.showModal();cancel.focus();
+      const actions=node("div","","actions ui-actions"),cancel=btn("Annuler",()=>d.close("cancel")),ok=btn("Télécharger",()=>d.close("ok"));cancel.className="ui-button";ok.className="action ui-button ui-button--primary";actions.append(cancel,ok);d.append(h,p,actions);document.body.append(d);
+      d.addEventListener("close",()=>{const accepted=d.returnValue==="ok";d.remove();downloadPrompt=null;if(trigger?.isConnected)trigger.focus({preventScroll:true});resolve(accepted);},{once:true});d.showModal();cancel.focus();
     });
   }
   async function save(full,chapters){

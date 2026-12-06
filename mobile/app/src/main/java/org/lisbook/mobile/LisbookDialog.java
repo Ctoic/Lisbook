@@ -24,7 +24,14 @@ final class LisbookDialog {
             MobileUi ui=new MobileUi(context);Dialog dialog=new Dialog(context);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
             LinearLayout surface=ui.panel();ui.pad(surface,20,MobileUi.SPACE_4,20,MobileUi.SPACE_4);
             LinearLayout header=ui.row();TextView heading=ui.sectionTitle(title);heading.setMaxLines(3);header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));FrameLayout close=ui.plainIconAction("close","Fermer",false,dialog::dismiss);ui.action(header,close,MobileUi.SPACE_2);surface.addView(header);
-            ScrollView scroll=new ScrollView(context);scroll.setFillViewport(false);LinearLayout body=ui.column();scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
+            ScrollView scroll=new ScrollView(context){
+                @Override protected void onMeasure(int widthSpec,int heightSpec){
+                    int cap=ui.dp(Math.max(80,context.getResources().getConfiguration().screenHeightDp/2));
+                    int mode=MeasureSpec.getMode(heightSpec);
+                    int size=mode==MeasureSpec.UNSPECIFIED?cap:Math.min(cap,MeasureSpec.getSize(heightSpec));
+                    super.onMeasure(widthSpec,MeasureSpec.makeMeasureSpec(size,MeasureSpec.AT_MOST));
+                }
+            };scroll.setFillViewport(false);LinearLayout body=ui.column();scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
             if(!message.isEmpty())ui.add(body,ui.text(message,14,MobileUi.MUTED,false),8);
             if(custom!=null){if(custom instanceof EditText)ui.styleInput((EditText)custom);ui.add(body,custom,MobileUi.SPACE_3);}
             if(items!=null)for(int i=0;i<items.length;i++){
@@ -32,8 +39,12 @@ final class LisbookDialog {
                 if(i>0)body.addView(ui.divider());
                 ui.add(body,ui.menuOption(items[i],()->{dialog.dismiss();if(itemAction!=null)itemAction.onClick(dialog,index);}),0);
             }
-            int height=context.getResources().getConfiguration().screenHeightDp;surface.addView(scroll,new LinearLayout.LayoutParams(-1,items!=null&&items.length>5?ui.dp(Math.max(120,Math.min(420,height-200))):-2));
-            if(!positive.isEmpty()||!negative.isEmpty()){LinearLayout actions=ui.row();if(!negative.isEmpty())ui.weight(actions,ui.button(negative,false,()->{dialog.dismiss();if(no!=null)no.onClick(dialog,DialogInterface.BUTTON_NEGATIVE);}),0);if(!positive.isEmpty())ui.weight(actions,ui.button(positive,true,()->{dialog.dismiss();if(yes!=null)yes.onClick(dialog,DialogInterface.BUTTON_POSITIVE);}),actions.getChildCount()>0?8:0);ui.add(surface,actions,16);}
+            surface.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
+            if(!positive.isEmpty()||!negative.isEmpty()){boolean stacked=context.getResources().getConfiguration().screenWidthDp<360||context.getResources().getConfiguration().fontScale>=1.3f;
+                LinearLayout actions=stacked?ui.column():ui.row();
+                if(!negative.isEmpty()){Button cancel=ui.button(negative,false,()->{dialog.dismiss();if(no!=null)no.onClick(dialog,DialogInterface.BUTTON_NEGATIVE);});if(stacked)ui.add(actions,cancel,0);else ui.weight(actions,cancel,0);}
+                if(!positive.isEmpty()){Button confirm=ui.button(positive,true,()->{dialog.dismiss();if(yes!=null)yes.onClick(dialog,DialogInterface.BUTTON_POSITIVE);});int gap=actions.getChildCount()>0?MobileUi.SPACE_2:0;if(stacked)ui.add(actions,confirm,gap);else ui.weight(actions,confirm,gap);}
+                ui.add(surface,actions,MobileUi.SPACE_4);}
             dialog.setContentView(surface);dialog.setCanceledOnTouchOutside(true);dialog.show();Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);window.setDimAmount(.55f);int width=context.getResources().getConfiguration().screenWidthDp;window.setLayout(ui.dp(Math.min(480,Math.max(1,width-2*MobileUi.SPACE_4))),-2);window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);}
             return dialog;
         }

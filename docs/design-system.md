@@ -29,3 +29,7 @@ La stabilisation enregistre explicitement le callback Retour Android 13+ sur `Ma
 ## En-têtes persistants
 
 Les écrans natifs utilisent `MobileUi.pinHeader` hors du conteneur défilant. En Web/Windows, le header de navigation est sticky sous 600 px ; à partir de 600 px, le titre de page et le rail restent en place. Le hub Lecture natif fixe son propre titre, sans dupliquer le header Web. Les lecteurs actifs gardent leur barre d'outils et leur mode concentration. Le détail catalogue à deux panneaux conserve son défilement interne. La suite responsive vérifie le déplacement réel du contenu et la position du header à dix tailles, en plus des contrôles de débordement et de contraste.
+
+## Menus et dialogues
+
+Les menus contextuels de la bibliothèque conservent la sémantique native de disclosure, se ferment lors d'une action, d'un clic extérieur ou d'Échap et restituent le focus au déclencheur au clavier. Les dialogues partagent les atomes de boutons/champs et privilégient Annuler pour les confirmations ; les suppressions identifiées utilisent un traitement d'alerte explicite. Android borne le corps défilant des dialogues et empile les actions aux petites largeurs ou avec les grandes polices. Les sélecteurs de fichiers et autorisations du système restent natifs. Les tests Chromium vérifient fermeture, restitution du focus et réouverture du menu avant modification d'une collection.

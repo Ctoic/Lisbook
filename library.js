@@ -19,14 +19,38 @@ document.addEventListener("DOMContentLoaded",()=>{
   });
   function sync(){add.disabled=busy||!available||!title.value.trim()||!files.files.length;}
   function say(text){message.textContent=text;}
+  function closeMenus(except=null,restoreFocus=false){
+    for(const menu of grid.querySelectorAll(".library-card-menu[open]")){
+      if(menu===except)continue;
+      menu.open=false;
+      if(restoreFocus)menu.querySelector("summary")?.focus({preventScroll:true});
+    }
+  }
+  grid.addEventListener("click",event=>{
+    const menu=event.target.closest(".library-card-menu");
+    if(!menu)return;
+    if(event.target.closest("summary"))closeMenus(menu);
+    if(event.target.closest(".library-menu-items button")){
+      menu.open=false;
+      menu.querySelector("summary")?.focus({preventScroll:true});
+    }
+  },true);
+  document.addEventListener("click",event=>{
+    if(!event.target.closest(".library-card-menu"))closeMenus();
+  });
+  grid.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&event.target.closest(".library-card-menu[open]")){
+      event.preventDefault();event.stopPropagation();closeMenus(null,true);
+    }
+  });
   let activeDialog=null;
   function libraryDialog(title,{value=null,confirmLabel="Enregistrer"}={}){
     if(activeDialog)return Promise.resolve(null);
     return new Promise(resolve=>{
       const dialog=document.createElement("dialog");activeDialog=dialog;dialog.className="lisbook-reader-dialog";dialog.setAttribute("aria-label",title);
       const heading=node("h2",title);dialog.append(heading);
-      let input=null,result=null;if(value!==null){input=document.createElement("input");input.type="text";input.value=String(value);input.maxLength=80;input.setAttribute("aria-label","Collection");dialog.append(input);}
-      const actions=node("div","","actions ui-actions"),cancel=node("button","Annuler","ui-button"),ok=node("button",confirmLabel,"action ui-button ui-button--primary");cancel.type=ok.type="button";
+      let input=null,result=null;if(value!==null){input=document.createElement("input");input.type="text";input.className="ui-field";input.value=String(value);input.maxLength=80;input.setAttribute("aria-label","Collection");dialog.append(input);}
+      const actions=node("div","","actions ui-actions"),cancel=node("button","Annuler","ui-button"),ok=node("button",confirmLabel,"action ui-button ui-button--primary");cancel.type=ok.type="button";if(confirmLabel==="Supprimer")ok.classList.add("ui-button--danger");
       cancel.addEventListener("click",()=>dialog.close());ok.addEventListener("click",()=>{result=input?input.value:true;dialog.close();});
       actions.append(cancel,ok);dialog.append(actions);const trigger=document.activeElement;document.body.append(dialog);
       dialog.addEventListener("close",()=>{dialog.remove();activeDialog=null;if(trigger?.isConnected)trigger.focus();resolve(result);},{once:true});

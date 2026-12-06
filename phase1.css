@@ -1103,3 +1103,45 @@ html body.reading-mode #reader-text[data-flow=pages]:not(.illustration-only) .ep
     position:static;
   }
 }
+
+/* Shared modal and disclosure surfaces. */
+.lisbook-reader-dialog {
+  inline-size:min(440px,calc(100% - 2 * var(--space-4)));
+  max-block-size:calc(100dvh - 2 * var(--space-4));
+  border-radius:var(--radius-panel);
+  padding:var(--space-5);
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+.lisbook-reader-dialog h2 { font-size:1.15rem; line-height:1.3; overflow-wrap:anywhere; }
+.lisbook-reader-dialog p { color:var(--muted); overflow-wrap:anywhere; }
+.lisbook-reader-dialog :is(input,textarea).ui-field { inline-size:100%; max-inline-size:100%; }
+.lisbook-reader-dialog .actions { gap:var(--space-2); margin-block-start:var(--space-4); }
+.lisbook-reader-dialog .actions > button { min-block-size:var(--control-size); flex:1 1 120px; margin:0; }
+.lisbook-reader-dialog .ui-button--danger,
+.lisbook-reader-dialog .ui-button--danger:hover:not(:disabled) {
+  background:var(--error); color:var(--canvas); border-color:var(--error);
+}
+#library-books .library-card-menu[open] { flex:0 0 48px; }
+#library-books .library-card-menu[open] .library-menu-items {
+  inline-size:min(220px,calc(100vw - 2 * var(--space-4)));
+  border-radius:var(--radius-control);
+  padding:var(--space-1);
+}
+#library-books .library-card-menu[open] .library-menu-items button {
+  min-block-size:var(--control-size);
+  padding:var(--space-2) var(--space-3);
+}
+#library-books .library-card-menu[open] .library-menu-items button:focus-visible { outline-offset:-2px; }
+@media(max-width:599px) {
+  #library-books .library-card-menu[open] .library-menu-items {
+    inline-size:min(168px,calc(100vw - 2 * var(--space-4)));
+    left:auto; right:0;
+  }
+  #library-books:not(.list-view) .library-card:nth-child(2n+1) .library-card-menu[open] .library-menu-items { left:0; right:auto; }
+  #library-books.list-view .library-card .library-card-menu[open] .library-menu-items { left:auto; right:0; }
+}
+@media(max-width:359px) {
+  .lisbook-reader-dialog { padding:var(--space-4); }
+  .lisbook-reader-dialog .actions > button { flex-basis:100%; }
+}
