@@ -104,6 +104,13 @@ try:
                 expect(translated.locator("h1")).to_have_text(heading)
         assert translated.evaluate("() => window.LisbookI18n.t('reader.page_count',{current:2,total:9})")=="Page 2 of 9"
         assert translated.evaluate("() => window.LisbookI18n.t('navigation.home')")=="Home"
+        translated.goto(base+"/library.html")
+        translated.locator("#toggle-import").click()
+        expect(translated.locator("#toggle-import .ui-label")).to_have_text("Close")
+        translated.locator("#toggle-import").click()
+        expect(translated.locator("#toggle-import .ui-label")).to_have_text("Import audio")
+        translated.goto(base+"/player.html")
+        expect(translated.locator("#queue-count")).to_have_text("0 tracks")
         language.close()
         # Embedded Android reader uses the native effective theme, not browser storage.
         embedded=browser.new_page(user_agent="LisbookAndroid/1.0",color_scheme="light")
