@@ -1,7 +1,14 @@
 // Embedded only in the CI-only feature binary. No remote debugging port.
 (()=>{
   if(window.top!==window||!["tauri:","http:","https:"].includes(location.protocol)||!["localhost","tauri.localhost"].includes(location.hostname))return;
-  const wait=async(test,label)=>{for(let i=0;i<300;i++){const v=test();if(v)return v;await new Promise(r=>setTimeout(r,150));}throw Error("Timeout: "+label);};
+  const wait=async(test,label,diagnostic=()=> "")=>{for(let i=0;i<300;i++){const v=test();if(v)return v;await new Promise(r=>setTimeout(r,150));}throw Error("Timeout: "+label+" "+diagnostic());};
+  const localeKey="lisbook-smoke-locale";
+  // Independent expected copy: do not derive the assertions from the catalogue
+  // being tested. Each language runs the complete real playback/reader smoke.
+  const expectations={
+    fr:{theme:"dark",count:"4 fichiers · page 1 sur 1",pdf:"Page PDF prête",epub:"Livre prêt",home:"Accueil"},
+    en:{theme:"light",count:"4 files · page 1 of 1",pdf:"PDF page ready",epub:"Book ready",home:"Home"}
+  };
   const require=(ok,label)=>{if(!ok)throw Error(label);};
   const el=id=>document.getElementById(id);
   const status=()=>el("reader-status")?.textContent||"";
@@ -13,8 +20,32 @@
     const items=await invoke("library_items");
     require(items.length===4,"Expected four indexed fixtures");
     const id=name=>items.find(x=>x.relative===name)?.id;
+    const locale=sessionStorage.getItem(localeKey)||"fr";
+    const expected=expectations[locale];
+    require(expected,"Invalid smoke locale");
+    const diag=()=>JSON.stringify({lang:document.documentElement.lang,theme:document.documentElement.dataset.appTheme,items:document.querySelectorAll(".workspace-item").length,count:el("workspace-count")?.textContent,status:el("workspace-status")?.textContent||status()});
     if(location.pathname.endsWith("workspace.html")){
-      await wait(()=>document.querySelectorAll(".workspace-item").length===4&&el("workspace-count")?.textContent.includes("4 fichiers"),"workspace index");
+      const picker=await wait(()=>el("app-language"),"language picker");
+      require(document.querySelectorAll("#app-language").length===1&&!picker.disabled,"Language picker unavailable or duplicated");
+      if(picker.value!==locale){
+        picker.value=locale;
+        picker.dispatchEvent(new Event("change",{bubbles:true}));
+        // The real settings handler persists the choice and reloads this page.
+        await wait(()=>localStorage.getItem("lisbook-app-language")===locale,"language preference saved",diag);
+        return;
+      }
+      require(document.documentElement.lang===locale,"Wrong workspace language: "+diag());
+      require(localStorage.getItem("lisbook-app-language")===locale,"Language preference not persisted");
+      const theme=await wait(()=>el("app-theme"),"theme picker");
+      if(theme.value!==expected.theme){
+        theme.value=expected.theme;
+        theme.dispatchEvent(new Event("change",{bubbles:true}));
+      }
+      await wait(()=>document.documentElement.dataset.appTheme===expected.theme,"workspace appearance",diag);
+      require(localStorage.getItem("lisbook-app-theme")===expected.theme,"Appearance preference not persisted");
+      require(document.querySelector(".app-nav a")?.textContent.trim()===expected.home,"Wrong navigation language: "+diag());
+      await wait(()=>document.querySelectorAll(".workspace-item").length===4&&el("workspace-count")?.textContent===expected.count,"workspace index "+locale,diag);
+      require(items.every(item=>[...document.querySelectorAll(".workspace-item h3")].some(h=>h.textContent===item.relative)),"Indexed fixture missing from workspace");
       for(const [name,selector] of [["audio.wav","native-audio"],["video.webm","native-video"]]){
         const card=await wait(()=>[...document.querySelectorAll(".workspace-item")].find(x=>x.textContent.includes(name)),"card "+name);
         const button=[...card.querySelectorAll("button")].find(x=>x.dataset.action==="play");
@@ -31,7 +62,9 @@
       location.href="reader.html?id="+id("sample.pdf");
     }else if(location.pathname.endsWith("reader.html")){
       const phase=sessionStorage.getItem("lisbook-smoke-phase");
-      await wait(()=>status()===(phase==="pdf"?"Page PDF prête":"Livre prêt"),"reader "+phase);
+      require(document.documentElement.lang===locale,"Reader language not persisted: "+diag());
+      require(document.documentElement.dataset.appTheme===expected.theme,"Reader appearance not persisted: "+diag());
+      await wait(()=>status()===(phase==="pdf"?expected.pdf:expected.epub),"reader "+locale+" "+phase,diag);
       if(phase==="pdf"){
         const canvas=el("reader-canvas");
         require(canvas.width>0&&canvas.height>0&&canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data.some((v,i)=>i%4!==3&&v<100),"PDF canvas empty");
@@ -41,7 +74,13 @@
         require(el("chapter-text").textContent.includes("Local knowledge."),"EPUB text missing");
         require(!el("chapter-text").textContent.includes("active content"),"EPUB active text leaked");
         el("reader-next").click();await wait(()=>el("chapter-title").textContent==="Second chapter","EPUB next chapter");
-        document.title="LISBOOK_SMOKE_PASS: WAV, WebM, PDF canvas, EPUB chapters";
+        if(locale==="fr"){
+          sessionStorage.setItem(localeKey,"en");
+          sessionStorage.removeItem("lisbook-smoke-phase");
+          location.href="workspace.html";
+        }else{
+          document.title="LISBOOK_SMOKE_PASS: FR/dark and EN/light; WAV, WebM, PDF canvas, EPUB chapters";
+        }
       }else throw Error("Invalid reader phase");
     }else throw Error("Unexpected page");
   }
