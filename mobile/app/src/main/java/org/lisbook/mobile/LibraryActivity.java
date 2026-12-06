@@ -15,7 +15,7 @@ import java.util.concurrent.*;
 
 public final class LibraryActivity extends AppearanceActivity {
     private String tr(int id,Object... args){return AppLanguage.text(this,id,args);}
-    private static final int MANAGED=51,REFERENCED=52,AUDIO=53;
+    private static final int MANAGED=51,REFERENCED=52,AUDIO=53,VIDEO=54;
     private static final int SHELF_BATCH=24;
     private static final String OFFLINE_BOOK="offline_book";
     // The shelf and its folder screen must serialize writes to the same index.
@@ -199,13 +199,14 @@ public final class LibraryActivity extends AppearanceActivity {
     }
     private void showLibraryActions(){
         new LisbookDialog.Builder(this).setTitle(tr(R.string.l10n_android_library_manage_library)).setItems(new String[]{
-            tr(R.string.l10n_android_library_open_audio),tr(R.string.l10n_android_library_manage_folders),tr(R.string.l10n_android_library_refresh_index),tr(R.string.l10n_android_home_discover_books)
+            tr(R.string.l10n_android_library_open_audio),tr(R.string.l10n_android_library_manage_folders),tr(R.string.l10n_android_library_refresh_index),tr(R.string.l10n_android_home_discover_books),tr(R.string.l10n_video_open)
         },(d,i)->{
             switch(i){
                 case 0:pick(AUDIO);break;
                 case 1:startActivity(new Intent(this,LibraryActivity.class).putExtra("storage",true));break;
                 case 2:reload(true);break;
                 case 3:startActivity(new Intent(this,DiscoverActivity.class));break;
+                case 4:pick(VIDEO);break;
             }
         }).setNegativeButton(tr(R.string.l10n_common_cancel),null).show();
     }
@@ -240,10 +241,10 @@ public final class LibraryActivity extends AppearanceActivity {
     }
     private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception e){status.setText(tr(R.string.l10n_android_components_audio_unavailable));}}
     private void pick(int code){
-        if(destroyed||busy&&code!=AUDIO)return;
-        Intent intent=new Intent(code==AUDIO?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT_TREE);
+        if(destroyed||busy&&code!=AUDIO&&code!=VIDEO)return;
+        Intent intent=new Intent(code==AUDIO||code==VIDEO?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT_TREE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        if(code==AUDIO){intent.setType("audio/*");intent.addCategory(Intent.CATEGORY_OPENABLE);}
+        if(code==AUDIO||code==VIDEO){intent.setType(code==VIDEO?"video/*":"audio/*");intent.addCategory(Intent.CATEGORY_OPENABLE);}
         if(code==MANAGED)intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         try{
             startActivityForResult(intent,code);
@@ -253,6 +254,11 @@ public final class LibraryActivity extends AppearanceActivity {
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;
         Uri uri=data.getData();if(!"content".equals(uri.getScheme()))return;
+        if(request==VIDEO){
+            String name=tr(R.string.l10n_web_copy_video);
+            try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst()&&c.getString(0)!=null)name=c.getString(0);}catch(Exception ignored){}
+            VideoActivity.open(this,uri,name,getContentResolver().getType(uri));return;
+        }
         int flags=data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         if(request!=MANAGED)flags &= Intent.FLAG_GRANT_READ_URI_PERMISSION;
         try{getContentResolver().takePersistableUriPermission(uri,flags);}catch(Exception e){status.setText(tr(R.string.l10n_android_library_permission_unavailable));return;}
@@ -270,10 +276,7 @@ public final class LibraryActivity extends AppearanceActivity {
         Uri uri=Uri.parse(item.uri);
         if(item.kind.equals("audio")){play(uri,item.name);return;}
         if(item.kind.equals("pdf")||item.kind.equals("epub")){MainActivity.openLinked(this,item);return;}
-        String type=item.kind.equals("pdf")?"application/pdf":item.kind.equals("epub")?"application/epub+zip":item.mime.startsWith("video/")?item.mime:"video/*";
-        new LisbookDialog.Builder(this).setTitle(tr(R.string.l10n_android_library_open_external)).setMessage(tr(R.string.l10n_android_library_external_warning)).setNegativeButton(tr(R.string.l10n_common_cancel),null).setPositiveButton(tr(R.string.l10n_android_library_choose_player),(d,w)->{
-            try{Intent i=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(i,tr(R.string.l10n_android_library_open_file)));}catch(Exception e){status.setText(tr(R.string.l10n_android_library_no_player));}
-        }).show();
+        if(item.kind.equals("video")){VideoActivity.open(this,uri,item.name,item.mime);return;}
     }
     private void reload(boolean scan){
         if(busy||destroyed)return;

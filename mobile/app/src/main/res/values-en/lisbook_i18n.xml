@@ -271,6 +271,22 @@
     <string name="l10n_settings_theme_dark" formatted="false">"Dark"</string>
     <string name="l10n_settings_theme_light" formatted="false">"Light"</string>
     <string name="l10n_settings_theme_system" formatted="false">"System"</string>
+    <string name="l10n_video_exit_fullscreen" formatted="false">"Exit fullscreen"</string>
+    <string name="l10n_video_forward" formatted="false">"Forward 10 seconds"</string>
+    <string name="l10n_video_fullscreen" formatted="false">"Fullscreen"</string>
+    <string name="l10n_video_loop" formatted="false">"Loop playback"</string>
+    <string name="l10n_video_mute" formatted="false">"Mute"</string>
+    <string name="l10n_video_no_subtitles" formatted="false">"No compatible subtitles"</string>
+    <string name="l10n_video_open" formatted="false">"Open video"</string>
+    <string name="l10n_video_play" formatted="false">"Play video"</string>
+    <string name="l10n_video_restart" formatted="false">"Start over"</string>
+    <string name="l10n_video_resume_error" formatted="false">"Could not save playback position."</string>
+    <string name="l10n_video_rewind" formatted="false">"Back 10 seconds"</string>
+    <string name="l10n_video_subtitles" formatted="false">"Subtitles"</string>
+    <string name="l10n_video_subtitles_off" formatted="false">"Off"</string>
+    <string name="l10n_video_track" formatted="false">"Track {number}"</string>
+    <string name="l10n_video_unmute" formatted="false">"Unmute"</string>
+    <string name="l10n_video_volume" formatted="false">"Volume"</string>
     <string name="l10n_web_catalogue_audio_unavailable" formatted="false">"Audio unavailable"</string>
     <string name="l10n_web_catalogue_back" formatted="false">"Back to catalogue"</string>
     <string name="l10n_web_catalogue_chapter_count" formatted="false">"{count} chapters"</string>
@@ -294,6 +310,7 @@
     <string name="l10n_web_copy_documents" formatted="false">"Documents"</string>
     <string name="l10n_web_copy_english" formatted="false">"English"</string>
     <string name="l10n_web_copy_explore_catalogue" formatted="false">"Explore the catalogue"</string>
+    <string name="l10n_web_copy_external_app" formatted="false">"Open with another app"</string>
     <string name="l10n_web_copy_favorite" formatted="false">"Favourite"</string>
     <string name="l10n_web_copy_forward" formatted="false">"Forward 30 seconds"</string>
     <string name="l10n_web_copy_genre" formatted="false">"Genre"</string>
@@ -331,10 +348,15 @@
     <string name="l10n_web_library_options" formatted="false">"Options: {title}"</string>
     <string name="l10n_web_library_read" formatted="false">"Read"</string>
     <string name="l10n_web_library_unfavorite" formatted="false">"Remove from favourites"</string>
+    <string name="l10n_web_player_buffering" formatted="false">"Buffering"</string>
+    <string name="l10n_web_player_ended" formatted="false">"Finished"</string>
     <string name="l10n_web_player_paused" formatted="false">"Paused"</string>
+    <string name="l10n_web_player_playing" formatted="false">"Playing"</string>
     <string name="l10n_web_reader_back_previous" formatted="false">"Back to previous screen"</string>
     <string name="l10n_web_storage_available" formatted="false">"Available"</string>
+    <string name="l10n_web_storage_codec_error" formatted="false">"File unavailable or codec unsupported."</string>
     <string name="l10n_web_storage_linked" formatted="false">"Linked folder"</string>
+    <string name="l10n_web_storage_ready" formatted="false">"Ready. Press Play."</string>
     <string name="l10n_web_storage_unavailable" formatted="false">"Unavailable"</string>
     <string name="l10n_web_updates_beta" formatted="false">"Beta"</string>
     <string name="l10n_web_updates_checking_beta" formatted="false">"Checking beta and stable releases…"</string>

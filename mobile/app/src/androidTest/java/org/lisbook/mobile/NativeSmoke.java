@@ -117,6 +117,66 @@ public final class NativeSmoke extends Instrumentation {
         }
         return null;
     }
+    private void reviewVideoPlayback(Context c)throws Exception{
+        c.getSharedPreferences("video-progress",Context.MODE_PRIVATE).edit().clear().commit();
+        File clip=new File(c.getCacheDir(),"smoke.webm");
+        try(FileOutputStream out=new FileOutputStream(clip)){
+            out.write(android.util.Base64.decode("GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAUUEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggT+7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAp3AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIHqIYkv+jykKcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QF9eEA4JCwgaC6gXiagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WIHqIYkv+jykJnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAzLjAwMDAwMDAwMAAfQ7Z1Q1XngQCj3oEAAIAwBwCdASqgAHgAAEcIhYWIhYSIAgICdaoD+AP6AgbD7wUQnFLSoTilpUJxS0qE4paVCcUtKhOKWlQnFLSoTilpUJsA/v1u8//itYdZxf+K3//TZPFXjP/piwCjmIEAZAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQDIABECAAUQrAAYABhYL/QACICBDLAAo5iBASwAEQIABRCsABgAGFgv9AAIgIEMsACjmIEBkAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQH0ABECAAUQrAAYABhYL/QACICBDLAAo5iBAlgAEQIABRCsABgAGFgv9AAIgIEMsACjmIECvAARAgAFEBAUYABhYL/QACICBDLAAKOYgQMgABECAAUQrAAYABhYL/QACICBDLAAo5iBA4QAEQIABRCsABgAGFgv9AAIgIEMsACjmIED6AARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQRMABECAAUQrAAYABhYL/QACICBDLAAo5iBBLAAEQIABRCsABgAGFgv9AAIgIEMsACjmIEFFAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQV4ABECAAUQrAAYABhYL/QACICBDLAAo5iBBdwAEQIABRCsABgAGFgv9AAIgIEMsACjmIEGQAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQakABECAAUQrAAYABhYL/QACICBDLAAo5iBBwgAEQIABRAQFGAAYWC/0AAiAgQywACjmIEHbAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQfQABECAAUQrAAYABhYL/QACICBDLAAo5iBCDQAEQIABRCsABgAGFgv9AAIgIEMsACjmIEImAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQj8ABECAAUQrAAYABhYL/QACICBDLAAo5iBCWAAEQIABRCsABgAGFgv9AAIgIEMsACjmIEJxAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQooABECAAUQrAAYABhYL/QACICBDLAAo5iBCowAEQIABRCsABgAGFgv9AAIgIEMsACjmIEK8AARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQtUABECAAUQEBRgAGFgv9AAIgIEMsAAHFO7a5G7j7OBALeK94EB8YIBo/CBAw==",android.util.Base64.NO_WRAP));
+        }
+        VideoActivity video=(VideoActivity)startActivitySync(new Intent(c,VideoActivity.class)
+            .setData(Uri.parse("content://org.lisbook.mobile.fixture/sample.webm"))
+            .putExtra("title","Synthetic WebM").putExtra("mime","video/webm")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_GRANT_READ_URI_PERMISSION));
+        try{
+            waitFor(()->hasWindowFocus(video),"video activity receives focus");
+            waitFor(()->{
+                java.util.concurrent.atomic.AtomicBoolean ready=new java.util.concurrent.atomic.AtomicBoolean();
+                runOnMainSync(()->{android.view.View action=describedAction(video,"Lecture");ready.set(action!=null&&action.isEnabled()&&video.renderedFrame());});
+                return ready.get();
+            },"native WebM decoded first frame");
+            tapDescription(video,"Lecture");
+            waitFor(()->videoState(video,true,200),"native WebM playback advances");
+            tapDescription(video,"Pause");
+            waitFor(()->videoState(video,false,200),"native WebM pause");
+            runOnMainSync(()->{
+                android.view.View root=video.getWindow().getDecorView();
+                java.util.ArrayList<android.view.View> views=new java.util.ArrayList<>();
+                root.findViewsWithText(views,"Position de lecture",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+                require(views.size()==1&&views.get(0) instanceof android.widget.SeekBar,"video seek control");
+                android.widget.SeekBar bar=(android.widget.SeekBar)views.get(0);
+                require(bar.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(),progressArgs(500f)),"accessible seek accepted");
+            });
+            waitFor(()->videoState(video,false,1200),"native WebM seek");
+            tapDescription(video,"Lecture");
+            waitFor(()->videoState(video,true,1700),"native WebM resumes");
+            tapDescription(video,"Pause");
+            waitFor(()->videoState(video,false,1700),"native playback paused before fullscreen");
+            tapText(video,"Couper le son");
+            waitFor(()->hasText(video,"Rétablir le son"),"native mute control");
+            tapText(video,"Rétablir le son");
+            tapText(video,"Plein écran");
+            waitFor(()->hasText(video,"Quitter le plein écran"),"native fullscreen entry");
+            runOnMainSync(video::onBackPressed);
+            waitFor(()->hasText(video,"Plein écran"),"native fullscreen Back restores controls");
+            android.util.Log.i("LisbookSmoke","PASS: native WebM first frame, playback, pause, seek, resume and fullscreen");
+        }finally{
+            runOnMainSync(video::finish);waitForIdleSync();
+        }
+        VideoActivity reopened=(VideoActivity)startActivitySync(new Intent(c,VideoActivity.class)
+            .setData(Uri.parse("content://org.lisbook.mobile.fixture/sample.webm"))
+            .putExtra("title","Synthetic WebM").putExtra("mime","video/webm")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_GRANT_READ_URI_PERMISSION));
+        try{
+            waitFor(()->videoState(reopened,false,1700),"native persisted video position after reopening");
+            android.util.Log.i("LisbookSmoke","PASS: native video persisted position");
+        }finally{runOnMainSync(reopened::finish);waitForIdleSync();clip.delete();c.getSharedPreferences("video-progress",Context.MODE_PRIVATE).edit().clear().apply();}
+    }
+    private Bundle progressArgs(float value){Bundle args=new Bundle();args.putFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,value);return args;}
+    private boolean videoState(VideoActivity video,boolean playing,long min){
+        java.util.concurrent.atomic.AtomicBoolean result=new java.util.concurrent.atomic.AtomicBoolean();
+        runOnMainSync(()->result.set(video.playing()==playing&&video.playbackPosition()>=min));
+        return result.get();
+    }
     private void reviewReadingHub(Context c,Activity activity)throws Exception{
         waitForReaderWindow(c,activity,"reader host receives window focus before opening EPUB");
         tapDescription(activity,"Lecture");
@@ -639,6 +699,9 @@ public final class NativeSmoke extends Instrumentation {
             activity=startActivitySync(new Intent(c,MainActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
             visibleText(activity,"Accueil");visibleText(activity,"Ouvrir un audio");visibleText(activity,"À la une · Livre audio");visibleText(activity,"Explorer le catalogue");visibleText(activity,"Continuer l’écoute");visibleText(activity,"Découvrir des livres");require(hasSelectedTab(activity,"Accueil"),"Home tab is selected");reviewBottomNav(activity);Thread.sleep(500);capture(c,activity,"mobile-home");
             reviewReadingHub(c,activity);
+            reviewVideoPlayback(c);
+            Activity readerHost=activity;
+            waitFor(()->hasWindowFocus(readerHost),"video Back restores source activity");
             Activity settings=startActivitySync(new Intent(c,SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             waitForIdleSync();
             visibleText(settings,"Version installée");
