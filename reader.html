@@ -15,7 +15,11 @@
     <button id="reader-open-file" class="ui-button ui-button--primary" type="button"><span data-lucide="folder" aria-hidden="true"></span><!--i18n:web.copy.choose_file-->Choisir un fichier</button>
     <label class="reader-save-choice" aria-describedby="reader-file-help"><input id="reader-keep" type="checkbox" checked><span><!--i18n:web.copy.save_offline_copy-->Conserver une copie hors ligne</span></label>
     <p class="micro" id="reader-file-help"><!--i18n:web.copy.files_private-->Vos fichiers restent sur cet appareil.</p>
-    <video id="reader-video" controls playsinline preload="metadata" hidden></video>
+    <div id="reader-video-panel" class="ui-panel video-panel" hidden>
+      <div class="video-panel-header"><h3 class="ui-section-title"><span data-lucide="video" aria-hidden="true"></span><!--i18n:web.copy.video-->Vidéo</h3><button id="reader-close-video" type="button" class="ui-icon-button" aria-label="Fermer le lecteur" data-i18n-aria-label="web.copy.close_player" title="Fermer le lecteur" data-i18n-title="web.copy.close_player" data-lucide="x">×</button></div>
+      <video id="reader-video" class="video-stage" controls playsinline preload="metadata" hidden></video>
+      <p id="reader-video-status" class="ui-status micro" role="status"></p>
+    </div>
   </section>
   <section class="ui-panel reader-dashboard-card" id="reader-saved" aria-labelledby="reader-saved-title">
     <h2 class="ui-section-title reader-section-title" id="reader-saved-title"><span class="reader-hub-mark" data-lucide="book-open" aria-hidden="true"></span><!--i18n:navigation.documents-->Mes documents</h2>
