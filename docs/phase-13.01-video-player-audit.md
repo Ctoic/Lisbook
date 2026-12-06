@@ -1,0 +1,42 @@
+# Phase 13.01 — Video Player Experience: technical audit and codec compatibility
+
+Status: source audit complete; device/codec qualification pending. Baseline: main after PR #22 (RC40).
+
+## Observed implementation
+- Web: library.html, library.js and library-store.js implement audiobook and document storage; player.js targets an audio element. No dedicated Web video route or video library persistence was observed. workspace.html includes a video element, but workspace.js uses native Tauri invocation for local media.
+- Windows: workspace.html/workspace.js already implement basic HTML video controls, native media selection, saved position, seek, pause and completion handling. desktop/src-tauri/src/library.rs classifies MP4/M4V, WebM and MKV, validates local media and serves bounded byte ranges; main.rs exposes the restricted lisbook-media protocol. Playback depends on WebView2 codecs. Existing implementation is a starting point, not evidence of physical-device compatibility.
+- Android: LibraryStore.java recognizes MP4/M4V, WebM, MKV and video MIME types; LibraryActivity.java lists videos but opens them through ACTION_VIEW with read-only URI grants after explicit consent. MainActivity file chooser accepts video MIME types. No integrated video player or native video resume path was established by this audit. Keep the external-player fallback.
+
+## Proposed architecture
+- Shared experience: use existing design tokens, Lucide icons, FR/EN catalogue, light/dark modes and adaptive layouts. Dedicated video screen with play/pause, seek, elapsed/duration, volume where applicable, speed, fullscreen and explicit exit. Retain the audio and document paths.
+- Web: HTMLVideoElement, local File/Blob object URLs with cleanup, browser capability hint using canPlayType (not proof of decoding), explicit errors and storage quota handling. No server upload. Avoid autoplay.
+- Windows: reuse the native media ID and restricted range protocol; adapt existing video element into dedicated player; WebView2 capability/error detection. Do not broaden filesystem IPC or CSP.
+- Android: evaluate AndroidX Media3 ExoPlayer (native hardware decoder, lifecycle, SAF content URI, audio focus, subtitles); pin reviewed dependencies after POC; preserve external viewer fallback. Do not request broad storage permissions.
+- One active playback owner: prevent competing audio/video sessions; do not implicitly resume audio after video without a defined policy. Respect Back, lifecycle, fullscreen and orientation; retain playback position.
+- No bundled FFmpeg/VLC or codec extension in the initial scope; evaluate license, binaries, security updates, performance and distribution separately if needed.
+
+## Codec qualification matrix (targets, not measured results)
+| Container / video / audio | Priority | Expected path |
+|---|---|---|
+| MP4 / H.264 / AAC | P0 | Web, WebView2, Android Media3 |
+| M4V / H.264 / AAC | P0 | Same; unprotected files only |
+| WebM / VP8 or VP9 / Opus | P0 | Same; verify actual decoder |
+| MKV / H.264 / AAC | P1 | Android Media3, Windows/Web conditional |
+| MP4 / HEVC / AAC | P1 | Conditional on device decoder and OS/browser |
+| WebM or MP4 / AV1 | P1 | Conditional on decoder, profile and resources |
+| AVI, MOV, other combinations | P2 | Explicit unsupported/fallback unless qualified |
+
+Extensions and MIME identify containers, not the actual audio/video codecs; test real decoded output, not only classification or canPlayType. DRM is out of scope.
+
+## POC and gate
+1. Generate short synthetic, rights-clear clips with visible moving frames and non-silent audio; record ffprobe metadata and hashes. Include invalid/truncated file and unsupported codec case.
+2. For each P0 combination on each platform, require loaded metadata, rendered frames, playback progression, pause/resume, seek, end-of-file, reopening at saved position, and graceful failure. Verify audio/video mutual exclusion, no path escape, no broad permissions, URL cleanup, large-file range/seek and offline mode.
+3. Browser tests in Chromium and Firefox; Windows actual WebView2 smoke/device test; Android API 26+ compatibility and API 35 AOSP automated runtime, plus phone and tablet portrait/landscape physical acceptance. Emulator success alone does not certify hardware decoding.
+4. Record supported/unsupported/untested per codec and platform. Do not claim a codec is supported until tested. CI regressions for existing audio, EPUB, PDF, language and theme must remain green.
+5. Phase 13.02: minimal cross-platform playback POC; then unified UX, library integration, resume/subtitles, and performance/physical acceptance. No release publication until validated.
+
+## References
+- Android Media3 supported formats: https://developer.android.com/media/media3/exoplayer/supported-formats
+- MDN video codecs: https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Video_codecs
+- MDN canPlayType: https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/canPlayType
+- Microsoft Edge playback troubleshooting: https://learn.microsoft.com/en-us/troubleshoot/microsoft-edge/development/video-playback-issues
