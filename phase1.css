@@ -1267,3 +1267,11 @@ html body.reading-mode #reader-text[data-flow=pages]:not(.illustration-only) .ep
 .video-panel-header .ui-section-title{margin:0;display:flex;align-items:center;gap:var(--space-2)}
 .video-panel .video-stage{margin:var(--space-2) 0}
 .video-panel .ui-status{margin:var(--space-2) 0 0}
+
+/* Shared video options: no independent theme or sizing scale. */
+.video-options:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-block:var(--space-2)}
+.video-options .video-speed{display:flex;align-items:center;gap:var(--space-2);color:var(--muted);font-size:.875rem;min-width:0}
+.video-options .video-speed select{width:auto;min-height:var(--control-size)}
+.video-options .ui-button{min-height:var(--control-size);white-space:normal}
+:is(.video-panel,#native-player):fullscreen{display:flex;flex-direction:column;justify-content:center;align-items:stretch;background:var(--canvas);padding:var(--space-3);overflow:auto;max-width:none;max-height:none}
+:is(.video-panel,#native-player):fullscreen .video-stage{flex:1 1 auto;min-height:0;max-block-size:calc(100vh - 180px);aspect-ratio:auto}
