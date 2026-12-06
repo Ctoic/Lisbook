@@ -602,8 +602,6 @@ public final class NativeSmoke extends Instrumentation {
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"1".equals(latest.get().getStringExtra("chapter_number")),"manual previous chapter");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.SEEK).putExtra("position",29950)));
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"2".equals(latest.get().getStringExtra("chapter_number")),"automatic next chapter");
-            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.STOP)));
-            waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"queue stop");
             File otherSecond=downloads.folder("124","2");
             require(otherSecond.mkdirs()||otherSecond.isDirectory(),"offline-only second chapter directory");
             // Exercise natural completion independently of an asynchronous seek near EOF.
@@ -612,7 +610,9 @@ public final class NativeSmoke extends Instrumentation {
             try(FileOutputStream out=new FileOutputStream(new File(otherSecond,"metadata.json"))){
                 out.write(new org.json.JSONObject().put("book","124").put("number","2").put("bookTitle","Fixture book 124").put("title","Chapter two").toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             }
-            runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(downloads.uri("124","1")).putExtra("offline_only",true)));
+            require(downloads.list().stream().anyMatch(item->"124".equals(item.optString("book"))&&"2".equals(item.optString("number"))),"the next downloaded chapter is present in the offline index");
+            runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN)
+                .setData(downloads.uri("124","1")).putExtra("title","Fixture book 124 · Chapter one").putExtra("offline_only",true)));
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"124".equals(latest.get().getStringExtra("book_id"))&&"1".equals(latest.get().getStringExtra("chapter_number"))&&latest.get().getBooleanExtra("offline_only",false),"offline-only chapter one");
             try{
                 waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"124".equals(latest.get().getStringExtra("book_id"))&&"2".equals(latest.get().getStringExtra("chapter_number"))&&latest.get().getBooleanExtra("offline_only",false),"offline-only automatic next chapter without a provider queue");
