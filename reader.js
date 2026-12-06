@@ -39,14 +39,22 @@ document.addEventListener("DOMContentLoaded",async()=>{
     if(!force&&Date.now()-lastProgress<2500)return;lastProgress=Date.now();
     try{window.LisbookLibrary.videos.progress(videoId,video.ended?0:video.currentTime,video.duration);}catch{videoLibraryStatus.textContent=tr("video.resume_error");}
   }
-  for(const event of ["pause","seeked","ended"])video.addEventListener(event,()=>saveVideoProgress(true));
+  video.addEventListener("seeked",()=>{restoringVideo=false;saveVideoProgress(true);});
+  for(const event of ["pause","ended"])video.addEventListener(event,()=>saveVideoProgress(true));
   video.addEventListener("timeupdate",()=>saveVideoProgress());
   videoSave.addEventListener("click",async()=>{
     const chosen=videoFile;if(!chosen)return;videoSave.disabled=true;
-    try{const id=await window.LisbookLibrary.videos.add(chosen);if(videoFile===chosen){videoId=id;saveVideoProgress(true);videoSave.hidden=true;videoLibraryStatus.textContent=tr("video.saved");}}
+    try{const id=await window.LisbookLibrary.videos.add(chosen);if(videoFile===chosen){videoId=id;saveVideoProgress(true);linkVideoNeighbours(id);videoSave.hidden=true;videoLibraryStatus.textContent=tr("video.saved");}}
     catch(error){if(videoFile===chosen)videoLibraryStatus.textContent=tr(["video.invalid","video.library_limit"].includes(error.message)?error.message:"video.save_error");}
     finally{videoSave.disabled=false;}
   });
+  async function linkVideoNeighbours(id){
+    try{const list=(await window.LisbookLibrary.videos.list()).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})||a.id.localeCompare(b.id));
+      if(videoId!==id)return;const index=list.findIndex(item=>item.id===id);if(index<0)return;
+      const go=item=>item?()=>{saveVideoProgress(true);location.href="reader.html?video="+encodeURIComponent(item.id);}:null;
+      videoOptions.neighbours(go(list[index-1]),go(list[index+1]));
+    }catch{}
+  }
   function closeVideo(){
     saveVideoProgress(true);videoId=null;resumeAt=0;restoringVideo=false;lastProgress=0;
     videoOptions.reset();videoFile=null;videoSave.hidden=true;videoLibraryStatus.textContent="";
@@ -60,8 +68,9 @@ document.addEventListener("DOMContentLoaded",async()=>{
     chooseFile.focus();
   });
   video.addEventListener("loadedmetadata",()=>{if(!videoUrl)return;
-    if(resumeAt>0&&resumeAt<video.duration){video.currentTime=resumeAt;}
-    resumeAt=0;restoringVideo=false;videoStatus.textContent=tr("web.storage.ready");
+    if(resumeAt>0&&resumeAt<video.duration){restoringVideo=true;video.currentTime=resumeAt;if(!video.seeking)restoringVideo=false;}
+    else restoringVideo=false;
+    resumeAt=0;videoStatus.textContent=tr("web.storage.ready");
   });
   video.addEventListener("error",()=>{if(videoUrl)videoStatus.textContent=tr("web.storage.codec_error");});
   video.addEventListener("playing",()=>{if(videoUrl)videoStatus.textContent=tr("web.player.playing");});
@@ -421,7 +430,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
         resumeAt=previous?.position||0;restoringVideo=!!videoId;
         videoUrl=URL.createObjectURL(file);
         videoStatus.textContent=tr("common.loading");
-        videoPanel.hidden=false;video.hidden=false;videoOptions.show();
+        videoPanel.hidden=false;video.hidden=false;videoOptions.show();if(videoId)linkVideoNeighbours(videoId);
         videoSave.hidden=android||savedVideo;
         if(!android&&!savedVideo)videoLibraryStatus.textContent=tr("video.temporary");
         video.src=videoUrl;
