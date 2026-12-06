@@ -33,8 +33,8 @@ public final class PlayerActivity extends Activity {
     private LinearLayout playerPage, chaptersPage, favorite, download, speedTile, timerTile;
     private TextView title, status, chapter, elapsed, remaining, speed, timer, chapterSummary;
     private FrameLayout chapterPrev, chapterNext;
-    private View rewind, forward;
-    private Button stop, chaptersButton;
+    private View rewind, forward, stop;
+    private Button chaptersButton;
     private ImageView art, play;
     private SeekBar seek;
     private ListView chapterList;
@@ -78,10 +78,9 @@ public final class PlayerActivity extends Activity {
         LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(-2,-2);
         backParams.rightMargin=ui.dp(12);
         header.addView(back,0,backParams);
-        stop=ui.button("Arrêter",false,()->send(AudioService.STOP));
-        stop.setContentDescription("Arrêter la lecture audio");
-        stop.setEnabled(false);
-        header.addView(stop,new LinearLayout.LayoutParams(-2,-2));
+        stop=ui.iconAction("stop","Arrêter la lecture audio",false,()->send(AudioService.STOP));
+        setControlEnabled(stop,false);
+        ui.action(header,stop,0);
         ui.pinHeader(scroll,header);
 
         LinearLayout body=ui.column();
@@ -181,9 +180,17 @@ public final class PlayerActivity extends Activity {
         addTransport(panel);
         addTools(panel);
         chaptersButton=ui.button("Chapitres",false,()->showChapters(true));
+        android.graphics.drawable.Drawable list=getDrawable(R.drawable.lucide_list_tree).mutate();
+        list.setTint(MobileUi.INK);
+        list.setBounds(0,0,ui.dp(20),ui.dp(20));
+        chaptersButton.setCompoundDrawablesRelative(list,null,null,null);
+        chaptersButton.setCompoundDrawablePadding(ui.dp(8));
         chaptersButton.setContentDescription("Afficher les chapitres");
         chaptersButton.setVisibility(View.GONE);
-        ui.add(panel,chaptersButton,12);
+        LinearLayout.LayoutParams chaptersParams=new LinearLayout.LayoutParams(-2,-2);
+        chaptersParams.gravity=Gravity.CENTER_HORIZONTAL;
+        chaptersParams.topMargin=ui.dp(12);
+        panel.addView(chaptersButton,chaptersParams);
         return panel;
     }
 
@@ -389,7 +396,7 @@ public final class PlayerActivity extends Activity {
             updateTime(position);
         }
         seek.setEnabled(ready);
-        stop.setEnabled(!stopped);
+        setControlEnabled(stop,!stopped);
         setControlEnabled(play,ready);
         play.setContentDescription(playing?"Mettre en pause":"Lire");
         MobileUi.playbackIcon(play,playing,MobileUi.DARK);

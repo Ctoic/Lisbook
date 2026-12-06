@@ -304,6 +304,7 @@ final class MobileUi {
                 case "video":c.drawRoundRect(3,5,21,19,3,3,p);path(c,10,9,15,12,10,15,10,9);break;
                 case "pdf":path(c,6,3,15,3,20,8,20,21,6,21,6,3,15,3,15,8,20,8);line(c,9,12,17,12);line(c,9,16,17,16);break;
                 case "play":path(c,8,4,20,12,8,20,8,4);break;
+                case "stop":c.drawRoundRect(5,5,19,19,2,2,p);break;
                 case "download":line(c,12,3,12,15);path(c,7,10,12,15,17,10);path(c,4,16,4,21,20,21,20,16);break;
                 case "check":path(c,5,12,10,17,20,7);break;
                 case "heart":{Path h=new Path();h.moveTo(12,21);h.cubicTo(2,14,1,9,5,5);h.cubicTo(8,2,11,5,12,7);h.cubicTo(14,3,18,2,20,6);h.cubicTo(24,11,19,16,12,21);c.drawPath(h,p);break;}

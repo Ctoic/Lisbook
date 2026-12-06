@@ -352,6 +352,28 @@ try:
         tp.set_viewport_size({"width":800,"height":1100})
         expect(tp.locator("#chapter-text")).to_have_attribute("data-columns","1")
         expect(tp.locator("#chapter-title")).to_have_text("Long section")
+        # The visible Return command also handles Android Back while an EPUB renders.
+        waiting=tablet.new_page()
+        waiting.goto(base+"/reader.html")
+        waiting.evaluate("""() => {
+            const open = window.LisbookWebReader.openEpub;
+            window.LisbookWebReader.openEpub = async file => {
+                const document = await open(file);
+                const chapter = document.chapter;
+                document.chapter = async (...args) => {
+                    await new Promise(resolve => window.finishTestRender = resolve);
+                    return chapter(...args);
+                };
+                return document;
+            };
+        }""")
+        waiting.locator("#reader-keep").uncheck()
+        waiting.locator("#reader-file").set_input_files(root/"tablet.epub")
+        waiting.locator("#reader-exit").click()
+        expect(waiting.locator("#reader-exit")).to_have_attribute("aria-busy","true")
+        waiting.evaluate("window.finishTestRender()")
+        expect(waiting.locator("#reader-panel")).to_be_hidden()
+        expect(waiting.locator("#reader-title")).to_have_text("Lecture")
         tablet.close();browser.close()
         print("Android linked reader contract and intra-chapter pagination passed (mock SAF endpoint)")
 finally:server.shutdown();server.server_close()
