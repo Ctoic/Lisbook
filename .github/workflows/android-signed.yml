@@ -64,15 +64,15 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  rc40-upgrade:
+
+  rc41-upgrade:
     needs: signed-apk
     if: github.repository == 'YakeDev/Lisbook' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
+      actions: read
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    outputs:
-      rc40: ${{ steps.compare.outputs.rc40 }}
+    timeout-minutes: 25
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
@@ -81,39 +81,37 @@ jobs:
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
         with:
           packages: 'platform-tools build-tools;35.0.0'
-      - name: Verify RC39 and candidate before upgrade
-        id: compare
+      - name: Verify signed RC40 baseline and RC41 candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tools="$ANDROID_HOME/build-tools/35.0.0"
-          cp candidate/apk/release/app-release.apk RC40.apk
-          "$tools/aapt" dump badging RC40.apk > RC40-badging.txt
-          if ! grep -F "package: name='org.lisbook.mobile' versionCode='40' versionName='1.0.0-rc.40'" RC40-badging.txt; then
-            echo "rc40=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          curl --fail --silent --show-error --location --max-time 90 https://github.com/YakeDev/Lisbook/releases/download/android-test-v1.0.0-rc.39/Lisbook-Android-1.0.0-rc.39.apk -o RC39.apk
-          printf '%s  RC39.apk\n' '37dd65bdcbe767f65ba46c73513a6b89d392688f859c13e395b7e45eb8ee3430' | sha256sum -c
-          for rc in 39 40; do
+          cp candidate/apk/release/app-release.apk RC41.apk
+          # Pin the actual earlier signed candidate, not a mutable release URL.
+          # Artifact 15993300306 is from the successful signed RC40 run.
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47661848101" > rc40-run.json
+          python3 -c 'import json; r=json.load(open("rc40-run.json")); assert r["conclusion"]=="success" and r["head_sha"]=="70dbd88238bc976c792d1f8fe11006a6e994b196" and r["head_branch"]=="main" and r["event"]=="workflow_dispatch"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15993300306/zip" > RC40-artifact.zip
+          printf '%s  RC40-artifact.zip\n' '611a66cc26cfb173752f97e122d9d8f19f149343cba43c179935a1c65a1e8045' | sha256sum -c
+          unzip -p RC40-artifact.zip apk/release/app-release.apk > RC40.apk
+          test -s RC40.apk
+          for rc in 40 41; do
             "$tools/apksigner" verify --verbose --print-certs "RC$rc.apk" > "RC$rc-cert.txt"
             grep -Fx 'Signer #1 certificate SHA-256 digest: 851cd17a5e3825aa5fa32d6d537d8e5df4a8c9b64100e796fd538fee389215b9' "RC$rc-cert.txt"
             test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' "RC$rc-cert.txt")" = 1
             "$tools/aapt" dump badging "RC$rc.apk" | grep -F "package: name='org.lisbook.mobile' versionCode='$rc' versionName='1.0.0-rc.$rc'"
           done
-          echo "rc40=true" >> "$GITHUB_OUTPUT"
       - name: Enable emulator acceleration
-        if: steps.compare.outputs.rc40 == 'true'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Install RC39 then upgrade without uninstalling
-        if: steps.compare.outputs.rc40 == 'true'
+      - name: Install RC40 then upgrade without uninstalling
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 35
           arch: x86_64
-          # Full AOSP image: avoids NexusLauncher/Google services ANRs stealing focus.
           target: default
           profile: pixel_6
           disable-animations: true
@@ -121,20 +119,21 @@ jobs:
             set -e
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
-            adb install RC39.apk
-            adb shell dumpsys package org.lisbook.mobile > installed-RC39.txt
-            grep -F 'versionCode=39 ' installed-RC39.txt
-            grep firstInstallTime installed-RC39.txt > original-install.txt
-            adb install -r RC40.apk
+            adb install RC40.apk
             adb shell dumpsys package org.lisbook.mobile > installed-RC40.txt
             grep -F 'versionCode=40 ' installed-RC40.txt
-            grep firstInstallTime installed-RC40.txt > upgraded-install.txt
+            grep firstInstallTime installed-RC40.txt > original-install.txt
+            adb install -r RC41.apk
+            adb shell dumpsys package org.lisbook.mobile > installed-RC41.txt
+            grep -F 'versionCode=41 ' installed-RC41.txt
+            grep firstInstallTime installed-RC41.txt > upgraded-install.txt
             cmp original-install.txt upgraded-install.txt
             adb shell am start -W -n org.lisbook.mobile/.MainActivity | tee launch.txt
             grep -F 'Status: ok' launch.txt
-  rc40-draft:
-    needs: [signed-apk, rc40-upgrade]
-    if: github.repository == 'YakeDev/Lisbook' && github.ref == 'refs/heads/main' && needs.rc40-upgrade.outputs.rc40 == 'true'
+
+  rc41-draft:
+    needs: [signed-apk, rc41-upgrade]
+    if: github.repository == 'YakeDev/Lisbook' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -149,11 +148,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=android-test-v1.0.0-rc.40
-          apk=Lisbook-Android-1.0.0-rc.40.apk
+          tag=android-test-v1.0.0-rc.41
+          apk=Lisbook-Android-1.0.0-rc.41.apk
           cp candidate/apk/release/app-release.apk "$apk"
           sha256sum "$apk" > SHA256SUMS.txt
-          # Do not overwrite an existing draft, tag or public release.
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; manual review required." >&2
             exit 1
@@ -162,4 +160,4 @@ jobs:
             echo "Tag already exists; manual review required." >&2
             exit 1
           fi
-          gh release create "$tag" "$apk" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Lisbook Android 1.0.0-rc.40 (test)" --notes "Signed Android test candidate. RC39 to RC40 emulator upgrade passed with the existing production certificate. Manual installation only. Physical acceptance pending." --draft --prerelease
+          gh release create "$tag" "$apk" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Lisbook Android 1.0.0-rc.41 (test)" --notes "Signed video-player candidate. RC40 to RC41 emulator upgrade passed with the existing production certificate. Manual installation only. Physical device and additional codec acceptance pending." --draft --prerelease
