@@ -71,3 +71,7 @@ Migration des états de lecture PDF/EPUB, dialogues et annotations, messages du 
 ### 12.05 — Premier incrément Android
 
 Le manifeste `i18n/android-keys.json` sélectionne les clés natives dans le catalogue commun. Le générateur produit les ressources `values/lisbook_i18n.xml` et `values-en/lisbook_i18n.xml`; la CI vérifie leur parité et les références Java. `AppLanguage` utilise des configurations localisées privées, sans mutation de la langue globale. Navigation, accueil, réglages, dialogues partagés et une partie du mini-lecteur utilisent les ressources natives. Le français reste la valeur initiale; le choix anglais reste réservé aux tests jusqu'à migration complète des écrans natifs, messages paramétrés, service audio et lecteur embarqué. Aucun sélecteur public ni changement de version à ce stade.
+
+### 12.05 — Deuxième incrément Android
+
+Les libellés, états simples, dialogues, filtres et messages d'erreur des cinq écrans natifs restants (bibliothèque, découverte LibriVox, téléchargements, catalogue PDF/EPUB, lecteur audio) utilisent les ressources générées. Les identifiants techniques de navigation, états du service audio et codes des fournisseurs restent inchangés. Les tests natifs vérifient aussi les libellés anglais du lecteur, des téléchargements et de la navigation. Les chaînes composées, compteurs, notifications et erreurs du service restent à migrer; la synchronisation linguistique du WebView et le choix public de langue restent à implémenter.

@@ -456,6 +456,13 @@ public final class NativeSmoke extends Instrumentation {
             AppLanguage.set(context,"en");
             require(AppLanguage.text(context,R.string.l10n_navigation_home).equals("Home"),"English native resources");
             require(AppLanguage.locale(context).equals("en"),"persisted locale");
+            require(AppLanguage.text(context,R.string.l10n_android_settings_downloads).equals("Downloads"),"English downloads label");
+            require(AppLanguage.text(context,R.string.l10n_android_player_no_audio).equals("No audio playing"),"English player state");
+            runOnMainSync(()->{
+                MobileUi ui=new MobileUi(context);
+                android.widget.LinearLayout bar=ui.nav("Library",tab->{},false);
+                require(contains(bar,"Home")&&contains(bar,"Library")&&contains(bar,"Settings"),"English shared navigation");
+            });
             AppLanguage.set(context,"fr");
             require(AppLanguage.text(context,R.string.l10n_navigation_home).equals("Accueil"),"French native resources");
             require(AppLanguage.normalize("unsupported").equals("fr"),"preview fallback");

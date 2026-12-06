@@ -19,6 +19,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class EbookActivity extends AppearanceActivity {
+    private String tr(int id){return AppLanguage.text(this,id);}
     private static final int MAX_PAGE=100;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private MobileUi ui;
@@ -73,18 +74,18 @@ public final class EbookActivity extends AppearanceActivity {
         LinearLayout body=ui.column();
         ui.contentInsets(body,12,24);
         ui.content(scroll,body);
-        LinearLayout header=ui.screenHeader("PDF et EPUB");
+        LinearLayout header=ui.screenHeader(tr(R.string.l10n_android_ebooks_title));
         LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(-2,-2);
         backParams.setMarginEnd(ui.dp(8));
-        header.addView(ui.plainBackAction("Retour à l’écran précédent",this::finish),0,backParams);
+        header.addView(ui.plainBackAction(tr(R.string.l10n_web_reader_back_previous),this::finish),0,backParams);
         ui.pinHeader(scroll,header);
 
         boolean wide=ui.rail()&&ui.contentWidth()>=600
             &&getResources().getConfiguration().fontScale<=1.35f;
         LinearLayout searchPanel=ui.panel();
         ui.pad(searchPanel,MobileUi.SPACE_3,MobileUi.SPACE_3,MobileUi.SPACE_3,MobileUi.SPACE_3);
-        source=ui.new Choice("Catalogue",new String[]{"Project Gutenberg · EPUB","Internet Archive · PDF / EPUB"});
-        language=ui.new Choice("Langue",new String[]{"Toutes les langues","Anglais","Français"});
+        source=ui.new Choice(tr(R.string.l10n_android_ebooks_catalogue),new String[]{"Project Gutenberg · EPUB","Internet Archive · PDF / EPUB"});
+        language=ui.new Choice(tr(R.string.l10n_settings_language),new String[]{tr(R.string.l10n_web_copy_all_languages),tr(R.string.l10n_web_copy_english),tr(R.string.l10n_android_discover_french)});
         if(wide){
             LinearLayout filters=ui.row();
             ui.weight(filters,source,0);
@@ -97,7 +98,7 @@ public final class EbookActivity extends AppearanceActivity {
         search=new EditText(this);
         search.setSingleLine(true);
         search.setFilters(new InputFilter[]{new InputFilter.LengthFilter(100)});
-        search.setHint("Titre ou auteur");
+        search.setHint(tr(R.string.l10n_android_ebooks_search_hint));
         ui.styleInput(search);
         search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         search.setOnEditorActionListener((v,action,event)->{
@@ -105,8 +106,8 @@ public final class EbookActivity extends AppearanceActivity {
             submitSearch();
             return true;
         });
-        go=wide?ui.iconLabelButton("Rechercher",R.drawable.lucide_search,true,this::submitSearch)
-            :ui.button("Rechercher",true,this::submitSearch);
+        go=wide?ui.iconLabelButton(tr(R.string.l10n_common_search),R.drawable.lucide_search,true,this::submitSearch)
+            :ui.button(tr(R.string.l10n_common_search),true,this::submitSearch);
         if(wide){
             LinearLayout searchActions=ui.row();
             ui.weight(searchActions,search,0);
@@ -121,7 +122,7 @@ public final class EbookActivity extends AppearanceActivity {
         ui.add(body,searchPanel,0);
 
         LinearLayout feedback=ui.row();
-        status=ui.statusText("Choisissez un catalogue. Vérifiez les droits dans votre pays.");
+        status=ui.statusText(tr(R.string.l10n_android_ebooks_intro));
         feedback.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         progress=new ProgressBar(this);
         progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ui.ACCENT));
@@ -131,7 +132,7 @@ public final class EbookActivity extends AppearanceActivity {
         progressParams.setMarginStart(ui.dp(8));
         feedback.addView(progress,progressParams);
         ui.add(body,feedback,12);
-        retry=ui.button("Réessayer",false,()->{
+        retry=ui.button(tr(R.string.l10n_common_retry),false,()->{
             if(failedSearch!=null)load(failedSearch);
         });
         retry.setVisibility(View.GONE);
@@ -140,12 +141,12 @@ public final class EbookActivity extends AppearanceActivity {
         results=ui.column();
         ui.add(body,results,8);
         pager=ui.row();
-        previous=ui.button("Précédent",false,()->move(-1));
-        next=ui.button("Suivant",false,()->move(1));
+        previous=ui.button(tr(R.string.l10n_web_copy_previous),false,()->move(-1));
+        next=ui.button(tr(R.string.l10n_web_copy_next),false,()->move(1));
         ui.weight(pager,previous,0);
         ui.weight(pager,next,8);
         ui.add(body,pager,10);
-        ui.boundedAction(body,ui.button("Téléchargements",false,()->startActivity(new Intent(this,DownloadsActivity.class))),12);
+        ui.boundedAction(body,ui.button(tr(R.string.l10n_android_settings_downloads),false,()->startActivity(new Intent(this,DownloadsActivity.class))),12);
         updateControls();
     }
 
@@ -193,7 +194,7 @@ public final class EbookActivity extends AppearanceActivity {
         SearchLoader loader=searchLoader;
         failedSearch=null;
         working(true);
-        status.setText("Chargement du catalogue…");
+        status.setText(tr(R.string.l10n_android_ebooks_loading));
         scroll.smoothScrollTo(0,0);
         worker.execute(()->{
             try{
@@ -205,7 +206,7 @@ public final class EbookActivity extends AppearanceActivity {
                     renderPage(request.archive,page.entries);
                     working(false);
                     int count=page.entries.size();
-                    String label=count==0?"Aucun résultat":count==1?"1 livre":count+" livres";
+                    String label=count==0?tr(R.string.l10n_android_library_no_results):count==1?"1 livre":count+" livres";
                     status.setText(label+" · page "+request.page);
                 });
             }catch(Exception e){
@@ -213,8 +214,8 @@ public final class EbookActivity extends AppearanceActivity {
                     if(dead||isFinishing())return;
                     failedSearch=request;
                     working(false);
-                    status.setText(displayed==null?"Catalogue indisponible. Réessayez."
-                        :"Impossible de charger la page demandée. Les résultats précédents restent affichés.");
+                    status.setText(displayed==null?tr(R.string.l10n_android_discover_unavailable)
+                        :tr(R.string.l10n_android_ebooks_page_failed));
                 });
             }
         });
@@ -223,12 +224,12 @@ public final class EbookActivity extends AppearanceActivity {
     private void renderPage(boolean archive,List<EbookCatalog.Entry> list){
         results.removeAllViews();
         if(list.isEmpty()){
-            ui.add(results,ui.emptyState("book","Élargir la recherche",
-                hasNext?"Vérifiez la page suivante ou modifiez votre recherche."
-                    :"Essayez un autre titre, un auteur ou un autre catalogue."),0);
+            ui.add(results,ui.emptyState("book",tr(R.string.l10n_android_ebooks_broaden),
+                hasNext?tr(R.string.l10n_android_ebooks_next_hint)
+                    :tr(R.string.l10n_android_ebooks_empty_hint)),0);
             return;
         }
-        ui.add(results,ui.sectionTitle("Résultats du catalogue"),4);
+        ui.add(results,ui.sectionTitle(tr(R.string.l10n_web_copy_catalogue_results)),4);
         int width=ui.contentWidth();
         int columns=width>=840?5:width>=600?4:width>=450?3:2;
         int side=ui.rail()?MobileUi.SPACE_5:MobileUi.SPACE_4;
@@ -254,7 +255,7 @@ public final class EbookActivity extends AppearanceActivity {
                 author.setEllipsize(TextUtils.TruncateAt.END);
                 ui.add(card,author,4);
             }
-            ui.add(card,ui.button(archive?"Formats disponibles":"Voir le livre",false,()->select(entry,archive)),6);
+            ui.add(card,ui.button(archive?tr(R.string.l10n_android_ebooks_formats):tr(R.string.l10n_android_ebooks_view_book),false,()->select(entry,archive)),6);
             ui.weight(row,card,count%columns==0?0:10);
             count++;
         }
@@ -267,16 +268,16 @@ public final class EbookActivity extends AppearanceActivity {
         if(busy)return;
         if(!archive){
             new LisbookDialog.Builder(this).setTitle(entry.title)
-                .setMessage("Ouvrez la page officielle de Project Gutenberg pour télécharger un EPUB, puis ouvrez le fichier dans Lisbook. Project Gutenberg limite les accès automatisés.")
-                .setNegativeButton("Annuler",null).setPositiveButton("Ouvrir la source",(d,w)->{
+                .setMessage(tr(R.string.l10n_android_ebooks_gutenberg_hint))
+                .setNegativeButton(tr(R.string.l10n_common_cancel),null).setPositiveButton(tr(R.string.l10n_android_ebooks_open_source),(d,w)->{
                     try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.gutenberg.org/ebooks/"+entry.id)));}
-                    catch(Exception e){status.setText("Navigateur indisponible");}
+                    catch(Exception e){status.setText(tr(R.string.l10n_android_ebooks_browser_unavailable));}
                 }).show();
             return;
         }
         if(offlineFixture)return;
         working(true);
-        status.setText("Vérification des formats disponibles…");
+        status.setText(tr(R.string.l10n_android_ebooks_checking_formats));
         worker.execute(()->{
             try{
                 List<EbookCatalog.Choice> list=EbookCatalog.files(entry.id);
@@ -284,20 +285,20 @@ public final class EbookActivity extends AppearanceActivity {
                     if(dead||isFinishing())return;
                     working(false);
                     if(list.isEmpty()){
-                        status.setText("Aucun PDF ou EPUB librement accessible dans les limites du lecteur.");
+                        status.setText(tr(R.string.l10n_android_ebooks_no_formats));
                         return;
                     }
-                    status.setText("Choisissez un format à télécharger.");
+                    status.setText(tr(R.string.l10n_android_ebooks_choose_format));
                     String[] options=list.stream().map(f->f.kind.toUpperCase(Locale.ROOT)
                         +String.format(Locale.ROOT," · %.1f Mio",f.size/1048576.0)).toArray(size->new String[size]);
                     new LisbookDialog.Builder(this).setTitle(entry.title).setItems(options,(d,i)->save(entry,list.get(i)))
-                        .setNegativeButton("Annuler",null).show();
+                        .setNegativeButton(tr(R.string.l10n_common_cancel),null).show();
                 });
             }catch(Exception e){
                 runOnUiThread(()->{
                     if(dead||isFinishing())return;
                     working(false);
-                    status.setText("Impossible de vérifier les fichiers. Réessayez.");
+                    status.setText(tr(R.string.l10n_android_ebooks_format_error));
                 });
             }
         });
@@ -313,15 +314,15 @@ public final class EbookActivity extends AppearanceActivity {
                 runOnUiThread(()->{
                     if(dead||isFinishing())return;
                     working(false);
-                    status.setText("Enregistré dans la bibliothèque · Hors ligne");
-                    new LisbookDialog.Builder(this).setTitle("Prêt à lire").setNegativeButton("Plus tard",null)
-                        .setPositiveButton("Lire",(d,w)->open(this,key)).show();
+                    status.setText(tr(R.string.l10n_android_ebooks_saved));
+                    new LisbookDialog.Builder(this).setTitle(tr(R.string.l10n_android_ebooks_ready)).setNegativeButton(tr(R.string.l10n_android_ebooks_later),null)
+                        .setPositiveButton(tr(R.string.l10n_web_library_read),(d,w)->open(this,key)).show();
                 });
             }catch(Exception e){
                 runOnUiThread(()->{
                     if(dead||isFinishing())return;
                     working(false);
-                    status.setText("Échec du téléchargement ou fichier restreint. Essayez une autre édition.");
+                    status.setText(tr(R.string.l10n_android_ebooks_download_failed));
                 });
             }
         });
