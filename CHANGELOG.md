@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-rc.38 — Android test prerelease
+
+- Bring reading and listening resume actions to the top of Home and streamline Library, Discover and Settings controls.
+- Redesign the audio player and mini-player. Browse chapters in a dedicated screen and continue through downloaded chapters offline.
+- Add separate PDF and EPUB toolbars for page navigation, zoom, rotation, typography, bookmarks and annotations.
+- Resume saved imports from Home, return to the originating screen and retry an interrupted ebook catalogue request without losing its results.
+
 ## 1.0.0-rc.37 — Android test prerelease
 
 - Refine the home, library, discovery and reading screens around clearer page titles and contextual actions.
