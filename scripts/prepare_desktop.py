@@ -4,8 +4,8 @@ import hashlib
 import json
 import shutil
 import struct
-import zlib
-import math
+import subprocess
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 DEST = ROOT / "desktop" / "frontend"
@@ -17,30 +17,24 @@ ASSETS = (
     "library.html", "library.js", "library-store.js", "workspace.html", "workspace.js", "offline.js", "reader.html", "reader.js", "web-reader.js", "manifest.webmanifest", "online.html", "online.js",
 )
 
-def chunk(kind, data):
-    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-
 def brand_png(n):
-    angle=math.radians(12)
-    rows=bytearray()
-    for y in range(n):
-        rows.append(0)
-        for x in range(n):
-            px,py=(x+.5-n/2)/n,(y+.5-n/2)/n
-            u,v=px*math.cos(angle)-py*math.sin(angle),px*math.sin(angle)+py*math.cos(angle)
-            r=.21 if u>0 and v<0 else .065
-            dx,dy=abs(u)-.245+r,abs(v)-.245+r
-            d=math.hypot(max(dx,0),max(dy,0))+min(max(dx,dy),0)-r
-            t=max(0,min(1,(.021-abs(d))*n+.5))
-            rows.extend((16+round(127*t),21+round(188*t),19+round(60*t),255))
-    return b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",n,n,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(rows))+chunk(b"IEND",b"")
+    with tempfile.TemporaryDirectory() as folder:
+        target = Path(folder) / "icon.png"
+        subprocess.run(["node", str(ROOT / "scripts/brand_icon.cjs"), str(n), str(target)], check=True)
+        return target.read_bytes()
 
 def icon():
-    png=brand_png(64)
     dest=ROOT/"desktop"/"src-tauri"/"icons"
     dest.mkdir(parents=True,exist_ok=True)
-    (dest/"icon.png").write_bytes(png)
-    (dest/"icon.ico").write_bytes(struct.pack("<HHHBBBBHHII",0,1,1,64,64,0,0,1,32,len(png),22)+png)
+    sizes=(16,32,48,64,128,256)
+    images=[brand_png(n) for n in sizes]
+    (dest/"icon.png").write_bytes(images[3])
+    offset=6+16*len(sizes)
+    entries=[]
+    for n,png in zip(sizes,images):
+        entries.append(struct.pack("<BBBBHHII",n%256,n%256,0,0,1,32,len(png),offset))
+        offset+=len(png)
+    (dest/"icon.ico").write_bytes(struct.pack("<HHH",0,1,len(sizes))+b"".join(entries)+b"".join(images))
 
 def prepare():
     # Do not follow or delete an unexpected linked destination.

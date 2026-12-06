@@ -1,0 +1,1 @@
+<resources><style name="LisbookLaunch" parent="android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@drawable/lisbook_launch_background</item></style></resources>
