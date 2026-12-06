@@ -42,7 +42,15 @@ jobs:
       - name: Verify release APK
         run: |
           APK=mobile/app/build/outputs/apk/release/app-release.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          set -eu
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee release-cert.txt
+          # Pin the authorized certificate already used for signed RC38 and RC39.
+          grep -Fx "Signer #1 certificate SHA-256 digest: 851cd17a5e3825aa5fa32d6d537d8e5df4a8c9b64100e796fd538fee389215b9" release-cert.txt
+          test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' release-cert.txt)" = 1
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee release-badging.txt
+          version="$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" mobile/app/build.gradle)"
+          code="$(sed -n "s/.*versionCode \([0-9]*\).*/\1/p" mobile/app/build.gradle)"
+          grep -F "package: name='org.lisbook.mobile' versionCode='$code' versionName='$version'" release-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" | tee permissions.txt
           if grep -E 'android.permission.(MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' permissions.txt; then exit 1; fi
           python3 -c 'import zipfile; z=zipfile.ZipFile("mobile/app/build/outputs/apk/release/app-release.apk"); assert "assets/web/index.html" in z.namelist()'
@@ -55,3 +63,96 @@ jobs:
             mobile/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 14
+
+  rc40-upgrade:
+    needs: signed-apk
+    if: github.repository == 'YakeDev/Lisbook' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      rc40: ${{ steps.compare.outputs.rc40 }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: lisbook-android-signed-candidate
+          path: candidate
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'platform-tools build-tools;35.0.0'
+      - name: Verify RC39 and candidate before upgrade
+        id: compare
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          cp candidate/apk/release/app-release.apk RC40.apk
+          "$tools/aapt" dump badging RC40.apk > RC40-badging.txt
+          if ! grep -F "package: name='org.lisbook.mobile' versionCode='40' versionName='1.0.0-rc.40'" RC40-badging.txt; then
+            echo "rc40=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          curl --fail --silent --show-error --location --max-time 90 https://github.com/YakeDev/Lisbook/releases/download/android-test-v1.0.0-rc.39/Lisbook-Android-1.0.0-rc.39.apk -o RC39.apk
+          printf '%s  RC39.apk\n' '37dd65bdcbe767f65ba46c73513a6b89d392688f859c13e395b7e45eb8ee3430' | sha256sum -c
+          for rc in 39 40; do
+            "$tools/apksigner" verify --verbose --print-certs "RC$rc.apk" > "RC$rc-cert.txt"
+            grep -Fx 'Signer #1 certificate SHA-256 digest: 851cd17a5e3825aa5fa32d6d537d8e5df4a8c9b64100e796fd538fee389215b9' "RC$rc-cert.txt"
+            test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' "RC$rc-cert.txt")" = 1
+            "$tools/aapt" dump badging "RC$rc.apk" | grep -F "package: name='org.lisbook.mobile' versionCode='$rc' versionName='1.0.0-rc.$rc'"
+          done
+          echo "rc40=true" >> "$GITHUB_OUTPUT"
+      - name: Enable emulator acceleration
+        if: steps.compare.outputs.rc40 == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install RC39 then upgrade without uninstalling
+        if: steps.compare.outputs.rc40 == 'true'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            set -e
+            adb install RC39.apk
+            adb shell dumpsys package org.lisbook.mobile > installed-RC39.txt
+            grep -F 'versionCode=39 ' installed-RC39.txt
+            grep firstInstallTime installed-RC39.txt > original-install.txt
+            adb install -r RC40.apk
+            adb shell dumpsys package org.lisbook.mobile > installed-RC40.txt
+            grep -F 'versionCode=40 ' installed-RC40.txt
+            grep firstInstallTime installed-RC40.txt > upgraded-install.txt
+            cmp original-install.txt upgraded-install.txt
+            adb shell am start -W -n org.lisbook.mobile/.MainActivity | tee launch.txt
+            grep -F 'Status: ok' launch.txt
+  rc40-draft:
+    needs: [signed-apk, rc40-upgrade]
+    if: github.repository == 'YakeDev/Lisbook' && github.ref == 'refs/heads/main' && needs.rc40-upgrade.outputs.rc40 == 'true'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: lisbook-android-signed-candidate
+          path: candidate
+      - name: Stage immutable Android test prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=android-test-v1.0.0-rc.40
+          apk=Lisbook-Android-1.0.0-rc.40.apk
+          cp candidate/apk/release/app-release.apk "$apk"
+          sha256sum "$apk" > SHA256SUMS.txt
+          # Do not overwrite an existing draft, tag or public release.
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; manual review required." >&2
+            exit 1
+          fi
+          gh release create "$tag" "$apk" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Lisbook Android 1.0.0-rc.40 (test)" --notes "Signed Android test candidate. RC39 to RC40 emulator upgrade passed with the existing production certificate. Manual installation only. Physical acceptance pending." --draft --prerelease
