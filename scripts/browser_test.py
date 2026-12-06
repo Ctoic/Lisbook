@@ -71,7 +71,7 @@ try:
                 page.goto(base+"/index.html")
                 expect(page.locator(".app-nav")).to_be_visible()
                 assert page.locator(".app-nav").evaluate("(e)=>getComputedStyle(e).position")== "fixed"
-                expect(page.get_by_role("link",name="Discover audiobooks")).to_have_attribute("href","online.html")
+                expect(page.locator(".app-nav").get_by_role("link", name="Découvrir", exact=True)).to_have_attribute("href","online.html")
             page.goto(base + "/workspace.html")
             expect(page.locator("#web-mode")).to_be_visible()
             expect(page.locator("#native-mode")).to_be_hidden()
@@ -102,7 +102,7 @@ try:
             assert page.locator("#book-container img, #book-container script").count() == 0
             page.unroute("**/data/books.json")
             page.goto(base + "/library.html")
-            expect(page.locator("#library-count")).to_have_text("0 of 0 books")
+            expect(page.locator("#library-count")).to_have_text("0 / 0 éléments")
             page.locator("#toggle-import").click()
             expect(page.locator("#add-book")).to_be_disabled()
             page.locator("#book-title").fill("Test audiobook")
@@ -113,8 +113,8 @@ try:
             expect(page.locator("#library-books article")).to_have_count(1)
             page.reload()
             expect(page.locator("#library-books article")).to_have_count(1)
-            page.get_by_role("button", name="☆ Favorite").click()
-            expect(page.get_by_role("button", name="★ Favorite")).to_have_attribute("aria-pressed","true")
+            page.get_by_role("button", name="Ajouter aux favoris").click()
+            expect(page.get_by_role("button", name="Retirer des favoris")).to_have_attribute("aria-pressed","true")
             page.locator("#library-filter").select_option("favorites")
             expect(page.locator("#library-books article")).to_have_count(1)
             page.locator("#library-search").fill("not found")
@@ -123,20 +123,21 @@ try:
             expect(page.locator("#library-books article")).to_have_count(1)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             capture("library")
-            page.get_by_role("link",name="Open player ↗").click()
+            page.get_by_role("link",name="Écouter").click()
             expect(page.locator("#player-status")).to_have_text("library.wav")
             wait_until(lambda: page.locator("audio").evaluate("(a) => a.readyState >= 1"))
             assert page.locator("audio").evaluate("(a) => a.duration") == 2
             page.goto(base + "/library.html")
             expect(page.locator("#library-books article")).to_have_count(1)
-            page.once("dialog", lambda dialog: dialog.accept())
-            page.get_by_role("button",name="Delete").click()
+            page.locator("#library-books summary").click()
+            page.get_by_role("button", name="Supprimer la copie", exact=True).click()
+            page.get_by_role("dialog").get_by_role("button", name="Supprimer", exact=True).click()
             expect(page.locator("#library-books article")).to_have_count(0)
             page.reload()
-            expect(page.locator("#library-count")).to_have_text("0 of 0 books")
+            expect(page.locator("#library-count")).to_have_text("0 / 0 éléments")
             page.goto(base + "/player.html")
             if width <= 820:
-                assert page.locator("#files").bounding_box()["y"] < page.locator("#audio").bounding_box()["y"]
+                assert page.locator("#keyboard-player").bounding_box()["y"] < page.locator("#files").bounding_box()["y"]
             capture("player")
             assert page.locator("nav a[aria-current=page]").count() == 1
             expect(page.locator("#next")).to_be_disabled()

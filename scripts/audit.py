@@ -36,6 +36,21 @@ class Audit(HTMLParser):
             if parsed.path:
                 assert (self.path.parent / unquote(parsed.path)).resolve().is_file(), (self.path, value)
 
+# Virtual WebView origin, XML namespaces and recognized EPUB declarations.
+non_network_urls = {
+    "reader.js": {"https://appassets.androidplatform.net"},
+    "lisbook-icons.js": {"http://www.w3.org/2000/svg"},
+    "web-reader.js": {
+        "http://www.w3.org/1999/xhtml",
+        "http://www.w3.org/1999/xlink",
+        "http://www.w3.org/TR/xhtml1/DTD/xhtml1-frameset.dtd",
+        "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd",
+        "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd",
+        "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd",
+        "http://www.daisy.org/z3986/2005/ncx-2005-1.dtd",
+    },
+}
+
 for p in root.rglob("*"):
     if not p.is_file() or any(part in {".git", ".venv", "node_modules", "__pycache__", "web-dist", "frontend", "assets", "target", ".gradle"} for part in p.relative_to(root).parts) or p.suffix not in {".js", ".html", ".json"}:
         continue
@@ -49,7 +64,8 @@ for p in root.rglob("*"):
     if p.suffix == ".js":
         assert "innerHTML" not in content and "insertAdjacentHTML" not in content, p
         assert "getUserMedia" not in content, p
-        assert not re.search(r"https?://", content), p
+        urls = set(re.findall(r'https?://[^"\\\s]*', content))
+        assert urls <= non_network_urls.get(p.relative_to(root).as_posix(), set()), p
 assert "createObjectURL" in (root / "player.js").read_text()
 assert "fetch(" not in (root / "player.js").read_text()
 assert "frame-ancestors 'none'" in (root / "_headers").read_text()
