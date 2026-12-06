@@ -143,7 +143,7 @@ public final class NativeSmoke extends Instrumentation {
                 root.findViewsWithText(views,"Position de lecture",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
                 require(views.size()==1&&views.get(0) instanceof android.widget.SeekBar,"video seek control");
                 android.widget.SeekBar bar=(android.widget.SeekBar)views.get(0);
-                bar.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_PROGRESS,progressArgs(500f));
+                require(bar.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(),progressArgs(500f)),"accessible seek accepted");
             });
             waitFor(()->videoState(video,false,1200),"native WebM seek");
             tapDescription(video,"Lecture");
