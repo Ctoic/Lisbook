@@ -117,11 +117,12 @@ public final class NativeSmoke extends Instrumentation {
         }
         return null;
     }
+    private static final String VIDEO_FIXTURE="GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAUUEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggT+7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAp3AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIHqIYkv+jykKcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QF9eEA4JCwgaC6gXiagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WIHqIYkv+jykJnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAzLjAwMDAwMDAwMAAfQ7Z1Q1XngQCj3oEAAIAwBwCdASqgAHgAAEcIhYWIhYSIAgICdaoD+AP6AgbD7wUQnFLSoTilpUJxS0qE4paVCcUtKhOKWlQnFLSoTilpUJsA/v1u8//itYdZxf+K3//TZPFXjP/piwCjmIEAZAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQDIABECAAUQrAAYABhYL/QACICBDLAAo5iBASwAEQIABRCsABgAGFgv9AAIgIEMsACjmIEBkAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQH0ABECAAUQrAAYABhYL/QACICBDLAAo5iBAlgAEQIABRCsABgAGFgv9AAIgIEMsACjmIECvAARAgAFEBAUYABhYL/QACICBDLAAKOYgQMgABECAAUQrAAYABhYL/QACICBDLAAo5iBA4QAEQIABRCsABgAGFgv9AAIgIEMsACjmIED6AARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQRMABECAAUQrAAYABhYL/QACICBDLAAo5iBBLAAEQIABRCsABgAGFgv9AAIgIEMsACjmIEFFAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQV4ABECAAUQrAAYABhYL/QACICBDLAAo5iBBdwAEQIABRCsABgAGFgv9AAIgIEMsACjmIEGQAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQakABECAAUQrAAYABhYL/QACICBDLAAo5iBBwgAEQIABRAQFGAAYWC/0AAiAgQywACjmIEHbAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQfQABECAAUQrAAYABhYL/QACICBDLAAo5iBCDQAEQIABRCsABgAGFgv9AAIgIEMsACjmIEImAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQj8ABECAAUQrAAYABhYL/QACICBDLAAo5iBCWAAEQIABRCsABgAGFgv9AAIgIEMsACjmIEJxAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQooABECAAUQrAAYABhYL/QACICBDLAAo5iBCowAEQIABRCsABgAGFgv9AAIgIEMsACjmIEK8AARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQtUABECAAUQEBRgAGFgv9AAIgIEMsAAHFO7a5G7j7OBALeK94EB8YIBo/CBAw==";
     private void reviewVideoPlayback(Context c)throws Exception{
         c.getSharedPreferences("video-progress",Context.MODE_PRIVATE).edit().clear().commit();
         File clip=new File(c.getCacheDir(),"smoke.webm");
         try(FileOutputStream out=new FileOutputStream(clip)){
-            out.write(android.util.Base64.decode("GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAUUEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggT+7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAp3AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIHqIYkv+jykKcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QF9eEA4JCwgaC6gXiagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WIHqIYkv+jykJnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAzLjAwMDAwMDAwMAAfQ7Z1Q1XngQCj3oEAAIAwBwCdASqgAHgAAEcIhYWIhYSIAgICdaoD+AP6AgbD7wUQnFLSoTilpUJxS0qE4paVCcUtKhOKWlQnFLSoTilpUJsA/v1u8//itYdZxf+K3//TZPFXjP/piwCjmIEAZAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQDIABECAAUQrAAYABhYL/QACICBDLAAo5iBASwAEQIABRCsABgAGFgv9AAIgIEMsACjmIEBkAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQH0ABECAAUQrAAYABhYL/QACICBDLAAo5iBAlgAEQIABRCsABgAGFgv9AAIgIEMsACjmIECvAARAgAFEBAUYABhYL/QACICBDLAAKOYgQMgABECAAUQrAAYABhYL/QACICBDLAAo5iBA4QAEQIABRCsABgAGFgv9AAIgIEMsACjmIED6AARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQRMABECAAUQrAAYABhYL/QACICBDLAAo5iBBLAAEQIABRCsABgAGFgv9AAIgIEMsACjmIEFFAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQV4ABECAAUQrAAYABhYL/QACICBDLAAo5iBBdwAEQIABRCsABgAGFgv9AAIgIEMsACjmIEGQAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQakABECAAUQrAAYABhYL/QACICBDLAAo5iBBwgAEQIABRAQFGAAYWC/0AAiAgQywACjmIEHbAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQfQABECAAUQrAAYABhYL/QACICBDLAAo5iBCDQAEQIABRCsABgAGFgv9AAIgIEMsACjmIEImAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQj8ABECAAUQrAAYABhYL/QACICBDLAAo5iBCWAAEQIABRCsABgAGFgv9AAIgIEMsACjmIEJxAARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQooABECAAUQrAAYABhYL/QACICBDLAAo5iBCowAEQIABRCsABgAGFgv9AAIgIEMsACjmIEK8AARAgAFEKwAGAAYWC/0AAiAgQywAKOYgQtUABECAAUQEBRgAGFgv9AAIgIEMsAAHFO7a5G7j7OBALeK94EB8YIBo/CBAw==",android.util.Base64.NO_WRAP));
+            out.write(android.util.Base64.decode(VIDEO_FIXTURE,android.util.Base64.NO_WRAP));
         }
         VideoActivity video=(VideoActivity)startActivitySync(new Intent(c,VideoActivity.class)
             .setData(Uri.parse("content://org.lisbook.mobile.fixture/sample.webm"))
@@ -151,13 +152,13 @@ public final class NativeSmoke extends Instrumentation {
             waitFor(()->videoState(video,true,1700),"native WebM resumes");
             tapDescription(video,"Pause");
             waitFor(()->videoState(video,false,1700),"native playback paused before fullscreen");
-            tapText(video,"Couper le son");
-            waitFor(()->hasText(video,"Rétablir le son"),"native mute control");
-            tapText(video,"Rétablir le son");
-            tapText(video,"Plein écran");
-            waitFor(()->hasText(video,"Quitter le plein écran"),"native fullscreen entry");
+            tapDescription(video,"Couper le son");
+            waitFor(()->hasDescription(video,"Rétablir le son"),"native mute control");
+            tapDescription(video,"Rétablir le son");
+            tapDescription(video,"Plein écran");
+            waitFor(()->hasDescription(video,"Quitter le plein écran"),"native fullscreen entry");
             runOnMainSync(video::onBackPressed);
-            waitFor(()->hasText(video,"Plein écran"),"native fullscreen Back restores controls");
+            waitFor(()->hasDescription(video,"Plein écran"),"native fullscreen Back restores controls");
             android.util.Log.i("LisbookSmoke","PASS: native WebM first frame, playback, pause, seek, resume and fullscreen");
         }finally{
             runOnMainSync(video::finish);waitForIdleSync();
@@ -177,11 +178,37 @@ public final class NativeSmoke extends Instrumentation {
         runOnMainSync(()->result.set(video.playing()==playing&&video.playbackPosition()>=min));
         return result.get();
     }
+    private boolean hasDescription(Activity activity,String label){
+        java.util.concurrent.atomic.AtomicBoolean present=new java.util.concurrent.atomic.AtomicBoolean();
+        runOnMainSync(()->present.set(describedAction(activity,label)!=null));
+        return present.get();
+    }
+    private boolean videoSystemFullscreen(Activity activity){
+        java.util.concurrent.atomic.AtomicBoolean full=new java.util.concurrent.atomic.AtomicBoolean();
+        runOnMainSync(()->{int flags=activity.getWindow().getDecorView().getSystemUiVisibility();full.set((flags&android.view.View.SYSTEM_UI_FLAG_FULLSCREEN)!=0&&(flags&android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION)!=0);});
+        return full.get();
+    }
+    private void reviewWebVideo(Context c,Activity activity)throws Exception{
+        String script="(()=>{const file=new File([Uint8Array.from(atob('"+VIDEO_FIXTURE+"'),c=>c.charCodeAt(0))],'Mobile video.webm',{type:'video/webm'});const transfer=new DataTransfer();transfer.items.add(file);const input=document.getElementById('reader-file');input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()";
+        runOnMainSync(()->visibleWebView(activity.getWindow().getDecorView()).evaluateJavascript(script,null));
+        waitForWeb(activity,"document.querySelector('#reader-video')?.videoWidth===160 && !!document.querySelector('.video-options button[data-video-action=\\\"video.fullscreen\\\"] svg')","Android embedded video is decoded and uses compact icons");
+        runOnMainSync(()->visibleWebView(activity.getWindow().getDecorView()).evaluateJavascript("document.querySelector('[data-video-action=\\\"video.fullscreen\\\"]').click()",null));
+        waitForWeb(activity,"document.getElementById('reader-video-panel').classList.contains('video-viewport-fullscreen') && Math.abs(document.getElementById('reader-video-panel').getBoundingClientRect().width-innerWidth)<2","Android WebView video fills its viewport");
+        waitFor(()->videoSystemFullscreen(activity),"Android video hides system bars");
+        saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-video-fullscreen");
+        runOnMainSync(activity::onBackPressed);
+        waitForWeb(activity,"!document.getElementById('reader-video-panel').classList.contains('video-viewport-fullscreen') && !document.getElementById('reader-video-panel').hidden","Android Back exits fullscreen without closing video");
+        waitFor(()->!videoSystemFullscreen(activity),"Android video restores system bars");
+        runOnMainSync(()->visibleWebView(activity.getWindow().getDecorView()).evaluateJavascript("document.getElementById('reader-close-video').click()",null));
+        waitForWeb(activity,"document.getElementById('reader-video-panel').hidden","Embedded video closes cleanly");
+        android.util.Log.i("LisbookSmoke","PASS: Android WebView compact video controls, immersive fullscreen and system Back");
+    }
     private void reviewReadingHub(Context c,Activity activity)throws Exception{
         waitForReaderWindow(c,activity,"reader host receives window focus before opening EPUB");
         tapDescription(activity,"Lecture");
         waitForWeb(activity,"location.pathname === '/reader.html' && document.documentElement.classList.contains('android-shell') && !!document.querySelector('#reader-open-file') && document.documentElement.scrollWidth <= innerWidth + 1","Reading hub at the Android viewport");
         saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-reading");
+        reviewWebVideo(c,activity);
         ByteArrayOutputStream epub=new ByteArrayOutputStream();
         writeEpubFixture(epub);
         String base64=android.util.Base64.encodeToString(epub.toByteArray(),android.util.Base64.NO_WRAP);
