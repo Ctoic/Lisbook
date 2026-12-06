@@ -13,8 +13,8 @@ import java.util.function.Consumer;
 
 /** Shared Android layout, component and appearance rules for Lisbook. */
 final class MobileUi {
-    static final int BG=DesignTokens.DARK_CANVAS,SURFACE=DesignTokens.DARK_SURFACE,ELEVATED=DesignTokens.DARK_ELEVATED,INK=DesignTokens.DARK_TEXT,MUTED=DesignTokens.DARK_MUTED,ACCENT=DesignTokens.DARK_ACCENT,SOFT=DesignTokens.DARK_ACCENT_SOFT,LINE=DesignTokens.DARK_BORDER,DARK=DesignTokens.DARK_INK;
-    static final int CONTROL_BORDER=DesignTokens.DARK_CONTROL_LINE;
+    final int BG,SURFACE,ELEVATED,INK,MUTED,ACCENT,SOFT,LINE,DARK,CONTROL_BORDER;
+    final boolean light;
     static final int SPACE_1=DesignTokens.SPACE_1, SPACE_2=DesignTokens.SPACE_2, SPACE_3=DesignTokens.SPACE_3, SPACE_4=DesignTokens.SPACE_4, SPACE_5=DesignTokens.SPACE_6;
     static final int TARGET=DesignTokens.CONTROL_SIZE, CONTROL_RADIUS=DesignTokens.RADIUS_CONTROL, PANEL_RADIUS=DesignTokens.RADIUS_PANEL;
     private final Context c;
@@ -46,7 +46,19 @@ final class MobileUi {
         }
         if(side&&mountedRoot!=null)mountedRoot.addView(next,0,new LinearLayout.LayoutParams(dp(railWidth()),-1));else body.addView(next,new LinearLayout.LayoutParams(-1,-2));
     }
-    MobileUi(Context context){c=context;}
+    MobileUi(Context context){
+        c=context;light=AppAppearance.isLight(context);
+        BG=light?DesignTokens.LIGHT_CANVAS:DesignTokens.DARK_CANVAS;
+        SURFACE=light?DesignTokens.LIGHT_SURFACE:DesignTokens.DARK_SURFACE;
+        ELEVATED=light?DesignTokens.LIGHT_ELEVATED:DesignTokens.DARK_ELEVATED;
+        INK=light?DesignTokens.LIGHT_TEXT:DesignTokens.DARK_TEXT;
+        MUTED=light?DesignTokens.LIGHT_MUTED:DesignTokens.DARK_MUTED;
+        ACCENT=light?DesignTokens.LIGHT_ACCENT:DesignTokens.DARK_ACCENT;
+        SOFT=light?DesignTokens.LIGHT_ACCENT_SOFT:DesignTokens.DARK_ACCENT_SOFT;
+        LINE=light?DesignTokens.LIGHT_BORDER:DesignTokens.DARK_BORDER;
+        DARK=light?DesignTokens.LIGHT_INK:DesignTokens.DARK_INK;
+        CONTROL_BORDER=light?DesignTokens.LIGHT_CONTROL_LINE:DesignTokens.DARK_CONTROL_LINE;
+    }
     static int contentWidth(int widthDp){return Math.min(widthDp,1280);}
     static int contentLimit(int width,int height){return railFor(width,height)?1280:720;}
     private int contentLimit(){android.content.res.Configuration cfg=c.getResources().getConfiguration();return contentLimit(cfg.screenWidthDp,cfg.screenHeightDp);}
@@ -136,7 +148,7 @@ final class MobileUi {
     void add(LinearLayout parent,View v,int top){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(top);parent.addView(v,lp);}
     void weight(LinearLayout row,View child,int margin){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=dp(margin);row.addView(child,lp);}
     Button button(String value,boolean primary,Runnable click){
-        Button b=new Button(c);b.setAllCaps(false);b.setText(value);b.setTextSize(14);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{0xff829087,primary?DARK:INK}));b.setBackground(ripple(primary?ACCENT:ELEVATED,CONTROL_RADIUS,0));b.setMinHeight(dp(TARGET));b.setMinimumHeight(dp(TARGET));b.setMinWidth(0);b.setMinimumWidth(0);pad(b,SPACE_3,10,SPACE_3,10);b.setOnClickListener(v->click.run());return b;
+        Button b=new Button(c);b.setAllCaps(false);b.setText(value);b.setTextSize(14);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{MUTED,primary?DARK:INK}));b.setBackground(ripple(primary?ACCENT:ELEVATED,CONTROL_RADIUS,0));b.setMinHeight(dp(TARGET));b.setMinimumHeight(dp(TARGET));b.setMinWidth(0);b.setMinimumWidth(0);pad(b,SPACE_3,10,SPACE_3,10);b.setOnClickListener(v->click.run());return b;
     }
     Button iconLabelButton(String label,int resource,boolean primary,Runnable click){
         Button button=button(label,primary,click);

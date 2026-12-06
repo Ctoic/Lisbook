@@ -15,7 +15,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.*;
 
-public final class DiscoverActivity extends Activity {
+public final class DiscoverActivity extends AppearanceActivity {
     private static final String[] FIELDS={"title","author","genre"};
     private static final String[] SEARCH_HINTS={"Titre du livre audio","Nom de l’auteur","Genre du livre audio"};
     private static final String[] LANGUAGES={"","English","French"};
@@ -213,13 +213,13 @@ public final class DiscoverActivity extends Activity {
         Button ebooks=catalogueAction("Explorer les PDF / EPUB",wide?R.drawable.lucide_book_open:0,false,
             ()->startActivity(new Intent(this,EbookActivity.class)));
         if(wide){
-            hero.addView(ui.tileIcon("audio",MobileUi.ACCENT,44));
+            hero.addView(ui.tileIcon("audio",ui.ACCENT,44));
             TextView introduction=ui.heading(description,17);
             ui.pad(introduction,12,0,12,0);
             hero.addView(introduction,new LinearLayout.LayoutParams(0,-2,1));
             hero.addView(ebooks,new LinearLayout.LayoutParams(-2,-2));
         }else{
-            ui.add(hero,ui.text(description,13,MobileUi.MUTED,false),0);
+            ui.add(hero,ui.text(description,13,ui.MUTED,false),0);
             ui.add(hero,ebooks,10);
         }
         ui.add(head,hero,0);
@@ -336,7 +336,7 @@ public final class DiscoverActivity extends Activity {
 
     private ProgressBar spinner(){
         ProgressBar spinner=new ProgressBar(this);
-        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(MobileUi.ACCENT));
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ui.ACCENT));
         spinner.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         spinner.setVisibility(View.GONE);
         return spinner;
@@ -504,7 +504,7 @@ public final class DiscoverActivity extends Activity {
 
     private LinearLayout bookCard(LibriVox.Book book,int columns){
         LinearLayout card=ui.column();
-        card.setBackground(ui.ripple(MobileUi.SURFACE,MobileUi.PANEL_RADIUS,0));
+        card.setBackground(ui.ripple(ui.SURFACE,MobileUi.PANEL_RADIUS,0));
         card.setClipToOutline(true);
         ui.pad(card,8,8,8,10);
         int side=ui.rail()?MobileUi.SPACE_5:MobileUi.SPACE_4;
@@ -514,12 +514,12 @@ public final class DiscoverActivity extends Activity {
         card.addView(cover,new LinearLayout.LayoutParams(-1,ui.dp(Math.max(96,width-16))));
         TextView title=editorial.label(book.title,15);
         ui.add(card,title,8);
-        TextView author=ui.text(book.author,13,MobileUi.MUTED,false);
+        TextView author=ui.text(book.author,13,ui.MUTED,false);
         author.setMaxLines(2);
         author.setEllipsize(TextUtils.TruncateAt.END);
         ui.add(card,author,4);
-        if(!book.duration.isEmpty())ui.add(card,ui.text(book.language+" · "+book.duration,11,MobileUi.MUTED,false),5);
-        else ui.add(card,ui.text(book.language,11,MobileUi.MUTED,false),5);
+        if(!book.duration.isEmpty())ui.add(card,ui.text(book.language+" · "+book.duration,11,ui.MUTED,false),5);
+        else ui.add(card,ui.text(book.language,11,ui.MUTED,false),5);
         card.setContentDescription(book.title+", "+book.author+", Voir les chapitres");
         card.setFocusable(true);
         card.setOnClickListener(v->openBook(book.id));
@@ -705,7 +705,7 @@ public final class DiscoverActivity extends Activity {
             previous.setEnabled(chapterPage>0);
             if(!previous.isEnabled())previous.setAlpha(.35f);
             ui.action(pages,previous,0);
-            TextView number=ui.text((chapterPage+1)+" / "+((total+11)/12),13,MobileUi.MUTED,false);
+            TextView number=ui.text((chapterPage+1)+" / "+((total+11)/12),13,ui.MUTED,false);
             number.setGravity(Gravity.CENTER);
             pages.addView(number,new LinearLayout.LayoutParams(0,-2,1));
             View next=ui.plainIconAction("next","Autres chapitres",false,()->{
@@ -732,9 +732,9 @@ public final class DiscoverActivity extends Activity {
         TextView title=ui.heading(book.title,23);
         if(Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
         ui.add(meta,title,0);
-        if(!book.author.isEmpty())ui.add(meta,ui.text(book.author,14,MobileUi.MUTED,false),5);
+        if(!book.author.isEmpty())ui.add(meta,ui.text(book.author,14,ui.MUTED,false),5);
         String languageAndDuration=book.duration.isEmpty()?book.language:book.language+" · "+book.duration;
-        ui.add(meta,ui.text(languageAndDuration,12,MobileUi.MUTED,false),6);
+        ui.add(meta,ui.text(languageAndDuration,12,ui.MUTED,false),6);
         header.addView(meta,split?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,1));
         summary.addView(header);
     }
@@ -743,7 +743,7 @@ public final class DiscoverActivity extends Activity {
         boolean saved=store.saved(chapter.book,chapter.number);
         LinearLayout row=ui.row();
         row.setMinimumHeight(ui.dp(56));
-        TextView number=ui.text(chapter.number,13,MobileUi.MUTED,true);
+        TextView number=ui.text(chapter.number,13,ui.MUTED,true);
         number.setMinWidth(ui.dp(30));
         row.addView(number,new LinearLayout.LayoutParams(-2,-2));
 
@@ -754,7 +754,7 @@ public final class DiscoverActivity extends Activity {
         title.setMaxLines(3);
         title.setEllipsize(TextUtils.TruncateAt.END);
         ui.add(info,title,0);
-        if(saved)ui.add(info,ui.text("Hors ligne",11,MobileUi.ACCENT,false),3);
+        if(saved)ui.add(info,ui.text("Hors ligne",11,ui.ACCENT,false),3);
         row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
 
         String playLabel=(saved?"Écouter hors ligne ":"Écouter en ligne ")+chapter.title;
@@ -849,8 +849,8 @@ public final class DiscoverActivity extends Activity {
         });
     }
     private void showSaved(){if(busy)return;useDetailPane(false);savedMode=true;detailMode=false;results.removeAllViews();setBusy(false);List<JSONObject> list=store.list();setDetailStatus(list.size()+" downloaded chapters · no internet needed");
-        if(list.isEmpty())ui.add(results,ui.text("No downloads yet. Search online to add a chapter.",15,MobileUi.MUTED,false),8);
-        for(JSONObject item:list){LinearLayout row=ui.column();ui.pad(row,14,12,14,12);row.setBackground(ui.shape(MobileUi.SURFACE,14,MobileUi.LINE));row.addView(ui.heading(item.optString("bookTitle"),17));ui.add(row,ui.text(item.optString("title")+" · "+item.optString("author"),13,MobileUi.MUTED,false),6);ui.add(row,ui.button("Écouter hors ligne",true,()->play(item.optString("book"),item.optString("number"),item.optString("bookTitle")+" · "+item.optString("title"))),10);ui.add(row,ui.button("Supprimer le téléchargement",false,()->new LisbookDialog.Builder(this).setTitle("Supprimer ce téléchargement ?").setMessage("Seul le chapitre LibriVox enregistré est supprimé. Vos dossiers liés restent intacts.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->{
+        if(list.isEmpty())ui.add(results,ui.text("No downloads yet. Search online to add a chapter.",15,ui.MUTED,false),8);
+        for(JSONObject item:list){LinearLayout row=ui.column();ui.pad(row,14,12,14,12);row.setBackground(ui.shape(ui.SURFACE,14,ui.LINE));row.addView(ui.heading(item.optString("bookTitle"),17));ui.add(row,ui.text(item.optString("title")+" · "+item.optString("author"),13,ui.MUTED,false),6);ui.add(row,ui.button("Écouter hors ligne",true,()->play(item.optString("book"),item.optString("number"),item.optString("bookTitle")+" · "+item.optString("title"))),10);ui.add(row,ui.button("Supprimer le téléchargement",false,()->new LisbookDialog.Builder(this).setTitle("Supprimer ce téléchargement ?").setMessage("Seul le chapitre LibriVox enregistré est supprimé. Vos dossiers liés restent intacts.").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->{
                 if(busy)return;setBusy(true);worker.execute(()->{String message;try{store.remove(item.optString("book"),item.optString("number"));message="Téléchargement supprimé";}catch(Exception e){message="Impossible de supprimer le téléchargement";}final String m=message;runOnUiThread(()->{if(destroyed)return;setBusy(false);showSaved();setDetailStatus(m);});});
             }).show()),8);ui.add(results,row,8);}
     }

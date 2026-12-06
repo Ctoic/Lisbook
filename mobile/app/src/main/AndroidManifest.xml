@@ -16,7 +16,7 @@
         <activity android:name=".DiscoverActivity" android:exported="false"/>
         <activity android:name=".LibraryActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <service android:name=".AudioService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
-        <activity android:name=".MainActivity" android:theme="@style/LisbookLaunch" android:enableOnBackInvokedCallback="true" android:exported="true" android:configChanges="orientation|screenSize" android:windowSoftInputMode="adjustResize">
+        <activity android:name=".MainActivity" android:theme="@style/LisbookLaunch" android:enableOnBackInvokedCallback="true" android:exported="true" android:configChanges="orientation|screenSize|uiMode" android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
     </application>

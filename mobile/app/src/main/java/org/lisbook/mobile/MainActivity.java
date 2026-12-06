@@ -17,7 +17,7 @@ import android.widget.*;
 import java.io.*;
 import java.util.*;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends AppearanceActivity {
     private static final String HOST="appassets.androidplatform.net";
     private static final String START="https://"+HOST+"/index.html";
     private static final int PICK=41;
@@ -137,7 +137,7 @@ public final class MainActivity extends Activity {
     private void pinHomeHeader(ScrollView scroll){
         LinearLayout header=ui.screenHeader("Accueil");
         if(!ui.rail()){
-            View mark=ui.icon("brand",MobileUi.ACCENT,24);
+            View mark=ui.icon("brand",ui.ACCENT,24);
             mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             LinearLayout.LayoutParams markLayout=new LinearLayout.LayoutParams(ui.dp(24),ui.dp(24));
             markLayout.setMarginEnd(ui.dp(MobileUi.SPACE_2));
@@ -179,7 +179,7 @@ public final class MainActivity extends Activity {
         }
         final String id=book.optString(recent?"book_id":"id"),title=book.optString("title","Livre audio").split(" · ",2)[0],cover=book.optString("cover");
         if(!DownloadStore.valid(id))return;
-        LinearLayout header=ui.row();header.setGravity(Gravity.TOP);header.addView(e.cover(title,"audio",id,cover,true),new LinearLayout.LayoutParams(ui.dp(58),ui.dp(78)));LinearLayout meta=ui.column();ui.pad(meta,8,0,0,0);TextView name=ui.heading(title,16);name.setMaxLines(3);name.setEllipsize(android.text.TextUtils.TruncateAt.END);meta.addView(name);String author=book.optString("author");if(!author.isEmpty())ui.add(meta,ui.text(author,12,MobileUi.MUTED,false),5);ui.add(meta,ui.text("Livre audio",11,MobileUi.ACCENT,true),5);header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));contextPanel.addView(header);
+        LinearLayout header=ui.row();header.setGravity(Gravity.TOP);header.addView(e.cover(title,"audio",id,cover,true),new LinearLayout.LayoutParams(ui.dp(58),ui.dp(78)));LinearLayout meta=ui.column();ui.pad(meta,8,0,0,0);TextView name=ui.heading(title,16);name.setMaxLines(3);name.setEllipsize(android.text.TextUtils.TruncateAt.END);meta.addView(name);String author=book.optString("author");if(!author.isEmpty())ui.add(meta,ui.text(author,12,ui.MUTED,false),5);ui.add(meta,ui.text("Livre audio",11,ui.ACCENT,true),5);header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));contextPanel.addView(header);
         ui.add(contextPanel,ui.button("Voir les chapitres",true,()->startActivity(new Intent(this,DiscoverActivity.class).putExtra("book_id",id))),12);
         ui.gap(contextPanel,16);
         contextPanel.addView(ui.divider());
@@ -198,7 +198,7 @@ public final class MainActivity extends Activity {
             ui.add(contextPanel,chapterLink,4);
             if(++shown>=5)break;
         }
-        if(shown==0)ui.add(contextPanel,ui.text("Aucun chapitre enregistré sur cet appareil.",12,MobileUi.MUTED,false),8);
+        if(shown==0)ui.add(contextPanel,ui.text("Aucun chapitre enregistré sur cet appareil.",12,ui.MUTED,false),8);
     }
     private void renderFeature(EditorialUi e,org.json.JSONObject featured){
         if(featuredPanel==null)return;
@@ -213,11 +213,11 @@ public final class MainActivity extends Activity {
             copy.addView(ui.heading("Explorer le catalogue",21));
             LinearLayout.LayoutParams icon=new LinearLayout.LayoutParams(ui.dp(56),ui.dp(56));
             icon.leftMargin=ui.dp(12);
-            feature.addView(ui.tileIcon("discover",MobileUi.ACCENT,56),icon);
+            feature.addView(ui.tileIcon("discover",ui.ACCENT,56),icon);
             featuredPanel.setOnClickListener(v->route("Discover"));
         }else{
             String title=featured.optString("title");
-            copy.addView(ui.text("À la une · Livre audio",12,MobileUi.ACCENT,true));
+            copy.addView(ui.text("À la une · Livre audio",12,ui.ACCENT,true));
             ui.add(copy,e.label(title,23),6);
             String author=featured.optString("author");
             if(!author.isEmpty())ui.add(copy,e.label(author,13),5);
@@ -232,7 +232,7 @@ public final class MainActivity extends Activity {
         }
         LinearLayout.LayoutParams indicator=new LinearLayout.LayoutParams(ui.dp(19),ui.dp(19));
         indicator.leftMargin=ui.dp(10);
-        feature.addView(ui.icon("chevron",MobileUi.ACCENT,19),indicator);
+        feature.addView(ui.icon("chevron",ui.ACCENT,19),indicator);
         featuredPanel.addView(feature);
     }
     private void renderShelf(){
@@ -243,7 +243,7 @@ public final class MainActivity extends Activity {
         renderFeature(e,entries.isEmpty()?null:entries.get(0));
         renderContext();
         if(entries.isEmpty()){
-            ui.add(shelfPanel,ui.text("Les livres du catalogue apparaîtront ici lorsqu’ils seront disponibles.",13,MobileUi.MUTED,false),6);
+            ui.add(shelfPanel,ui.text("Les livres du catalogue apparaîtront ici lorsqu’ils seront disponibles.",13,ui.MUTED,false),6);
             return;
         }
         HorizontalScrollView carousel=new HorizontalScrollView(this);
@@ -263,7 +263,7 @@ public final class MainActivity extends Activity {
             ui.pad(info,2,8,2,8);
             info.addView(e.label(title,14));
             if(!author.isEmpty()){
-                TextView subtitle=ui.text(author,12,MobileUi.MUTED,false);
+                TextView subtitle=ui.text(author,12,ui.MUTED,false);
                 subtitle.setMaxLines(1);
                 subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 ui.add(info,subtitle,4);
@@ -295,7 +295,7 @@ public final class MainActivity extends Activity {
         LinearLayout info=ui.column();
         ui.pad(info,12,0,8,0);
         info.addView(e.label(title,15));
-        ui.add(info,ui.text(detail,12,MobileUi.MUTED,false),5);
+        ui.add(info,ui.text(detail,12,ui.MUTED,false),5);
         e.progress(info,progress);
         line.addView(info,new LinearLayout.LayoutParams(0,-2,1));
         line.addView(ui.plainIconAction(icon,"Reprendre "+title,true,resume));
@@ -405,12 +405,11 @@ public final class MainActivity extends Activity {
         // The manifest launch theme is only for Android's starting window.
         // Use the normal activity theme for the actual reader and release the
         // system splash as soon as Android reports that content is ready.
-        setTheme(android.R.style.Theme_Material_NoActionBar);
         super.onCreate(state);
         if(Build.VERSION.SDK_INT>=31)getSplashScreen().setOnExitAnimationListener(splash->splash.remove());
-        getWindow().setStatusBarColor(Color.rgb(16,21,19));getWindow().setNavigationBarColor(Color.rgb(16,21,19));
-        web=new WebView(this);web.setBackgroundColor(Color.rgb(16,21,19));
-        ui=new MobileUi(this);shell=ui.mountPage(this);
+        ui=new MobileUi(this);
+        web=new WebView(this);web.setBackgroundColor(ui.BG);
+        shell=ui.mountPage(this);
         content=new FrameLayout(this);shell.addView(content,new LinearLayout.LayoutParams(-1,0,1));content.addView(web,new FrameLayout.LayoutParams(-1,-1));
         home=createHome();content.addView(home,new FrameLayout.LayoutParams(-1,-1));web.setVisibility(View.GONE);
         mini=ui.new MiniPlayer(this::control);shell.addView(mini);rebuildNav();
@@ -425,7 +424,7 @@ public final class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString()+" LisbookAndroid/1.0");
         CookieManager.getInstance().setAcceptCookie(false);
         web.setWebViewClient(new WebViewClient(){
-            @Override public void onPageFinished(WebView v,String url){if(url==null||!"/reader.html".equals(Uri.parse(url).getPath()))setReaderImmersive(false);if(url!=null&&local(Uri.parse(url)))v.evaluateJavascript("document.documentElement.classList.add(\'android-shell\')",null);}
+            @Override public void onPageFinished(WebView v,String url){if(url==null||!"/reader.html".equals(Uri.parse(url).getPath()))setReaderImmersive(false);if(url!=null&&local(Uri.parse(url)))syncReaderAppearance();}
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){
                 if(!local(req.getUrl()))return true;
                 String path=req.getUrl().getPath();
@@ -513,8 +512,36 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);handleIntent(intent);}
     @Override protected void onSaveInstanceState(Bundle state){state.putString("tab",selected);web.saveState(state);super.onSaveInstanceState(state);}
     @Override protected void onPause(){super.onPause();if(!choosing){web.evaluateJavascript("document.querySelectorAll('audio,video').forEach(m=>m.pause())",null);web.onPause();}}
+    private void syncReaderAppearance(){
+        if(web==null||web.getUrl()==null||!local(Uri.parse(web.getUrl())))return;
+        String value=AppAppearance.isLight(this)?"light":"dark";
+        web.evaluateJavascript("document.documentElement.classList.add('android-shell');if(window.LisbookAppearance)window.LisbookAppearance.setNativeTheme('"+value+"');",null);
+    }
+    @Override protected void onAppearanceChanged(){
+        if(web==null||content==null)return;
+        // Preserve the current WebView/document and the service-owned audio session.
+        int previousScroll=homeScroll==null?0:homeScroll.getScrollY();
+        boolean visible=home!=null&&home.getVisibility()==View.VISIBLE;
+        content.removeView(web);
+        ui=new MobileUi(this);
+        web.setBackgroundColor(ui.BG);
+        shell=ui.mountPage(this);
+        content=new FrameLayout(this);
+        shell.addView(content,new LinearLayout.LayoutParams(-1,0,1));
+        content.addView(web,new FrameLayout.LayoutParams(-1,-1));
+        home=createHome();
+        content.addView(home,new FrameLayout.LayoutParams(-1,-1));
+        home.setVisibility(visible?View.VISIBLE:View.GONE);
+        ScrollView restoredScroll=homeScroll;
+        if(visible&&restoredScroll!=null)restoredScroll.post(()->restoredScroll.scrollTo(0,previousScroll));
+        mini=ui.new MiniPlayer(this::control);shell.addView(mini);nav=null;rebuildNav();
+        setReaderImmersive(readerImmersive);
+        AudioService.requestState(this);
+        syncReaderAppearance();
+    }
     @Override public void onConfigurationChanged(android.content.res.Configuration config){
         super.onConfigurationChanged(config);
+        if(refreshAppearance())return;
         if(content!=null&&home!=null){
             boolean visible=home.getVisibility()==View.VISIBLE;
             int previousScroll=homeScroll==null?0:homeScroll.getScrollY();

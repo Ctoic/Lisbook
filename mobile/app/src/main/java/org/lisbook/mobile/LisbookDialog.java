@@ -32,7 +32,7 @@ final class LisbookDialog {
                     super.onMeasure(widthSpec,MeasureSpec.makeMeasureSpec(size,MeasureSpec.AT_MOST));
                 }
             };scroll.setFillViewport(false);LinearLayout body=ui.column();scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
-            if(!message.isEmpty())ui.add(body,ui.text(message,14,MobileUi.MUTED,false),8);
+            if(!message.isEmpty())ui.add(body,ui.text(message,14,ui.MUTED,false),8);
             if(custom!=null){if(custom instanceof EditText)ui.styleInput((EditText)custom);ui.add(body,custom,MobileUi.SPACE_3);}
             if(items!=null)for(int i=0;i<items.length;i++){
                 final int index=i;

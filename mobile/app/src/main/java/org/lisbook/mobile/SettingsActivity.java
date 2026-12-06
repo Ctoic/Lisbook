@@ -6,7 +6,7 @@ import android.os.*;
 import android.view.*;
 import android.widget.*;
 
-public final class SettingsActivity extends Activity {
+public final class SettingsActivity extends AppearanceActivity {
     private MobileUi ui;private MobileUi.AuxiliaryAudio auxiliaryAudio; private boolean checking; private boolean beta; private String detectedTag=""; private TextView updateStatus; private Button channelButton,updateButton,installButton,cancelUpdate,releasesButton; private final java.util.concurrent.atomic.AtomicBoolean transferCancel=new java.util.concurrent.atomic.AtomicBoolean(); private boolean transferring; private java.io.File staged;
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
@@ -26,7 +26,9 @@ public final class SettingsActivity extends Activity {
         header.addView(ui.plainBackAction("Retour à l’écran précédent",this::finish),0,back);
         ui.pinHeader(scroll,header);
 
-        LinearLayout storage=section(body,"Bibliothèque et stockage",0);
+        LinearLayout appearance=section(body,"Personnalisation",0);
+        row(appearance,"settings","Apparence",AppAppearance.label(AppAppearance.mode(this)),this::chooseAppearance);
+        LinearLayout storage=section(body,"Bibliothèque et stockage",MobileUi.SPACE_5);
         row(storage,"folder","Dossiers de la bibliothèque","Gérer les emplacements autorisés",()->
             startActivity(new Intent(this,LibraryActivity.class).putExtra("storage",true)));
         row(storage,"download","Téléchargements","Contenus enregistrés sur cet appareil",()->
@@ -39,8 +41,18 @@ public final class SettingsActivity extends Activity {
         row(privacy,"trash","Historique local","Effacer les activités récentes",this::clearRecentHistory);
         addUpdateSettings(body);
         ui.add(body,ui.sectionTitle("À propos"),MobileUi.SPACE_5);
-        ui.add(body,ui.text("Lisbook · "+BuildConfig.VERSION_NAME+"\n"+BuildConfig.REVISION+" · "+BuildConfig.BUILT_AT,12,MobileUi.MUTED,false),MobileUi.SPACE_2);
-        ui.add(body,ui.text("Application locale. Les droits des œuvres dépendent de leur source et du pays d’utilisation.",12,MobileUi.MUTED,false),MobileUi.SPACE_3);
+        ui.add(body,ui.text("Lisbook · "+BuildConfig.VERSION_NAME+"\n"+BuildConfig.REVISION+" · "+BuildConfig.BUILT_AT,12,ui.MUTED,false),MobileUi.SPACE_2);
+        ui.add(body,ui.text("Application locale. Les droits des œuvres dépendent de leur source et du pays d’utilisation.",12,ui.MUTED,false),MobileUi.SPACE_3);
+    }
+    private void chooseAppearance(){
+        if(transferring||checking)return;
+        final String[] modes={AppAppearance.SYSTEM,AppAppearance.LIGHT,AppAppearance.DARK};
+        String current=AppAppearance.mode(this);
+        String[] labels=new String[modes.length];
+        for(int i=0;i<modes.length;i++)labels[i]=AppAppearance.label(modes[i])+(modes[i].equals(current)?"  ✓":"");
+        new LisbookDialog.Builder(this).setTitle("Apparence").setItems(labels,(d,n)->{
+            if(!modes[n].equals(current)){AppAppearance.set(this,modes[n]);recreate();}
+        }).setNegativeButton("Annuler",null).show();
     }
     private LinearLayout section(LinearLayout parent,String title,int margin){
         ui.add(parent,ui.sectionTitle(title),margin);
@@ -62,13 +74,13 @@ public final class SettingsActivity extends Activity {
         ui.pad(panel,MobileUi.SPACE_4,MobileUi.SPACE_4,MobileUi.SPACE_4,MobileUi.SPACE_3);
 
         beta=getPreferences(MODE_PRIVATE).getBoolean("beta-channel",false);
-        ui.add(panel,ui.text("Version installée",12,MobileUi.MUTED,false),0);
+        ui.add(panel,ui.text("Version installée",12,ui.MUTED,false),0);
         ui.add(panel,ui.heading(BuildConfig.VERSION_NAME,21),4);
         channelButton=ui.iconLabelButton(channelText(),R.drawable.lucide_settings,false,this::chooseChannel);
         ui.add(panel,channelButton,MobileUi.SPACE_3);
 
         updateStatus=ui.statusText("Vérifiez les versions disponibles sur GitHub.");
-        updateStatus.setBackground(ui.shape(MobileUi.BG,MobileUi.CONTROL_RADIUS,0));
+        updateStatus.setBackground(ui.shape(ui.BG,MobileUi.CONTROL_RADIUS,0));
         ui.pad(updateStatus,MobileUi.SPACE_3,MobileUi.SPACE_3,MobileUi.SPACE_3,MobileUi.SPACE_3);
         ui.add(panel,updateStatus,MobileUi.SPACE_3);
 
@@ -85,12 +97,12 @@ public final class SettingsActivity extends Activity {
 
         Switch automatic=new Switch(this);
         automatic.setText("Vérifier à l’ouverture des paramètres");
-        automatic.setTextColor(MobileUi.INK);
+        automatic.setTextColor(ui.INK);
         automatic.setMinHeight(ui.dp(MobileUi.TARGET));
         automatic.setSwitchPadding(ui.dp(12));
         int[][] checkedStates={{android.R.attr.state_checked},{}};
-        automatic.setThumbTintList(new ColorStateList(checkedStates,new int[]{MobileUi.ACCENT,MobileUi.MUTED}));
-        automatic.setTrackTintList(new ColorStateList(checkedStates,new int[]{MobileUi.SOFT,MobileUi.LINE}));
+        automatic.setThumbTintList(new ColorStateList(checkedStates,new int[]{ui.ACCENT,ui.MUTED}));
+        automatic.setTrackTintList(new ColorStateList(checkedStates,new int[]{ui.SOFT,ui.LINE}));
         automatic.setChecked(getPreferences(MODE_PRIVATE).getBoolean("check-updates",false));
         automatic.setOnCheckedChangeListener((v,on)->{
             getPreferences(MODE_PRIVATE).edit().putBoolean("check-updates",on).apply();

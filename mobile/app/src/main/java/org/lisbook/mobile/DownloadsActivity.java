@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Map;
 
-public final class DownloadsActivity extends Activity {
+public final class DownloadsActivity extends AppearanceActivity {
     private MobileUi ui;
     private EditorialUi editorial;
     private MobileUi.AuxiliaryAudio auxiliaryAudio;
@@ -83,7 +83,7 @@ public final class DownloadsActivity extends Activity {
         }
 
         int total=groups.size()+books.size();
-        ui.add(content,ui.text(total+(total==1?" livre hors ligne":" livres hors ligne"),14,MobileUi.MUTED,false),0);
+        ui.add(content,ui.text(total+(total==1?" livre hors ligne":" livres hors ligne"),14,ui.MUTED,false),0);
         if(!groups.isEmpty())ui.add(content,ui.sectionTitle("Livres audio"),MobileUi.SPACE_4);
         for(Map.Entry<String,List<JSONObject>> group:groups.entrySet()){
             List<JSONObject> entries=group.getValue();
@@ -116,13 +116,13 @@ public final class DownloadsActivity extends Activity {
         LinearLayout labels=ui.column();
         ui.pad(labels,MobileUi.SPACE_3,0,MobileUi.SPACE_2,0);
         labels.addView(editorial.label(title,15));
-        ui.add(labels,ui.text(detail,13,MobileUi.MUTED,false),MobileUi.SPACE_1);
+        ui.add(labels,ui.text(detail,13,ui.MUTED,false),MobileUi.SPACE_1);
         if(Build.VERSION.SDK_INT>=30){
             row.setStateDescription(detail);
             labels.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         }
         row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-        row.addView(ui.icon("chevron",MobileUi.MUTED,20));
+        row.addView(ui.icon("chevron",ui.MUTED,20));
         row.setContentDescription(label);
         row.setFocusable(true);
         row.setOnClickListener(view->open.run());

@@ -30,7 +30,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class PlayerActivity extends Activity {
+public final class PlayerActivity extends AppearanceActivity {
     private MobileUi ui;
     private ReadingState reading;
     private LinearLayout playerPage, chaptersPage, chapterControls, favorite, download, speedTile, timerTile;
@@ -127,14 +127,14 @@ public final class PlayerActivity extends Activity {
         surface.setGravity(Gravity.CENTER_HORIZONTAL);
         ui.pad(surface,8,8,8,8);
         FrameLayout frame=new FrameLayout(this);
-        frame.setBackground(ui.shape(MobileUi.SURFACE,16,0));
+        frame.setBackground(ui.shape(ui.SURFACE,16,0));
         frame.setClipToOutline(true);
         frame.setElevation(ui.dp(8));
         frame.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         FrameLayout fallback=new FrameLayout(this);
         fallback.setBackground(new EditorialUi(this,ui).gradient());
         FrameLayout.LayoutParams symbol=new FrameLayout.LayoutParams(ui.dp(62),ui.dp(62),Gravity.CENTER);
-        fallback.addView(ui.icon("audio",MobileUi.ACCENT,62),symbol);
+        fallback.addView(ui.icon("audio",ui.ACCENT,62),symbol);
         frame.addView(fallback,new FrameLayout.LayoutParams(-1,-1));
         art=new ImageView(this);
         art.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -185,7 +185,7 @@ public final class PlayerActivity extends Activity {
         title.setMaxLines(3);
         title.setEllipsize(TextUtils.TruncateAt.END);
         ui.add(panel,title,0);
-        chapter=ui.text("",15,MobileUi.MUTED,false);
+        chapter=ui.text("",15,ui.MUTED,false);
         chapter.setGravity(Gravity.CENTER);
         chapter.setMaxLines(2);
         chapter.setEllipsize(TextUtils.TruncateAt.END);
@@ -201,15 +201,15 @@ public final class PlayerActivity extends Activity {
         seek.setMax(1000);
         seek.setMinimumHeight(ui.dp(48));
         ui.pad(seek,4,0,4,0);
-        seek.setProgressTintList(ColorStateList.valueOf(MobileUi.ACCENT));
-        seek.setThumbTintList(ColorStateList.valueOf(MobileUi.ACCENT));
-        seek.setProgressBackgroundTintList(ColorStateList.valueOf(MobileUi.CONTROL_BORDER));
+        seek.setProgressTintList(ColorStateList.valueOf(ui.ACCENT));
+        seek.setThumbTintList(ColorStateList.valueOf(ui.ACCENT));
+        seek.setProgressBackgroundTintList(ColorStateList.valueOf(ui.CONTROL_BORDER));
         seek.setContentDescription("Position de lecture");
         setControlEnabled(seek,false);
         ui.add(panel,seek,8);
         LinearLayout clock=ui.row();
-        elapsed=ui.text("",13,MobileUi.INK,true);
-        remaining=ui.text("",13,MobileUi.MUTED,false);
+        elapsed=ui.text("",13,ui.INK,true);
+        remaining=ui.text("",13,ui.MUTED,false);
         remaining.setGravity(Gravity.END);
         ui.weight(clock,elapsed,0);
         ui.weight(clock,remaining,8);
@@ -233,7 +233,7 @@ public final class PlayerActivity extends Activity {
 
     private Button asTextAction(Button button){
         button.setBackground(ui.ripple(Color.TRANSPARENT,12,0));
-        button.setTextColor(MobileUi.ACCENT);
+        button.setTextColor(ui.ACCENT);
         android.graphics.drawable.Drawable start=button.getCompoundDrawablesRelative()[0];
         if(start!=null)start.setTintList(button.getTextColors());
         return button;
@@ -270,8 +270,8 @@ public final class PlayerActivity extends Activity {
         };
         button.setBackground(ui.ripple(Color.TRANSPARENT,24,0));
         FrameLayout.LayoutParams center=new FrameLayout.LayoutParams(ui.dp(32),ui.dp(32),Gravity.CENTER);
-        button.addView(ui.icon(icon,MobileUi.INK,32),center);
-        TextView value=ui.text(seconds,9,MobileUi.INK,true);
+        button.addView(ui.icon(icon,ui.INK,32),center);
+        TextView value=ui.text(seconds,9,ui.INK,true);
         value.setGravity(Gravity.CENTER);
         value.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         FrameLayout.LayoutParams valueParams=new FrameLayout.LayoutParams(ui.dp(24),ui.dp(22),Gravity.CENTER);
@@ -289,16 +289,16 @@ public final class PlayerActivity extends Activity {
         int columns=controlWidth()<260*fontScale()?2:4;
         tools.setColumnCount(columns);
         tools.setContentDescription("Commandes secondaires");
-        speed=ui.text("1×",17,MobileUi.INK,true);
+        speed=ui.text("1×",17,ui.INK,true);
         speed.setGravity(Gravity.CENTER);
         speed.setMinimumHeight(ui.dp(24));
         speedTile=tool(speed,"Vitesse","Vitesse de lecture",this::speedDialog);
-        timerTile=tool(ui.icon("moon",MobileUi.INK,24),"Minuterie","Minuterie",this::timerDialog);
+        timerTile=tool(ui.icon("moon",ui.INK,24),"Minuterie","Minuterie",this::timerDialog);
         timer=(TextView)timerTile.getChildAt(1);
-        favorite=tool(ui.icon("heart",MobileUi.INK,24),"Favori","Ajouter aux favoris",()->{
+        favorite=tool(ui.icon("heart",ui.INK,24),"Favori","Ajouter aux favoris",()->{
             if(!favoriteKey.isEmpty())paintFavorite(reading.toggle(favoriteKey));
         });
-        download=tool(ui.icon("download",MobileUi.INK,24),"Hors ligne","Voir les téléchargements du livre",()->openBook(activeBook));
+        download=tool(ui.icon("download",ui.INK,24),"Hors ligne","Voir les téléchargements du livre",()->openBook(activeBook));
         LinearLayout[] actions={speedTile,timerTile,favorite,download};
         for(int index=0;index<actions.length;index++){
             LinearLayout tile=actions[index];
@@ -323,7 +323,7 @@ public final class PlayerActivity extends Activity {
         tile.setBackground(ui.ripple(Color.TRANSPARENT,18,0));
         glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         tile.addView(glyph);
-        TextView text=ui.text(label,12,MobileUi.MUTED,false);
+        TextView text=ui.text(label,12,ui.MUTED,false);
         text.setGravity(Gravity.CENTER);
         text.setMaxLines(2);
         text.setEllipsize(TextUtils.TruncateAt.END);
@@ -341,14 +341,14 @@ public final class PlayerActivity extends Activity {
         Button back=ui.plainBackAction("Retour au lecteur",()->showChapters(false));
         page.addView(back,new LinearLayout.LayoutParams(-2,-2));
         ui.add(page,ui.sectionTitle("Chapitres"),16);
-        chapterBook=ui.text("",15,MobileUi.INK,true);
+        chapterBook=ui.text("",15,ui.INK,true);
         chapterBook.setMaxLines(2);
         chapterBook.setEllipsize(TextUtils.TruncateAt.END);
         ui.add(page,chapterBook,8);
-        chapterSummary=ui.text("",14,MobileUi.MUTED,false);
+        chapterSummary=ui.text("",14,ui.MUTED,false);
         ui.add(page,chapterSummary,4);
         chapterList=new ListView(this);
-        chapterList.setDivider(new ColorDrawable(MobileUi.LINE));
+        chapterList.setDivider(new ColorDrawable(ui.LINE));
         chapterList.setDividerHeight(ui.dp(1));
         chapterList.setPadding(0,0,0,ui.dp(8));
         chapterList.setClipToPadding(false);
@@ -390,14 +390,14 @@ public final class PlayerActivity extends Activity {
             setGravity(Gravity.CENTER_VERTICAL);
             setMinimumHeight(ui.dp(60));
             ui.pad(this,4,9,12,9);
-            number=ui.text("",14,MobileUi.MUTED,true);
+            number=ui.text("",14,ui.MUTED,true);
             number.setGravity(Gravity.CENTER);
             addView(number,new LinearLayout.LayoutParams(ui.dp(32),-2));
             LinearLayout detail=ui.column();
             ui.pad(detail,8,0,0,0);
-            name=ui.text("",15,MobileUi.INK,true);
+            name=ui.text("",15,ui.INK,true);
             detail.addView(name);
-            current=ui.text("En cours",12,MobileUi.ACCENT,true);
+            current=ui.text("En cours",12,ui.ACCENT,true);
             ui.add(detail,current,3);
             addView(detail,new LinearLayout.LayoutParams(0,-2,1));
         }
@@ -405,10 +405,10 @@ public final class PlayerActivity extends Activity {
             String index=entry.optString("number");
             String label=entry.optString("title","Chapitre "+index);
             number.setText(index);
-            number.setTextColor(selected?MobileUi.ACCENT:MobileUi.MUTED);
+            number.setTextColor(selected?ui.ACCENT:ui.MUTED);
             name.setText(label);
             current.setVisibility(selected?View.VISIBLE:View.GONE);
-            setBackground(ui.ripple(selected?MobileUi.SOFT:Color.TRANSPARENT,10,0));
+            setBackground(ui.ripple(selected?ui.SOFT:Color.TRANSPARENT,10,0));
             setSelected(selected);
             setContentDescription((selected?"En cours : ":"Écouter : ")+label);
         }
@@ -452,7 +452,7 @@ public final class PlayerActivity extends Activity {
         setControlEnabled(stop,!stopped);
         setControlEnabled(play,ready);
         play.setContentDescription(playing?"Mettre en pause":"Lire");
-        MobileUi.playbackIcon(play,playing,MobileUi.DARK);
+        MobileUi.playbackIcon(play,playing,ui.DARK);
         setControlEnabled(rewind,ready);
         setControlEnabled(forward,ready);
         setControlEnabled(speedTile,ready);
@@ -463,7 +463,7 @@ public final class PlayerActivity extends Activity {
         long sleep=intent.getLongExtra("sleep_remaining",0);
         String minutes=((sleep+59999)/60000)+" min";
         timer.setText(sleep>0?minutes:"Minuterie");
-        timer.setTextColor(sleep>0?MobileUi.ACCENT:MobileUi.MUTED);
+        timer.setTextColor(sleep>0?ui.ACCENT:ui.MUTED);
         timerTile.setSelected(sleep>0);
         timerTile.setContentDescription(sleep>0?"Minuterie : "+minutes+" restantes":"Minuterie");
 
@@ -513,8 +513,8 @@ public final class PlayerActivity extends Activity {
         if(favorite.isSelected()!=on){
             favorite.setSelected(on);
             favorite.removeViewAt(0);
-            favorite.addView(ui.icon("heart",on?MobileUi.ACCENT:MobileUi.INK,24),0);
-            ((TextView)favorite.getChildAt(1)).setTextColor(on?MobileUi.ACCENT:MobileUi.MUTED);
+            favorite.addView(ui.icon("heart",on?ui.ACCENT:ui.INK,24),0);
+            ((TextView)favorite.getChildAt(1)).setTextColor(on?ui.ACCENT:ui.MUTED);
             favorite.setContentDescription(on?"Retirer des favoris":"Ajouter aux favoris");
         }
     }

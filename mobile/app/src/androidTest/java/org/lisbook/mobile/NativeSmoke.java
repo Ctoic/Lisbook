@@ -450,6 +450,26 @@ public final class NativeSmoke extends Instrumentation {
         runOnMainSync(()->visible.set(list.isShown()&&list.getFirstVisiblePosition()==position));
         return visible.get();
     }
+    private void reviewAppearance(Context context){
+        require(AppAppearance.resolve("light",android.content.res.Configuration.UI_MODE_NIGHT_YES),"explicit light overrides dark system");
+        require(!AppAppearance.resolve("dark",android.content.res.Configuration.UI_MODE_NIGHT_NO),"explicit dark overrides light system");
+        require(!AppAppearance.resolve("system",android.content.res.Configuration.UI_MODE_NIGHT_YES),"system dark");
+        require(AppAppearance.resolve("system",android.content.res.Configuration.UI_MODE_NIGHT_NO),"system light");
+        require(AppAppearance.normalize("invalid").equals("system"),"invalid mode fallback");
+        String saved=AppAppearance.mode(context);
+        try{
+            runOnMainSync(()->{
+                AppAppearance.set(context,"light");
+                MobileUi light=new MobileUi(context);
+                require(light.BG==DesignTokens.LIGHT_CANVAS&&light.INK==DesignTokens.LIGHT_TEXT,"native light palette");
+                require(AppAppearance.mode(context).equals("light"),"saved light choice");
+                AppAppearance.set(context,"dark");
+                MobileUi dark=new MobileUi(context);
+                require(dark.BG==DesignTokens.DARK_CANVAS&&dark.INK==DesignTokens.DARK_TEXT,"native dark palette");
+                require(light.BG==DesignTokens.LIGHT_CANVAS,"palette instances do not mutate");
+            });
+        }finally{AppAppearance.set(context,saved);}
+    }
     @Override public void onStart(){
         Bundle result=new Bundle();Context c=getTargetContext();AtomicReference<Intent> latest=new AtomicReference<>();
         java.util.List<String> offlinePlayback=java.util.Collections.synchronizedList(new java.util.ArrayList<>());
@@ -463,6 +483,7 @@ public final class NativeSmoke extends Instrumentation {
         }};
         Activity activity=null;boolean registered=false;
         try{
+            reviewAppearance(c);
             {byte[] pk=UpdateCheck.unhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"),sig=UpdateCheck.unhex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b");require(UpdateCheck.verifyEd25519(pk,new byte[0],sig),"RFC8032 Ed25519 vector");require(!UpdateCheck.verifyEd25519(pk,new byte[]{1},sig),"reject modified manifest");}
             require(!UpdateProvider.name("../secret.apk")&&!UpdateProvider.name("x.apk"),"reject update path traversal");
             require(!UpdateCheck.mirror(new java.net.URL("https://release-assets.githubusercontent.com.evil.example/x")),"reject spoofed asset mirror");

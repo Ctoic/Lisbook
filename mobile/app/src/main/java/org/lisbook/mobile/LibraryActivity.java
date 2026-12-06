@@ -13,7 +13,7 @@ import org.json.JSONObject;
 import java.util.*;
 import java.util.concurrent.*;
 
-public final class LibraryActivity extends Activity {
+public final class LibraryActivity extends AppearanceActivity {
     private static final int MANAGED=51,REFERENCED=52,AUDIO=53;
     private static final int SHELF_BATCH=24;
     private static final String OFFLINE_BOOK="offline_book";
@@ -49,7 +49,7 @@ public final class LibraryActivity extends Activity {
     private final BroadcastReceiver updates=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
         mini.update(i);
     }};
-    private TextView text(String value,int size){return ui.text(value,size,MobileUi.MUTED,false);}
+    private TextView text(String value,int size){return ui.text(value,size,ui.MUTED,false);}
     private Button button(String value,Runnable click){return ui.button(value,false,click);}
     private void switchTab(String tab){
         if(tab.equals("Library")||tab.equals("Listen")){activeTab="Library";kindFilter=tab.equals("Listen")?"audio":"all";paintChips();restartShelf();rebuildNav();return;}
@@ -70,7 +70,7 @@ public final class LibraryActivity extends Activity {
         outer=ui.mountPage(this);
         scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);outer.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout body=ui.column();ui.contentInsets(body,MobileUi.SPACE_3,MobileUi.SPACE_5);ui.content(scroll,body);
-        status=ui.text("",13,MobileUi.MUTED,false);
+        status=ui.text("",13,ui.MUTED,false);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         if(offlineBook!=null)initializeOfflineBook(body);
         else if(storageView)initializeStorage(body);
@@ -113,7 +113,7 @@ public final class LibraryActivity extends Activity {
         ui.add(body,filters,MobileUi.SPACE_3);
 
         LinearLayout toolbar=ui.row();
-        countLabel=ui.text("0 éléments",13,MobileUi.MUTED,true);
+        countLabel=ui.text("0 éléments",13,ui.MUTED,true);
         toolbar.addView(countLabel,new LinearLayout.LayoutParams(0,-2,1));
         gridButton=shelfAction("grid","Affichage grille",()->setGrid(true));
         listButton=shelfAction("list","Affichage liste",()->setGrid(false));
@@ -137,7 +137,7 @@ public final class LibraryActivity extends Activity {
     }
     private Button filterButton(String label,Runnable action){
         Button control=button(label,action);
-        control.setBackground(ui.ripple(MobileUi.SURFACE,MobileUi.CONTROL_RADIUS,0));
+        control.setBackground(ui.ripple(ui.SURFACE,MobileUi.CONTROL_RADIUS,0));
         control.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
         return control;
     }
@@ -146,10 +146,10 @@ public final class LibraryActivity extends Activity {
     }
     private void paintShelfAction(FrameLayout control,String icon,boolean selected){
         control.setSelected(selected);
-        control.setBackground(ui.ripple(selected?MobileUi.SOFT:Color.TRANSPARENT,MobileUi.CONTROL_RADIUS,0));
+        control.setBackground(ui.ripple(selected?ui.SOFT:Color.TRANSPARENT,MobileUi.CONTROL_RADIUS,0));
         control.removeAllViews();
         FrameLayout.LayoutParams glyph=new FrameLayout.LayoutParams(ui.dp(23),ui.dp(23),Gravity.CENTER);
-        control.addView(ui.icon(icon,selected?MobileUi.ACCENT:MobileUi.INK,23),glyph);
+        control.addView(ui.icon(icon,selected?ui.ACCENT:ui.INK,23),glyph);
     }
     private void pinDetailHeader(String heading){
         LinearLayout title=ui.screenHeader(heading);
@@ -223,7 +223,7 @@ public final class LibraryActivity extends Activity {
         if(chips==null)return;chips.removeAllViews();
         for(String[] spec:new String[][]{{"Tous","all","library"},{"Audio","audio","audio"},{"EPUB","epub","book"},{"PDF","pdf","pdf"},{"Favoris","favorites","heart"},{"Téléchargés","offline","download"},{"Vidéo","video","video"}}){
             String key=spec[1];boolean selected=key.equals("favorites")?favoritesOnly:key.equals("offline")?offlineOnly:!favoritesOnly&&!offlineOnly&&key.equals(kindFilter);
-            LinearLayout chip=ui.row();ui.pad(chip,12,0,12,0);chip.setBackground(ui.ripple(selected?MobileUi.ACCENT:MobileUi.SURFACE,24,selected?0:MobileUi.LINE));chip.addView(ui.icon(spec[2],selected?MobileUi.DARK:MobileUi.MUTED,18));TextView t=ui.text(spec[0],12,selected?MobileUi.DARK:MobileUi.INK,true);ui.pad(t,6,0,0,0);chip.addView(t);chip.setSelected(selected);chip.setFocusable(true);chip.setContentDescription(spec[0]+(selected?", sélectionné":""));chip.setOnClickListener(v->{offlineOnly=key.equals("offline");favoritesOnly=key.equals("favorites");kindFilter=offlineOnly||favoritesOnly?"all":key;paintChips();restartShelf();if(!offlineOnly&&!busy)reload(false);});LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,ui.dp(48));lp.rightMargin=ui.dp(8);chips.addView(chip,lp);
+            LinearLayout chip=ui.row();ui.pad(chip,12,0,12,0);chip.setBackground(ui.ripple(selected?ui.ACCENT:ui.SURFACE,24,selected?0:ui.LINE));chip.addView(ui.icon(spec[2],selected?ui.DARK:ui.MUTED,18));TextView t=ui.text(spec[0],12,selected?ui.DARK:ui.INK,true);ui.pad(t,6,0,0,0);chip.addView(t);chip.setSelected(selected);chip.setFocusable(true);chip.setContentDescription(spec[0]+(selected?", sélectionné":""));chip.setOnClickListener(v->{offlineOnly=key.equals("offline");favoritesOnly=key.equals("favorites");kindFilter=offlineOnly||favoritesOnly?"all":key;paintChips();restartShelf();if(!offlineOnly&&!busy)reload(false);});LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,ui.dp(48));lp.rightMargin=ui.dp(8);chips.addView(chip,lp);
         }
     }
     private void setGrid(boolean mode){
@@ -336,7 +336,7 @@ public final class LibraryActivity extends Activity {
         for(LibraryStore.Root root:roots){
             LinearLayout line=ui.row();
             ui.pad(line,0,8,0,8);
-            line.addView(ui.icon("folder",MobileUi.ACCENT,24));
+            line.addView(ui.icon("folder",ui.ACCENT,24));
             LinearLayout labels=ui.column();
             ui.pad(labels,10,0,8,0);
             TextView name=ui.heading(root.name,15);
@@ -409,8 +409,8 @@ public final class LibraryActivity extends Activity {
             listen.setMinimumHeight(ui.dp(56));
             listen.setBackground(ui.ripple(android.graphics.Color.TRANSPARENT,14,0));
             ui.pad(listen,12,4,8,4);
-            listen.addView(ui.icon("play",MobileUi.ACCENT,22));
-            TextView label=ui.text(number+". "+name,15,MobileUi.INK,true);
+            listen.addView(ui.icon("play",ui.ACCENT,22));
+            TextView label=ui.text(number+". "+name,15,ui.INK,true);
             ui.pad(label,12,0,0,0);
             listen.addView(label,new LinearLayout.LayoutParams(0,-2,1));
             listen.setContentDescription("Écouter hors ligne : "+name);
@@ -557,9 +557,9 @@ public final class LibraryActivity extends Activity {
         }
         if(gridMode){
             FrameLayout mark=new FrameLayout(this);
-            mark.setBackground(ui.shape(MobileUi.BG,8,0));
+            mark.setBackground(ui.shape(ui.BG,8,0));
             FrameLayout.LayoutParams glyph=new FrameLayout.LayoutParams(ui.dp(16),ui.dp(16),Gravity.CENTER);
-            mark.addView(ui.icon(icon,MobileUi.ACCENT,16),glyph);
+            mark.addView(ui.icon(icon,ui.ACCENT,16),glyph);
             FrameLayout.LayoutParams badge=new FrameLayout.LayoutParams(ui.dp(26),ui.dp(26),Gravity.TOP|Gravity.END);
             badge.setMargins(ui.dp(4),ui.dp(6),ui.dp(6),0);
             artwork.addView(mark,badge);

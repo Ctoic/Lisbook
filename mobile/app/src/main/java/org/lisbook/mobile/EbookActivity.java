@@ -18,7 +18,7 @@ import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public final class EbookActivity extends Activity {
+public final class EbookActivity extends AppearanceActivity {
     private static final int MAX_PAGE=100;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private MobileUi ui;
@@ -124,7 +124,7 @@ public final class EbookActivity extends Activity {
         status=ui.statusText("Choisissez un catalogue. Vérifiez les droits dans votre pays.");
         feedback.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         progress=new ProgressBar(this);
-        progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(MobileUi.ACCENT));
+        progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ui.ACCENT));
         progress.setVisibility(View.GONE);
         progress.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams progressParams=new LinearLayout.LayoutParams(ui.dp(22),ui.dp(22));
@@ -249,7 +249,7 @@ public final class EbookActivity extends Activity {
             card.addView(cover,new LinearLayout.LayoutParams(-1,ui.dp(Math.max(120,coverWidth*3/2))));
             ui.add(card,editorial.label(entry.title,15),8);
             if(!entry.author.isEmpty()){
-                TextView author=ui.text(entry.author,13,MobileUi.MUTED,false);
+                TextView author=ui.text(entry.author,13,ui.MUTED,false);
                 author.setMaxLines(2);
                 author.setEllipsize(TextUtils.TruncateAt.END);
                 ui.add(card,author,4);
