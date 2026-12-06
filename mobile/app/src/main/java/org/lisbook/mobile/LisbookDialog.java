@@ -23,7 +23,7 @@ final class LisbookDialog {
         Dialog show(){
             MobileUi ui=new MobileUi(context);Dialog dialog=new Dialog(context);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
             LinearLayout surface=ui.panel();ui.pad(surface,20,MobileUi.SPACE_4,20,MobileUi.SPACE_4);
-            LinearLayout header=ui.row();TextView heading=ui.sectionTitle(title);heading.setMaxLines(3);header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));FrameLayout close=ui.plainIconAction("close","Fermer",false,dialog::dismiss);ui.action(header,close,MobileUi.SPACE_2);surface.addView(header);
+            LinearLayout header=ui.row();TextView heading=ui.sectionTitle(title);heading.setMaxLines(3);header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));FrameLayout close=ui.plainIconAction("close",AppLanguage.text(context,R.string.l10n_common_close),false,dialog::dismiss);ui.action(header,close,MobileUi.SPACE_2);surface.addView(header);
             ScrollView scroll=new ScrollView(context){
                 @Override protected void onMeasure(int widthSpec,int heightSpec){
                     int cap=ui.dp(Math.max(80,context.getResources().getConfiguration().screenHeightDp/2));

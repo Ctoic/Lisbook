@@ -24,7 +24,7 @@ final class AppAppearance {
     static boolean isLight(Context context){
         return resolve(mode(context),context.getResources().getConfiguration().uiMode);
     }
-    static String label(String mode){
-        return LIGHT.equals(mode)?"Clair":DARK.equals(mode)?"Sombre":"Système";
+    static String label(Context context,String mode){
+        return AppLanguage.text(context,LIGHT.equals(mode)?R.string.l10n_settings_theme_light:DARK.equals(mode)?R.string.l10n_settings_theme_dark:R.string.l10n_settings_theme_system);
     }
 }

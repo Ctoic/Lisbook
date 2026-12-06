@@ -67,3 +67,7 @@ Les messages, états, menus, dialogues et compteurs de la bibliothèque, du lect
 ### 12.04 — Troisième incrément
 
 Migration des états de lecture PDF/EPUB, dialogues et annotations, messages du stockage Windows et mises à jour vers le catalogue commun. Les clés de stockage, valeurs des contrôles et identifiants techniques restent stables. Les erreurs techniques remontées par les moteurs et quelques chaînes dynamiques composées restent à auditer; le sélecteur public est toujours différé. Les essais de lecture et de mise à jour doivent être renouvelés sur les deux langues.
+
+### 12.05 — Premier incrément Android
+
+Le manifeste `i18n/android-keys.json` sélectionne les clés natives dans le catalogue commun. Le générateur produit les ressources `values/lisbook_i18n.xml` et `values-en/lisbook_i18n.xml`; la CI vérifie leur parité et les références Java. `AppLanguage` utilise des configurations localisées privées, sans mutation de la langue globale. Navigation, accueil, réglages, dialogues partagés et une partie du mini-lecteur utilisent les ressources natives. Le français reste la valeur initiale; le choix anglais reste réservé aux tests jusqu'à migration complète des écrans natifs, messages paramétrés, service audio et lecteur embarqué. Aucun sélecteur public ni changement de version à ce stade.

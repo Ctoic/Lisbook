@@ -59,6 +59,7 @@ final class MobileUi {
         DARK=light?DesignTokens.LIGHT_INK:DesignTokens.DARK_INK;
         CONTROL_BORDER=light?DesignTokens.LIGHT_CONTROL_LINE:DesignTokens.DARK_CONTROL_LINE;
     }
+    String tr(int id){return AppLanguage.text(c,id);}
     static int contentWidth(int widthDp){return Math.min(widthDp,1280);}
     static int contentLimit(int width,int height){return railFor(width,height)?1280:720;}
     private int contentLimit(){android.content.res.Configuration cfg=c.getResources().getConfiguration();return contentLimit(cfg.screenWidthDp,cfg.screenHeightDp);}
@@ -169,7 +170,7 @@ final class MobileUi {
         pad(input,SPACE_3,SPACE_2,SPACE_3,SPACE_2);
     }
     Button backAction(String label,Runnable click){
-        Button button=button("Retour",false,click);
+        Button button=button(tr(R.string.l10n_common_back),false,click);
         Drawable chevron=c.getDrawable(R.drawable.lucide_chevron_left).mutate();
         chevron.setTint(INK);
         chevron.setBounds(0,0,dp(18),dp(18));
@@ -311,7 +312,7 @@ final class MobileUi {
             pad(bar,4,4,4,4);
         }
         String[] labels={"Home","Library","Discover","Read","Settings"};
-        String[] captions={"Accueil","Bibliothèque","Découvrir","Lecture",side?"Paramètres":"Réglages"};
+        String[] captions={tr(R.string.l10n_navigation_home),tr(R.string.l10n_navigation_library),tr(R.string.l10n_navigation_discover),tr(R.string.l10n_android_components_reading),side?tr(R.string.l10n_navigation_settings):tr(R.string.l10n_web_copy_settings_short)};
         String[] icons={"home","library","discover","book","settings"};
         if(labelled){LinearLayout brand=row();pad(brand,8,8,4,10);brand.addView(icon("brand",ACCENT,24));TextView word=heading("Lisbook",17);pad(word,8,0,0,0);brand.addView(word);bar.addView(brand,new LinearLayout.LayoutParams(-1,dp(48)));}
         for(int i=0;i<labels.length;i++){
@@ -362,7 +363,7 @@ final class MobileUi {
     /** Lisbook-owned dropdown: no Spinner popup or platform AlertDialog. */
     final class Choice extends TextView {
         private final String title;private final String[] options;private int selected;private Runnable changed;
-        Choice(String title,String[] options){super(c);this.title=title;this.options=options.clone();setTextSize(14);setTextColor(INK);setGravity(Gravity.CENTER_VERTICAL);setMinimumHeight(dp(TARGET));pad(this,SPACE_3,SPACE_2,SPACE_3,SPACE_2);setBackground(ripple(ELEVATED,CONTROL_RADIUS,CONTROL_BORDER));setFocusable(true);setMaxLines(2);setEllipsize(TextUtils.TruncateAt.END);refresh();setOnClickListener(v->new LisbookDialog.Builder(c).setTitle(title).setItems(this.options,(d,i)->{selected=i;refresh();if(changed!=null)changed.run();}).setNegativeButton("Fermer",null).show());}
+        Choice(String title,String[] options){super(c);this.title=title;this.options=options.clone();setTextSize(14);setTextColor(INK);setGravity(Gravity.CENTER_VERTICAL);setMinimumHeight(dp(TARGET));pad(this,SPACE_3,SPACE_2,SPACE_3,SPACE_2);setBackground(ripple(ELEVATED,CONTROL_RADIUS,CONTROL_BORDER));setFocusable(true);setMaxLines(2);setEllipsize(TextUtils.TruncateAt.END);refresh();setOnClickListener(v->new LisbookDialog.Builder(c).setTitle(title).setItems(this.options,(d,i)->{selected=i;refresh();if(changed!=null)changed.run();}).setNegativeButton(tr(R.string.l10n_common_close),null).show());}
         @Override public CharSequence getAccessibilityClassName(){return Button.class.getName();}
         private void refresh(){setText(options[selected]+"  ▾");setContentDescription(title+" : "+options[selected]);}
         int getSelectedItemPosition(){return selected;}
@@ -405,16 +406,16 @@ final class MobileUi {
             FrameLayout cover=new FrameLayout(c);cover.setBackground(shape(SOFT,8,0));cover.setClipToOutline(true);cover.addView(new Icon(c,"audio",ACCENT),new FrameLayout.LayoutParams(dp(24),dp(24),Gravity.CENTER));
             art=new ImageView(c);art.setScaleType(ImageView.ScaleType.FIT_CENTER);cover.addView(art,new FrameLayout.LayoutParams(-1,-1));cover.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);identity.addView(cover,new LinearLayout.LayoutParams(dp(48),dp(48)));
             LinearLayout labels=column();pad(labels,10,0,5,0);labels.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-            title=text("En cours de lecture",14,INK,true);title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);labels.addView(title);
+            title=text(tr(R.string.l10n_android_components_playing),14,INK,true);title.setMaxLines(1);title.setEllipsize(TextUtils.TruncateAt.END);labels.addView(title);
             subtitle=text("",12,MUTED,false);subtitle.setMaxLines(2);subtitle.setEllipsize(TextUtils.TruncateAt.END);add(labels,subtitle,2);identity.addView(labels,new LinearLayout.LayoutParams(0,-2,1));top.addView(identity,new LinearLayout.LayoutParams(0,-2,1));
-            previous=plainIconAction("previous","Chapitre précédent",false,()->openChapter(currentChapter-1));transportRow.addView(previous);
-            back=transport("rewind","15","Reculer de 15 secondes",()->control.accept(AudioService.BACK));transportRow.addView(back);
-            toggle=playbackButton(TARGET,"Écouter",()->control.accept(AudioService.TOGGLE));transportRow.addView(toggle);
-            forward=transport("forward","30","Avancer de 30 secondes",()->control.accept(AudioService.FORWARD));transportRow.addView(forward);
-            next=plainIconAction("next","Chapitre suivant",false,()->openChapter(currentChapter+1));transportRow.addView(next);
+            previous=plainIconAction("previous",tr(R.string.l10n_web_copy_prev_chapter),false,()->openChapter(currentChapter-1));transportRow.addView(previous);
+            back=transport("rewind","15",tr(R.string.l10n_web_copy_rewind),()->control.accept(AudioService.BACK));transportRow.addView(back);
+            toggle=playbackButton(TARGET,tr(R.string.l10n_audio_play),()->control.accept(AudioService.TOGGLE));transportRow.addView(toggle);
+            forward=transport("forward","30",tr(R.string.l10n_web_copy_forward),()->control.accept(AudioService.FORWARD));transportRow.addView(forward);
+            next=plainIconAction("next",tr(R.string.l10n_web_copy_next_chapter),false,()->openChapter(currentChapter+1));transportRow.addView(next);
             secondary=row();speedLabel=text("1×",14,INK,true);speedLabel.setGravity(Gravity.CENTER);speedLabel.setBackground(ripple(Color.TRANSPARENT,24,0));speedLabel.setContentDescription("Vitesse de lecture : 1×");speedLabel.setFocusable(true);speedLabel.setOnClickListener(v->chooseSpeed());secondary.addView(speedLabel,new LinearLayout.LayoutParams(dp(56),dp(48)));
-            timer=plainIconAction("moon","Minuterie de sommeil",false,()->chooseTimer());secondary.addView(timer);
-            queueButton=plainIconAction("list","Ouvrir le lecteur et la file de chapitres",false,()->openPlayer());secondary.addView(queueButton);secondary.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+            timer=plainIconAction("moon",tr(R.string.l10n_android_components_timer),false,()->chooseTimer());secondary.addView(timer);
+            queueButton=plainIconAction("list",tr(R.string.l10n_android_components_queue),false,()->openPlayer());secondary.addView(queueButton);secondary.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
             LinearLayout.LayoutParams transportLayout=new LinearLayout.LayoutParams(-2,-2);transportLayout.setMarginStart(dp(SPACE_1));top.addView(transportRow,transportLayout);
             LinearLayout.LayoutParams secondaryLayout=new LinearLayout.LayoutParams(-2,-2);secondaryLayout.setMarginStart(dp(SPACE_2));top.addView(secondary,secondaryLayout);
             panel.addView(top);
@@ -426,7 +427,7 @@ final class MobileUi {
             compactProgress.addView(compactTime,new LinearLayout.LayoutParams(-2,-2));
             add(panel,compactProgress,SPACE_1);
             seekRow=row();elapsed=text("0:00",11,MUTED,false);total=text("0:00",11,MUTED,false);seekRow.addView(elapsed);
-            seek=new SeekBar(c);seek.setMax(1000);seek.setProgressTintList(ColorStateList.valueOf(ACCENT));seek.setProgressBackgroundTintList(ColorStateList.valueOf(CONTROL_BORDER));seek.setThumbTintList(ColorStateList.valueOf(ACCENT));seek.setContentDescription("Position de lecture");seekRow.addView(seek,new LinearLayout.LayoutParams(0,dp(TARGET),1));seekRow.addView(total);panel.addView(seekRow);
+            seek=new SeekBar(c);seek.setMax(1000);seek.setProgressTintList(ColorStateList.valueOf(ACCENT));seek.setProgressBackgroundTintList(ColorStateList.valueOf(CONTROL_BORDER));seek.setThumbTintList(ColorStateList.valueOf(ACCENT));seek.setContentDescription(tr(R.string.l10n_web_copy_playback_position));seekRow.addView(seek,new LinearLayout.LayoutParams(0,dp(TARGET),1));seekRow.addView(total);panel.addView(seekRow);
             seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){dragging=true;}public void onProgressChanged(SeekBar b,int p,boolean user){if(user)elapsed.setText(clock((int)(duration*(long)p/1000)));}public void onStopTrackingTouch(SeekBar b){dragging=false;if(ready)send(new Intent(c,AudioService.class).setAction(AudioService.SEEK).putExtra("position",(int)(duration*(long)b.getProgress()/1000)));}});
             applyExpanded(false);
         }
@@ -436,9 +437,9 @@ final class MobileUi {
             button.addView(count,new FrameLayout.LayoutParams(dp(18),dp(16),Gravity.CENTER));return button;
         }
         private void openPlayer(){c.startActivity(new Intent(c,PlayerActivity.class));}
-        private void send(Intent intent){try{c.startService(intent);}catch(Exception e){Toast.makeText(c,"Service audio indisponible",Toast.LENGTH_SHORT).show();}}
-        private void chooseSpeed(){if(!ready)return;float[] values={.75f,1f,1.25f,1.5f,1.75f,2f};new LisbookDialog.Builder(c).setTitle("Vitesse de lecture").setItems(new String[]{"0.75×","1×","1.25×","1.5×","1.75×","2×"},(d,n)->send(new Intent(c,AudioService.class).setAction(AudioService.SPEED).putExtra("speed",values[n]))).setNegativeButton("Annuler",null).show();}
-        private void chooseTimer(){if(!ready)return;int[] minutes={0,15,30,45,60};new LisbookDialog.Builder(c).setTitle("Minuterie de sommeil").setItems(new String[]{"Désactivée","15 minutes","30 minutes","45 minutes","60 minutes"},(d,n)->send(new Intent(c,AudioService.class).setAction(AudioService.TIMER).putExtra("minutes",minutes[n]))).setNegativeButton("Annuler",null).show();}
+        private void send(Intent intent){try{c.startService(intent);}catch(Exception e){Toast.makeText(c,tr(R.string.l10n_android_components_audio_unavailable),Toast.LENGTH_SHORT).show();}}
+        private void chooseSpeed(){if(!ready)return;float[] values={.75f,1f,1.25f,1.5f,1.75f,2f};new LisbookDialog.Builder(c).setTitle(tr(R.string.l10n_web_copy_speed)).setItems(new String[]{"0.75×","1×","1.25×","1.5×","1.75×","2×"},(d,n)->send(new Intent(c,AudioService.class).setAction(AudioService.SPEED).putExtra("speed",values[n]))).setNegativeButton(tr(R.string.l10n_common_cancel),null).show();}
+        private void chooseTimer(){if(!ready)return;int[] minutes={0,15,30,45,60};new LisbookDialog.Builder(c).setTitle(tr(R.string.l10n_android_components_timer)).setItems(new String[]{tr(R.string.l10n_android_components_disabled),"15 minutes","30 minutes","45 minutes","60 minutes"},(d,n)->send(new Intent(c,AudioService.class).setAction(AudioService.TIMER).putExtra("minutes",minutes[n]))).setNegativeButton(tr(R.string.l10n_common_cancel),null).show();}
         private void applyExpanded(boolean value){expanded=value;for(View v:new View[]{previous,back,forward,next,secondary,seekRow})v.setVisibility(value?VISIBLE:GONE);compactProgress.setVisibility(value?GONE:VISIBLE);}
         @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);post(()->{android.content.res.Configuration cfg=c.getResources().getConfiguration();boolean value=railFor(cfg.screenWidthDp,cfg.screenHeightDp)&&expandedDockFor(Math.round(getWidth()/c.getResources().getDisplayMetrics().density),cfg.screenHeightDp);if(value!=expanded)applyExpanded(value);});}
         private void enabled(View v,boolean on){v.setEnabled(on);v.setAlpha(on?1f:.35f);}
@@ -467,7 +468,7 @@ final class MobileUi {
                 compactTime.setText(elapsedTime+" / "+totalTime);
                 compactTime.setContentDescription("Temps écoulé : "+elapsedTime+". Durée : "+totalTime);
             }else{
-                compactTime.setText("Loading".equals(state)?"Chargement…":"");
+                compactTime.setText("Loading".equals(state)?tr(R.string.l10n_common_loading):"");
                 compactTime.setContentDescription(null);
             }
             activeBook=i.getStringExtra("book_id");if(activeBook==null)activeBook="";activeNumber=i.getStringExtra("chapter_number");if(activeNumber==null)activeNumber="";activeSource=i.getStringExtra("source");if(activeSource==null)activeSource="";
@@ -481,8 +482,8 @@ final class MobileUi {
             updateQueue(activeBook,activeSource);
             enabled(previous,ready&&currentChapter>0);enabled(next,ready&&currentChapter>=0&&currentChapter+1<chapters.size());for(View v:new View[]{back,forward,toggle,speedLabel,timer,seek})enabled(v,ready);
             int percent=duration>0?(int)Math.min(1000,1000L*pos/duration):0;progress.setProgress(percent);if(!dragging){seek.setProgress(percent);elapsed.setText(elapsedTime);}total.setText(totalTime);
-            boolean playing="Playing".equals(state);playbackIcon(toggle,playing,DARK);toggle.setContentDescription(playing?"Pause":"Écouter");
-            String speed=new java.text.DecimalFormat("0.##").format(i.getFloatExtra("speed",1f))+"×";speedLabel.setText(speed);speedLabel.setContentDescription("Vitesse de lecture : "+speed);long remain=i.getLongExtra("sleep_remaining",0);timer.setContentDescription(remain>0?"Minuterie : "+((remain+59999)/60000)+" min restantes":"Minuterie de sommeil");timer.setBackground(ripple(remain>0?SOFT:Color.TRANSPARENT,24,0));
+            boolean playing="Playing".equals(state);playbackIcon(toggle,playing,DARK);toggle.setContentDescription(playing?tr(R.string.l10n_audio_pause):tr(R.string.l10n_audio_play));
+            String speed=new java.text.DecimalFormat("0.##").format(i.getFloatExtra("speed",1f))+"×";speedLabel.setText(speed);speedLabel.setContentDescription("Vitesse de lecture : "+speed);long remain=i.getLongExtra("sleep_remaining",0);timer.setContentDescription(remain>0?"Minuterie : "+((remain+59999)/60000)+" min restantes":tr(R.string.l10n_android_components_timer));timer.setBackground(ripple(remain>0?SOFT:Color.TRANSPARENT,24,0));
         }
     }
     static android.graphics.drawable.Drawable lucide(Context c,String name,int color){String resource;switch(name){case "brand": resource="lisbook_brand_symbol";break;case "home": resource="lucide_house";break;case "library": resource="lucide_library_big";break;case "audio": resource="lucide_headphones";break;case "book": resource="lucide_book_open";break;case "discover": resource="lucide_compass";break;case "folder": resource="lucide_folder";break;case "pdf": resource="lucide_file_text";break;case "play": resource="lucide_play";break;case "pause": resource="lucide_pause";break;case "download": resource="lucide_download";break;case "heart": resource="lucide_heart";break;case "search": resource="lucide_search";break;case "settings": resource="lucide_settings";break;case "more": resource="lucide_ellipsis_vertical";break;case "previous": resource="lucide_skip_back";break;case "next": resource="lucide_skip_forward";break;case "rewind": resource="lucide_rotate_ccw";break;case "forward": resource="lucide_rotate_cw";break;case "close": resource="lucide_x";break;case "chevron": resource="lucide_chevron_right";break;default:return null;}int id=c.getResources().getIdentifier(resource,"drawable",c.getPackageName());if(id==0)return null;android.graphics.drawable.Drawable d=c.getDrawable(id).mutate();d.setTint(color);return d;}
