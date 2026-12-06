@@ -129,8 +129,24 @@ public final class NativeSmoke extends Instrumentation {
         waitForWeb(activity,"document.body.classList.contains('reading-mode') && document.querySelector('#chapter-title')?.textContent === 'Navigation fixture chapter'","imported EPUB is open");
         waitFor(()->new ReadingState(c).webDocument()!=null,"saved local document is available to Home");
         saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-epub");
+        // Keep the real hardware-Back assertion; capture the actual reader state
+        // if Android or WebView consumes the event instead of closing the book.
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
-        waitForWeb(activity,"!document.body.classList.contains('reading-mode')","imported document returns to the reading tab");
+        try{
+            waitForWeb(activity,"!document.body.classList.contains('reading-mode')","imported document returns to the reading tab");
+        }catch(AssertionError error){
+            AtomicReference<String> state=new AtomicReference<>();
+            java.util.concurrent.CountDownLatch diagnostic=new java.util.concurrent.CountDownLatch(1);
+            runOnMainSync(()->{
+                android.webkit.WebView reader=visibleWebView(activity.getWindow().getDecorView());
+                if(reader==null){state.set("No visible WebView");diagnostic.countDown();return;}
+                reader.evaluateJavascript("JSON.stringify({path:location.pathname,reading:document.body.classList.contains('reading-mode'),focus:document.body.classList.contains('reader-focus'),active:document.activeElement?.id,panelHidden:document.getElementById('reader-panel')?.hidden,exitBusy:document.getElementById('reader-exit')?.getAttribute('aria-busy'),exitDisabled:document.getElementById('reader-exit')?.disabled,exitLabel:!!document.querySelector('#reader-exit .reader-exit-label')})",value->{state.set(value);diagnostic.countDown();});
+            });
+            diagnostic.await(3,java.util.concurrent.TimeUnit.SECONDS);
+            System.out.println("Reader Back diagnostic: "+state.get());
+            saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-reader-back-failure");
+            throw error;
+        }
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
         waitFor(()->hasSelectedTab(activity,"Accueil"),"system Back from the reading tab returns home");
         tapDescription(activity,"Reprendre Parcours local.epub");

@@ -19,3 +19,7 @@ Les principes de Refactoring UI guident le poids visuel des composants. Dans le 
 Dans les lecteurs PDF et EPUB, le document occupe la surface principale. La barre d’outils regroupe les commandes de navigation et les panneaux reprennent les réglages du format. Le contraste des icônes et l’indicateur de sélection rendent les commandes repérables dans chaque thème.
 
 Pour modifier un composant partagé, vérifier au moins un écran qui l’utilise dans chaque contexte concerné. `web-mobile.yml` capture les principaux écrans Android sur émulateur. `scripts/responsive_review.py` capture l’interface Web à plusieurs tailles et `scripts/desktop_audit.py` vérifie que Windows embarque les mêmes ressources locales.
+
+## Reprise et validation
+
+Le parcours Android import EPUB → Retour système → onglet Lecture est bloquant tant que le test natif ne réussit pas. Les tests Chromium distinguent désormais la commande Retour après import et pendant le rendu, ainsi que la fermeture des réglages par Échap avec restitution du focus. Le test Android conserve l’événement Retour réel et recueille, en cas d’échec, uniquement l’état de navigation et une capture du document de test synthétique. Aucun test n’est désactivé. Les tests physiques téléphone/tablette et la coordination avec le branding restent nécessaires avant diffusion.

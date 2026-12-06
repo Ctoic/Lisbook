@@ -171,7 +171,7 @@ jobs:
             adb install -r mobile/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w org.lisbook.mobile.test/org.lisbook.mobile.NativeSmoke | tee native-smoke.txt
             mkdir -p mobile-ui-review
-            for file in mobile-home.png mobile-settings.png mobile-library.png mobile-storage.png mobile-downloads.png mobile-discover.png mobile-audio-detail.png mobile-ebooks.png mobile-reading.png mobile-epub.png mobile-full-player.png mobile-audio-chapters.png mobile-now-playing.png; do adb exec-out run-as org.lisbook.mobile cat "cache/$file" > "mobile-ui-review/$file" || true; done
+            for file in mobile-home.png mobile-settings.png mobile-library.png mobile-storage.png mobile-downloads.png mobile-discover.png mobile-audio-detail.png mobile-ebooks.png mobile-reading.png mobile-epub.png mobile-reader-back-failure.png mobile-full-player.png mobile-audio-chapters.png mobile-now-playing.png; do adb exec-out run-as org.lisbook.mobile cat "cache/$file" > "mobile-ui-review/$file" || true; done
             python3 -c 'from pathlib import Path; [p.unlink() for p in Path("mobile-ui-review").glob("*.png") if not p.read_bytes().startswith(bytes([137,80,78,71]))]'
             grep -F 'PASS: classification, real WAV, pause/resume, background progress and persistence' native-smoke.txt || { adb logcat -d -t 500; exit 1; }
             adb shell run-as org.lisbook.mobile sh -c "'mkdir -p files; echo keep > files/upgrade-marker.txt'"

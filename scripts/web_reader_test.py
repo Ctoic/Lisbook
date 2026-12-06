@@ -347,11 +347,30 @@ try:
         assert tp.locator("#reader-settings").evaluate("(e)=>e.parentElement.classList.contains('reader-layout')")
         assert tp.locator("#reader-settings").evaluate("(e)=>getComputedStyle(e).position")=="sticky"
         assert tp.locator("#reader-settings").evaluate("(e)=>e.getBoundingClientRect().left>=document.querySelector('.reader-main').getBoundingClientRect().right-2")
-        tp.locator("#reader-settings-toggle").click()
+        # Refactoring UI keyboard contract: dismiss the open panel and return
+        # focus to its trigger, without leaving the reader or changing the section.
+        tp.locator("#reader-flow").focus()
+        tp.keyboard.press("Escape")
         expect(tp.locator("#reader-settings")).to_be_hidden()
+        expect(tp.locator("#reader-settings-toggle")).to_be_focused()
+        expect(tp.locator("#chapter-title")).to_have_text("Long section")
         tp.set_viewport_size({"width":800,"height":1100})
         expect(tp.locator("#chapter-text")).to_have_attribute("data-columns","1")
         expect(tp.locator("#chapter-title")).to_have_text("Long section")
+        # Exercise the finished local-import return contract in Android WebView
+        # user-agent mode, independently of the emulator's physical Back event.
+        imported=tablet.new_page()
+        imported.goto(base+"/reader.html")
+        imported.locator("#reader-keep").check()
+        imported.locator("#reader-file").set_input_files(root/"tablet.epub")
+        expect(imported.locator("#chapter-title")).to_have_text("Long section")
+        expect(imported.locator("#reader-status")).to_have_text("Livre prêt")
+        imported.locator("#reader-exit").click()
+        expect(imported.locator("#reader-panel")).to_be_hidden()
+        expect(imported.locator("#reader-title")).to_have_text("Lecture")
+        assert imported.locator("body").evaluate("(e)=>!e.classList.contains('reading-mode')")
+        expect(imported.locator("#reader-saved")).to_be_visible()
+        imported.close()
         # The visible Return command also handles Android Back while an EPUB renders.
         waiting=tablet.new_page()
         waiting.goto(base+"/reader.html")
