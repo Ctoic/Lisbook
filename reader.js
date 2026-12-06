@@ -33,14 +33,22 @@ document.addEventListener("DOMContentLoaded",async()=>{
   let count=0,index=0,pdf=null,pdfTask=null,epub=null,book=null,busy=false,videoUrl=null,docKey="",renderedIndex=-1,pending=null,searchToken=0,tocToken=0,pdfItems=[],pdfViewport=null,epubStyles=[],epubAnchors=[],epubArt=[],imageUrls=[];
   const video=el("reader-video"),videoPanel=el("reader-video-panel"),videoStatus=el("reader-video-status");
   const videoOptions=window.LisbookLibrary.videoOptions(video,videoPanel,videoStatus),videoSave=el("reader-save-video"),videoLibraryStatus=el("reader-video-library-status");
-  let videoFile=null;
+  let videoFile=null,videoId=null,resumeAt=0,lastProgress=0,restoringVideo=false;
+  function saveVideoProgress(force=false){
+    if(!videoId||restoringVideo||video.error||!Number.isFinite(video.duration)||video.duration<=0)return;
+    if(!force&&Date.now()-lastProgress<2500)return;lastProgress=Date.now();
+    try{window.LisbookLibrary.videos.progress(videoId,video.ended?0:video.currentTime,video.duration);}catch{videoLibraryStatus.textContent=tr("video.resume_error");}
+  }
+  for(const event of ["pause","seeked","ended"])video.addEventListener(event,()=>saveVideoProgress(true));
+  video.addEventListener("timeupdate",()=>saveVideoProgress());
   videoSave.addEventListener("click",async()=>{
     const chosen=videoFile;if(!chosen)return;videoSave.disabled=true;
-    try{await window.LisbookLibrary.videos.add(chosen);if(videoFile===chosen){videoSave.hidden=true;videoLibraryStatus.textContent=tr("video.saved");}}
+    try{const id=await window.LisbookLibrary.videos.add(chosen);if(videoFile===chosen){videoId=id;saveVideoProgress(true);videoSave.hidden=true;videoLibraryStatus.textContent=tr("video.saved");}}
     catch(error){if(videoFile===chosen)videoLibraryStatus.textContent=tr(["video.invalid","video.library_limit"].includes(error.message)?error.message:"video.save_error");}
     finally{videoSave.disabled=false;}
   });
   function closeVideo(){
+    saveVideoProgress(true);videoId=null;resumeAt=0;restoringVideo=false;lastProgress=0;
     videoOptions.reset();videoFile=null;videoSave.hidden=true;videoLibraryStatus.textContent="";
     const old=videoUrl;videoUrl=null;
     video.pause();video.removeAttribute("src");video.load();
@@ -51,7 +59,10 @@ document.addEventListener("DOMContentLoaded",async()=>{
     closeVideo();readerFile.value="";el("reader-title").textContent=hubTitle;status.textContent=hubStatus;
     chooseFile.focus();
   });
-  video.addEventListener("loadedmetadata",()=>{if(videoUrl)videoStatus.textContent=tr("web.storage.ready");});
+  video.addEventListener("loadedmetadata",()=>{if(!videoUrl)return;
+    if(resumeAt>0&&resumeAt<video.duration){video.currentTime=resumeAt;}
+    resumeAt=0;restoringVideo=false;videoStatus.textContent=tr("web.storage.ready");
+  });
   video.addEventListener("error",()=>{if(videoUrl)videoStatus.textContent=tr("web.storage.codec_error");});
   video.addEventListener("playing",()=>{if(videoUrl)videoStatus.textContent=tr("web.player.playing");});
   video.addEventListener("pause",()=>{if(videoUrl&&!video.error&&!video.ended)videoStatus.textContent=tr("web.player.paused");});
@@ -405,7 +416,9 @@ document.addEventListener("DOMContentLoaded",async()=>{
         count=epub.count;
       }else if(file.type.startsWith("video/")||/\.(mp4|mkv|webm|m4v)$/i.test(file.name)){
         if(!window.LisbookLibrary.validVideo(file))throw Error(tr("video.invalid"));
-        videoFile=file;
+        videoFile=file;videoId=typeof savedVideo==="string"?savedVideo:null;
+        const previous=videoId?window.LisbookLibrary.videos.progress(videoId):null;
+        resumeAt=previous?.position||0;restoringVideo=!!videoId;
         videoUrl=URL.createObjectURL(file);
         videoStatus.textContent=tr("common.loading");
         videoPanel.hidden=false;video.hidden=false;videoOptions.show();
@@ -500,7 +513,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
   const savedVideoId=params.get("video");
   if(!android&&savedVideoId&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(savedVideoId))try{
     const saved=await window.LisbookLibrary.videos.get(savedVideoId);
-    if(saved?.file)await openFile(saved.file,false,false,true);
+    if(saved?.file)await openFile(saved.file,false,false,savedVideoId);
     else status.textContent=tr("web.reader.local_missing");
   }catch{status.textContent=tr("web.reader.reopen_failed");}
   if(hasSavedCopy&&!savedVideoId)try{
