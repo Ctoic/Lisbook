@@ -83,13 +83,13 @@ jobs:
           if grep -E 'android.permission.(MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' permissions.txt; then exit 1; fi
           python3 -c 'import zipfile; z=zipfile.ZipFile("mobile/app/build/outputs/apk/debug/app-debug.apk"); assert "assets/web/vendor/pdf.mjs" in z.namelist() and "assets/web/index.html" in z.namelist()'
           OUT=mobile/app/build/outputs/apk/debug
-          NAME="Lisbook-1.0.0-rc.39-${GITHUB_SHA:0:7}.apk"
+          NAME="Lisbook-1.0.0-rc.40-${GITHUB_SHA:0:7}.apk"
           mv "$APK" "$OUT/$NAME"
           (cd "$OUT" && sha256sum "$NAME" > SHA256SUMS.txt)
-          printf "Version: 1.0.0-rc.39\nCommit: %s\nRun: %s\nArtifact prepared (UTC): %s\n" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$(date -u +%FT%TZ)" > "$OUT/BUILD-INFO.txt"
+          printf "Version: 1.0.0-rc.40\nCommit: %s\nRun: %s\nArtifact prepared (UTC): %s\n" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$(date -u +%FT%TZ)" > "$OUT/BUILD-INFO.txt"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: lisbook-android-rc39-${{ github.run_id }}
+          name: lisbook-android-rc40-${{ github.run_id }}
           path: mobile/app/build/outputs/apk/debug/
           if-no-files-found: error
           retention-days: 14
@@ -163,15 +163,20 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          target: google_apis
+          # Full AOSP image: avoids NexusLauncher/Google services ANRs stealing focus.
+          target: default
           profile: pixel_6
           disable-animations: true
           script: |
+            set -e
+            adb shell input keyevent KEYCODE_WAKEUP
+            adb shell wm dismiss-keyguard
+            adb shell dumpsys webviewupdate
             adb install -r mobile/app/build/outputs/apk/debug/app-debug.apk
             adb install -r mobile/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w org.lisbook.mobile.test/org.lisbook.mobile.NativeSmoke | tee native-smoke.txt
             mkdir -p mobile-ui-review
-            for file in mobile-home.png mobile-settings.png mobile-library.png mobile-discover.png mobile-audio-detail.png mobile-reading.png mobile-epub.png mobile-full-player.png mobile-audio-chapters.png mobile-now-playing.png; do adb exec-out run-as org.lisbook.mobile cat "cache/$file" > "mobile-ui-review/$file" || true; done
+            for file in mobile-home.png mobile-settings.png mobile-library.png mobile-storage.png mobile-downloads.png mobile-discover.png mobile-audio-detail.png mobile-ebooks.png mobile-reading.png mobile-epub.png mobile-reader-back-failure.png mobile-full-player.png mobile-audio-chapters.png mobile-now-playing.png; do adb exec-out run-as org.lisbook.mobile cat "cache/$file" > "mobile-ui-review/$file" || true; done
             python3 -c 'from pathlib import Path; [p.unlink() for p in Path("mobile-ui-review").glob("*.png") if not p.read_bytes().startswith(bytes([137,80,78,71]))]'
             grep -F 'PASS: classification, real WAV, pause/resume, background progress and persistence' native-smoke.txt || { adb logcat -d -t 500; exit 1; }
             adb shell run-as org.lisbook.mobile sh -c "'mkdir -p files; echo keep > files/upgrade-marker.txt'"
@@ -187,7 +192,7 @@ jobs:
             grep -F 'INSTALL_FAILED_VERSION_DOWNGRADE' downgrade-install.txt
             adb shell run-as org.lisbook.mobile cat files/upgrade-marker.txt | grep -Fx keep
             adb shell run-as org.lisbook.mobile rm files/upgrade-marker.txt
-            python3 -c 'from pathlib import Path; assert len(list(Path("mobile-ui-review").glob("*.png"))) == 10'
+            python3 -c 'from pathlib import Path; assert len(list(Path("mobile-ui-review").glob("*.png"))) == 13'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() && hashFiles('mobile-ui-review/*.png') != '' }}
         with:

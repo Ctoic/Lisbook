@@ -1,0 +1,43 @@
+# Système de design Lisbook
+
+Lisbook compose ses écrans avec Atomic Design. Les interfaces Android, Web et Windows utilisent le même fond sombre, le même accent vert et des espacements construits autour d’une unité de 4 dp ou 4 px. Les commandes principales ont une cible de 48 dp ou 48 px. Les lecteurs conservent leurs réglages de thème.
+
+| Niveau | Composants | Implémentation |
+| --- | --- | --- |
+| Atomes | Icônes, boutons, champs, titres et séparateurs | `MobileUi` sur Android et les classes `.ui-button`, `.ui-icon-button`, `.ui-field`, `.ui-section-title` dans `phase1.css` |
+| Molécules | Ligne d’action, onglet, couverture avec son titre, état vide | `MobileUi.actionRow`, `MobileUi.emptyState`, `EditorialUi` et `.ui-row`, `.ui-actions`, `.ui-empty` |
+| Organismes | Navigation, mini-lecteur, panneau de recherche et barre d’outils du lecteur | `MobileUi.nav`, `MobileUi.MiniPlayer`, `.ui-navigation`, `.ui-panel` et `reader-atomic.css` |
+| Gabarits | En-tête et contenu adaptatif, fiche livre et lecture | `MobileUi.mountPage`, `MobileUi.content` et les grilles des pages Web partagées avec Windows |
+| Pages | Accueil, bibliothèque, catalogues, lecture, téléchargements, dossiers et réglages | Les écrans assemblent les composants avec le contenu et les actions du parcours. |
+
+Une action principale utilise l’accent vert. Une action d’icône possède un libellé accessible et un retour visuel au clic ou au focus. Le texte et l’état sélectionné restent explicites dans les onglets. Les formulaires, les erreurs et les commandes de lecture s’adaptent aux fenêtres étroites et aux grands caractères.
+
+## Hiérarchie des lecteurs
+
+Les principes de Refactoring UI guident le poids visuel des composants. Dans le lecteur audio, le bouton circulaire Lecture/Pause est le point de repère. Les sauts de 15 et 30 secondes l’entourent. Le titre, la progression et les temps restent lisibles ensemble. Les commandes de chapitre, la vitesse et la minuterie forment des groupes distincts.
+
+Dans les lecteurs PDF et EPUB, le document occupe la surface principale. La barre d’outils regroupe les commandes de navigation et les panneaux reprennent les réglages du format. Le contraste des icônes et l’indicateur de sélection rendent les commandes repérables dans chaque thème.
+
+Pour modifier un composant partagé, vérifier au moins un écran qui l’utilise dans chaque contexte concerné. `web-mobile.yml` capture les principaux écrans Android sur émulateur. `scripts/responsive_review.py` capture l’interface Web à plusieurs tailles et `scripts/desktop_audit.py` vérifie que Windows embarque les mêmes ressources locales.
+
+## Reprise et validation
+
+Le parcours Android import EPUB → Retour système → onglet Lecture est bloquant tant que le test natif ne réussit pas. Les tests Chromium distinguent désormais la commande Retour après import et pendant le rendu, ainsi que la fermeture des réglages par Échap avec restitution du focus. Le test Android conserve l’événement Retour réel et recueille, en cas d’échec, uniquement l’état de navigation et une capture du document de test synthétique. Aucun test n’est désactivé. Les tests physiques téléphone/tablette et la coordination avec le branding restent nécessaires avant diffusion.
+
+La stabilisation enregistre explicitement le callback Retour Android 13+ sur `MainActivity`, tout en conservant le chemin historique sur les appareils antérieurs. Le test natif attend le focus de la fenêtre et remonte l’état du lecteur dans le résultat d’instrumentation en cas d’échec. Le retour de la liste des chapitres vérifie maintenant la visibilité réelle de la commande puis la restauration des commandes du lecteur. Cette correction reste à valider par la CI Android 15 ; aucune assertion n’a été supprimée.
+
+## En-têtes persistants
+
+Les écrans natifs utilisent `MobileUi.pinHeader` hors du conteneur défilant. En Web/Windows, le header de navigation est sticky sous 600 px ; à partir de 600 px, le titre de page et le rail restent en place. Le hub Lecture natif fixe son propre titre, sans dupliquer le header Web. Les lecteurs actifs gardent leur barre d'outils et leur mode concentration. Le détail catalogue à deux panneaux conserve son défilement interne. La suite responsive vérifie le déplacement réel du contenu et la position du header à dix tailles, en plus des contrôles de débordement et de contraste.
+
+## Menus et dialogues
+
+Les menus contextuels de la bibliothèque conservent la sémantique native de disclosure, se ferment lors d'une action, d'un clic extérieur ou d'Échap et restituent le focus au déclencheur au clavier. Les dialogues partagent les atomes de boutons/champs et privilégient Annuler pour les confirmations ; les suppressions identifiées utilisent un traitement d'alerte explicite. Android borne le corps défilant des dialogues et empile les actions aux petites largeurs ou avec les grandes polices. Les sélecteurs de fichiers et autorisations du système restent natifs. Les tests Chromium vérifient fermeture, restitution du focus et réouverture du menu avant modification d'une collection.
+
+## Adaptation portrait / paysage
+
+La tablette Web en portrait (600–1100 px) adopte la navigation inférieure et une composition verticale ; la rotation vers le paysage restitue le rail et les panneaux, sans recharger la page. Le hub Lecture et le lecteur audio conservent une largeur de lecture bornée en portrait. Android conserve son seuil natif (720 dp, hauteur minimale 400 dp, largeur supérieure à la hauteur) ; l'accueil garde sa position de défilement lorsque sa vue est recomposée, dans la limite du nouveau contenu. Le raccourci Bibliothèque web reste disponible en paysage. La validation responsive inclut des fenêtres portrait supplémentaires et un cycle de redimensionnement du lecteur audio sans rechargement. Les tests sur appareils physiques restent nécessaires.
+
+## Identité de marque
+
+Le casque et ses cinq barres sonores proviennent du master `branding/headphones-v1/lisbook-symbol.svg`. Le symbole est partagé par le header Web/Windows, le VectorDrawable natif, les icônes Android (dont la variante monochrome), les PNG PWA et l'ICO Windows multisize. Le splash natif Android 12+ anime les barres ; Android 8–11 dispose d'un lancement statique. La page d'accueil Web/Windows anime le même symbole une seule fois par session, sans intercepter les clics ni retarder la disponibilité des fonctions, et respecte la préférence de réduction des animations. L'asset est inclus dans le cache hors ligne et le manifeste de fichiers desktop. Les builds, le lancement à froid et les masques sur appareils physiques restent à valider.

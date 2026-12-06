@@ -118,6 +118,7 @@ public final class NativeSmoke extends Instrumentation {
         return null;
     }
     private void reviewReadingHub(Context c,Activity activity)throws Exception{
+        waitForReaderWindow(c,activity,"reader host receives window focus before opening EPUB");
         tapDescription(activity,"Lecture");
         waitForWeb(activity,"location.pathname === '/reader.html' && document.documentElement.classList.contains('android-shell') && !!document.querySelector('#reader-open-file') && document.documentElement.scrollWidth <= innerWidth + 1","Reading hub at the Android viewport");
         saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-reading");
@@ -129,8 +130,26 @@ public final class NativeSmoke extends Instrumentation {
         waitForWeb(activity,"document.body.classList.contains('reading-mode') && document.querySelector('#chapter-title')?.textContent === 'Navigation fixture chapter'","imported EPUB is open");
         waitFor(()->new ReadingState(c).webDocument()!=null,"saved local document is available to Home");
         saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-epub");
+        waitForReaderWindow(c,activity,"reader window receives system Back");
+        // Keep the real hardware-Back assertion; capture the actual reader state
+        // if Android or WebView consumes the event instead of closing the book.
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
-        waitForWeb(activity,"!document.body.classList.contains('reading-mode')","imported document returns to the reading tab");
+        try{
+            waitForWeb(activity,"!document.body.classList.contains('reading-mode')","imported document returns to the reading tab");
+        }catch(AssertionError error){
+            AtomicReference<String> state=new AtomicReference<>();
+            java.util.concurrent.CountDownLatch diagnostic=new java.util.concurrent.CountDownLatch(1);
+            runOnMainSync(()->{
+                android.webkit.WebView reader=visibleWebView(activity.getWindow().getDecorView());
+                if(reader==null){state.set("No visible WebView");diagnostic.countDown();return;}
+                reader.evaluateJavascript("JSON.stringify({path:location.pathname,reading:document.body.classList.contains('reading-mode'),focus:document.body.classList.contains('reader-focus'),active:document.activeElement?.id,panelHidden:document.getElementById('reader-panel')?.hidden,exitBusy:document.getElementById('reader-exit')?.getAttribute('aria-busy'),exitDisabled:document.getElementById('reader-exit')?.disabled,exitLabel:!!document.querySelector('#reader-exit .reader-exit-label')})",value->{state.set(value);diagnostic.countDown();});
+            });
+            diagnostic.await(3,java.util.concurrent.TimeUnit.SECONDS);
+            String diagnosticState=String.valueOf(state.get());
+            AssertionError failure=new AssertionError(error.getMessage()+"; Reader Back diagnostic: "+diagnosticState+"; activity focus="+hasWindowFocus(activity),error);
+            try{saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-reader-back-failure");}catch(Exception captureError){failure.addSuppressed(captureError);}
+            throw failure;
+        }
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
         waitFor(()->hasSelectedTab(activity,"Accueil"),"system Back from the reading tab returns home");
         tapDescription(activity,"Reprendre Parcours local.epub");
@@ -204,9 +223,42 @@ public final class NativeSmoke extends Instrumentation {
         require(storage!=null&&storage!=library,"storage is a separate screen");
         waitFor(()->hasText(storage,"Dossiers de la bibliothèque"),"storage screen title");
         visibleText(storage,"Lier un dossier");
+        waitForIdleSync();
+        capture(storage,storage,"mobile-storage");
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
         waitFor(()->hasWindowFocus(library),"system Back restores the same library activity");
         runOnMainSync(()->require(shelf.getScrollY()==position.get(),"back preserves library scroll position"));
+    }
+    private void waitForReaderWindow(Context c,Activity activity,String label)throws Exception{
+        try{
+            waitFor(()->hasWindowFocus(activity),label);
+        }catch(AssertionError failure){
+            try{saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-reader-back-failure");}
+            catch(Exception captureError){failure.addSuppressed(captureError);}
+            try{
+                AtomicReference<String> state=new AtomicReference<>();
+                runOnMainSync(()->state.set("finishing="+activity.isFinishing()+", destroyed="+activity.isDestroyed()
+                    +", decorShown="+activity.getWindow().getDecorView().isShown()
+                    +", flags="+activity.getWindow().getAttributes().flags
+                    +", windowFocus="+activity.hasWindowFocus()));
+                StringBuilder diagnostic=new StringBuilder(state.get());
+                try(android.os.ParcelFileDescriptor.AutoCloseInputStream in=
+                        new android.os.ParcelFileDescriptor.AutoCloseInputStream(getUiAutomation().executeShellCommand("dumpsys window"));
+                    BufferedReader reader=new BufferedReader(new InputStreamReader(in,java.nio.charset.StandardCharsets.UTF_8))){
+                    String line;
+                    while((line=reader.readLine())!=null){
+                        if(line.contains("mCurrentFocus")||line.contains("mFocusedApp")||line.contains("mTopFocusedDisplayId")
+                            ||line.contains("mObscuringWindow")||line.contains("mShowingLockscreen")||line.contains("mKeyguardShowing")){
+                            if(diagnostic.length()<4096)diagnostic.append("\n").append(line.trim());
+                        }
+                    }
+                }
+                throw new AssertionError(failure.getMessage()+"; "+diagnostic,failure);
+            }catch(IOException|RuntimeException diagnosticError){
+                failure.addSuppressed(diagnosticError);
+                throw failure;
+            }
+        }
     }
     private boolean hasWindowFocus(Activity activity){
         java.util.concurrent.atomic.AtomicBoolean focused=new java.util.concurrent.atomic.AtomicBoolean();
@@ -270,6 +322,8 @@ public final class NativeSmoke extends Instrumentation {
             }));
             tapText(catalogue,"Rechercher");
             waitFor(()->hasText(catalogue,"1 livre · page 1"),"initial ebook catalogue results");
+            waitForIdleSync();
+            capture(context,catalogue,"mobile-ebooks");
             tapText(catalogue,"Suivant");
             waitFor(()->hasText(catalogue,"Les résultats précédents restent affichés."),"ebook catalogue interruption");
             visibleText(catalogue,"Document du premier résultat");
@@ -286,6 +340,8 @@ public final class NativeSmoke extends Instrumentation {
         ActivityMonitor monitor=addMonitor(LibraryActivity.class.getName(),null,false);
         try{
             waitFor(()->hasText(downloads,"Chapitres hors ligne : Fixture book 124"),"downloaded books are listed");
+            waitForIdleSync();
+            capture(context,downloads,"mobile-downloads");
             tapDescription(downloads,"Chapitres hors ligne : Fixture book 124");
             selectedBook=waitForMonitorWithTimeout(monitor,8000);
             require(selectedBook!=null,"the selected downloaded book opens");
@@ -599,8 +655,10 @@ public final class NativeSmoke extends Instrumentation {
             waitFor(()->hasText(queueScreen,"Afficher les chapitres"),"chapter control");
             tapDescription(queueScreen,"Afficher les chapitres");
             waitFor(()->hasText(queueScreen,"En cours : Chapter one"),"current chapter identified in the list");
+            waitFor(()->{AtomicReference<android.view.View> action=new AtomicReference<>();runOnMainSync(()->action.set(describedAction(queueScreen,"Retour au lecteur")));return action.get()!=null;},"visible chapter return action");
             capture(c,queueScreen,"mobile-audio-chapters");
             tapDescription(queueScreen,"Retour au lecteur");
+            waitFor(()->{AtomicReference<android.view.View> action=new AtomicReference<>();runOnMainSync(()->action.set(describedAction(queueScreen,"Afficher les chapitres")));return action.get()!=null;},"chapter return restores player controls");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.CHAPTER).putExtra("book_id","123").putExtra("chapter_number","2")));
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"2".equals(latest.get().getStringExtra("chapter_number")),"manual chapter two");
             // Use a short first chapter to exercise completion after manual navigation.

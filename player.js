@@ -2,10 +2,13 @@
 document.addEventListener("DOMContentLoaded", () => {
   const byId = id => document.getElementById(id);
   const files = byId("files"), tracks = byId("tracks"), audio = byId("audio"), speed = byId("speed"), previous = byId("previous"), next = byId("next"), status = byId("player-status");
-  const rewind = byId("rewind"), forward = byId("forward"), time = byId("playback-time"), state = byId("playback-state");
+  const rewind = byId("rewind"), forward = byId("forward"), elapsed = byId("player-elapsed"), duration = byId("player-duration"), state = byId("playback-state");
   const up = byId("queue-up"), down = byId("queue-down"), remove = byId("queue-remove"), clear = byId("queue-clear"), count = byId("queue-count"), notice = byId("resume-status"), remember = byId("remember-position"), forget = byId("forget-progress");
   const storageKey = "lisbook.audio.progress.v1", allowedSpeeds = [0.75, 1, 1.25, 1.5, 2];
-  const toggle=byId("player-toggle"),visualQueue=byId("premium-queue");let playlist = [], index = -1, url = null, generation = 0, restorePending = false, lastWrite = 0;
+  const toggle=byId("player-toggle"),visualQueue=byId("premium-queue"),chooseFiles=byId("choose-player-files"),controls=byId("player-controls");
+  const bookTitle=byId("now-playing"),cover=byId("player-cover"),coverPlaceholder=cover.firstElementChild;
+  let playlist = [], renderedFiles = [], index = -1, url = null, generation = 0, restorePending = false, lastWrite = 0;
+  chooseFiles.addEventListener("click",()=>files.click());
   let storageAvailable = true;
   let metadataController = null, deadline = 0, timer = null;
   const sleepMinutes = byId("sleep-minutes"), sleepStart = byId("sleep-start"), sleepCancel = byId("sleep-cancel"), sleepStatus = byId("sleep-status"), countdown = byId("sleep-countdown"), mediaToggle = byId("media-controls");
@@ -92,24 +95,55 @@ document.addEventListener("DOMContentLoaded", () => {
     const h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, s = String(n % 60).padStart(2,"0");
     return h ? h + ":" + String(m).padStart(2,"0") + ":" + s : m + ":" + s;
   }
-  const progressSlider=byId("player-seek");progressSlider.addEventListener("input",()=>{if(Number.isFinite(audio.duration)&&audio.duration>0)audio.currentTime=Number(progressSlider.value)/1000*audio.duration;});
+  const progressSlider=byId("player-seek");
+  progressSlider.addEventListener("input",()=>{
+    if(Number.isFinite(audio.duration)&&audio.duration>0)audio.currentTime=Number(progressSlider.value)/1000*audio.duration;
+    refreshTime();
+  });
   function refreshTime() {
     const available = !!url && Number.isFinite(audio.duration) && audio.duration > 0 && !audio.error;
-    rewind.disabled = forward.disabled = !available;progressSlider.disabled=!available;if(!progressSlider.matches(":active"))progressSlider.value=available?String(Math.round(1000*audio.currentTime/audio.duration)):"0";
-    time.textContent = formatTime(available ? audio.currentTime : 0) + " / " + formatTime(available ? audio.duration : 0);
+    rewind.disabled = forward.disabled = progressSlider.disabled = !available;
+    if(!progressSlider.matches(":active"))progressSlider.value=available?String(Math.round(1000*audio.currentTime/audio.duration)):"0";
+    progressSlider.style.setProperty("--seek-fill",Number(progressSlider.value)/10+"%");
+    const positionText=formatTime(available?audio.currentTime:0),durationText=formatTime(available?audio.duration:0);
+    if(elapsed.textContent!==positionText)elapsed.textContent=positionText;
+    if(duration.textContent!==durationText)duration.textContent=durationText;
+    const description=positionText+" sur "+durationText;
+    if(progressSlider.getAttribute("aria-valuetext")!==description)progressSlider.setAttribute("aria-valuetext",description);
   }
   function seekBy(delta) {
     if (!url || audio.error || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
     audio.currentTime = Math.max(0, Math.min(audio.duration, audio.currentTime + delta)); refreshTime();
   }
-  function setState(value) { if (state.textContent !== value) state.textContent = value;toggle.disabled=!url||!!audio.error;if(toggle.dataset.icon!==(audio.paused?"play":"pause"))window.LisbookIcons.set(toggle,audio.paused?"play":"pause",audio.paused?"Écouter":"Pause"); }
+  function setState(value) {
+    if(state.textContent!==value)state.textContent=value;
+    controls.hidden=!url;
+    chooseFiles.hidden=!!url;
+    toggle.disabled=!url||!!audio.error;
+    if(toggle.dataset.icon!==(audio.paused?"play":"pause"))window.LisbookIcons.set(toggle,audio.paused?"play":"pause",audio.paused?"Écouter":"Pause");
+  }
   toggle.addEventListener("click",()=>{if(audio.paused)playCurrent();else audio.pause();});
   function refreshQueue() {
-    tracks.replaceChildren();
-    playlist.forEach((f,i) => {
-      const option = document.createElement("option"); option.value = String(i); option.textContent = (i + 1) + ". " + f.name; tracks.append(option);
-    });
-    tracks.disabled = !playlist.length; tracks.value = String(index);visualQueue.replaceChildren();playlist.forEach((f,i)=>{const li=document.createElement("li"),b=document.createElement("button");b.type="button";b.className="queue-track";b.textContent=(i+1)+". "+f.name;b.setAttribute("aria-current",i===index?"true":"false");b.addEventListener("click",()=>select(i,!audio.paused));li.append(b);visualQueue.append(li);});
+    if(renderedFiles.length!==playlist.length||renderedFiles.some((file,i)=>file!==playlist[i])){
+      tracks.replaceChildren();
+      visualQueue.replaceChildren();
+      playlist.forEach((file,i)=>{
+        const title=(i+1)+". "+file.name;
+        tracks.append(new Option(title,String(i)));
+        const row=document.createElement("li"), button=document.createElement("button");
+        button.type="button";
+        button.className="queue-track ui-button";
+        button.textContent=title;
+        button.addEventListener("click",()=>select(i,!audio.paused));
+        row.append(button);
+        visualQueue.append(row);
+      });
+      renderedFiles=playlist.slice();
+    }
+    tracks.disabled=!playlist.length;
+    tracks.value=String(index);
+    Array.from(visualQueue.children).forEach((row,i)=>row.firstElementChild.setAttribute("aria-current",String(i===index)));
+    byId("player-chapter-position").textContent=index<0?"":"Chapitre "+(index+1)+" / "+playlist.length;
     previous.disabled = up.disabled = index <= 0;
     next.disabled = down.disabled = index < 0 || index >= playlist.length - 1;
     remove.disabled = index < 0; clear.disabled = !playlist.length;
@@ -131,7 +165,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const file = playlist[i], entry = remember.checked ? saved(file) : null;
     const selectedGeneration = generation;
     restorePending = true; url = URL.createObjectURL(file); audio.src = url;
-    setState("Chargement"); audio.playbackRate = Number(speed.value); status.textContent = file.name;byId("player-chapter-position").textContent="Chapitre "+(i+1)+" / "+playlist.length;
+    setState("Chargement"); audio.playbackRate = Number(speed.value); status.textContent = file.name;
     notice.textContent = storageAvailable ? "" : "Stockage du navigateur indisponible. La lecture reste possible.";
     if (entry && entry.position > 0) notice.textContent = "Position enregistrée trouvée.";
     // Metadata handler restores only the currently selected file.
@@ -152,14 +186,20 @@ document.addEventListener("DOMContentLoaded", () => {
     status.textContent = message; if (storageAvailable) notice.textContent = "";
   }
   files.addEventListener("change", () => {
+    const fromPlayPanel=document.activeElement===chooseFiles;
     const selected = [...files.files], unique = new Set();
     const valid = selected.filter(f => {
       if (!f.type.startsWith("audio/") && !/\.(mp3|m4a|m4b|ogg|wav|flac|aac|opus)$/i.test(f.name)) return false;
       const key = identity(f); if (unique.has(key)) return false; unique.add(key); return true;
     });
+    bookTitle.textContent="Audio local";
+    bookTitle.removeAttribute("data-book-title");
+    cover.replaceChildren(coverPlaceholder);
+    byId("library-open-status").textContent="";
     savePosition(true); release(); playlist = valid; index = -1; refreshQueue();
     if (!valid.length) { status.textContent = "Aucun audio compatible sélectionné."; if (storageAvailable) notice.textContent = ""; return; }
     select(0);
+    if(fromPlayPanel)toggle.focus({preventScroll:true});
     if (selected.length !== valid.length) notice.textContent = "Les fichiers non compatibles ou en double ont été ignorés.";
   });
   function move(delta) {
@@ -214,7 +254,15 @@ document.addEventListener("DOMContentLoaded", () => {
       if(!playlist.length){libraryStatus.textContent="Aucun chapitre lisible dans ce livre.";return;}
       let start=0,latest=-1;const requested=Number(new URLSearchParams(location.search).get("chapter"));
       if(remember.checked) playlist.forEach((file,i)=>{const e=saved(file);if(e&&e.updated>latest){latest=e.updated;start=i;}});
-      if(requested>0&&Array.isArray(book.chapterNumbers)){const chapterIndex=book.chapterNumbers.indexOf(requested);if(chapterIndex>=0){const wanted=book.files[chapterIndex],found=playlist.indexOf(wanted);if(found>=0)start=found;}}byId("now-playing").textContent=book.title;window.LisbookLibrary.localCover(byId("player-cover"),book);libraryStatus.textContent="Ouvert depuis ma bibliothèque : "+book.title; select(start);
+      if(requested>0&&Array.isArray(book.chapterNumbers)){const chapterIndex=book.chapterNumbers.indexOf(requested);if(chapterIndex>=0){const wanted=book.files[chapterIndex],found=playlist.indexOf(wanted);if(found>=0)start=found;}}
+      bookTitle.textContent=book.title;
+      bookTitle.setAttribute("data-book-title","");
+      const bookArtwork=document.createElement("div");
+      bookArtwork.className="player-cover-media";
+      cover.append(bookArtwork);
+      window.LisbookLibrary.localCover(bookArtwork,book);
+      libraryStatus.textContent="Ouvert depuis ma bibliothèque : "+book.title;
+      select(start);
     }).catch(()=>{libraryStatus.textContent="Impossible d’ouvrir le livre. La lecture temporaire reste disponible.";});
   }
 });

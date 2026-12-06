@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputFilter;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -24,7 +25,7 @@ public final class EbookActivity extends Activity {
     private MobileUi.AuxiliaryAudio auxiliaryAudio;
     private EditorialUi editorial;
     private ScrollView scroll;
-    private LinearLayout results;
+    private LinearLayout results,pager;
     private EditText search;
     private MobileUi.Choice source,language;
     private TextView status;
@@ -58,10 +59,7 @@ public final class EbookActivity extends Activity {
         offlineFixture=getIntent().getBooleanExtra("ui_test_no_network",false);
         if(!offlineFixture)searchLoader=EbookCatalog::search;
 
-        LinearLayout shell=ui.column();
-        shell.setBackgroundColor(MobileUi.BG);
-        ui.mountShell(this,shell);
-        ui.systemInsets(shell);
+        LinearLayout shell=ui.mountPage(this);
         scroll=new ScrollView(this);
         shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         auxiliaryAudio=ui.new AuxiliaryAudio(shell);
@@ -73,46 +71,66 @@ public final class EbookActivity extends Activity {
         }));
 
         LinearLayout body=ui.column();
-        ui.pad(body,16,14,16,24);
+        ui.contentInsets(body,12,24);
         ui.content(scroll,body);
         LinearLayout header=ui.screenHeader("PDF et EPUB");
         LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(-2,-2);
         backParams.setMarginEnd(ui.dp(8));
-        header.addView(ui.backAction("Retour à l’écran précédent",this::finish),0,backParams);
+        header.addView(ui.plainBackAction("Retour à l’écran précédent",this::finish),0,backParams);
         ui.pinHeader(scroll,header);
 
+        boolean wide=ui.rail()&&ui.contentWidth()>=600
+            &&getResources().getConfiguration().fontScale<=1.35f;
+        LinearLayout searchPanel=ui.panel();
+        ui.pad(searchPanel,MobileUi.SPACE_3,MobileUi.SPACE_3,MobileUi.SPACE_3,MobileUi.SPACE_3);
         source=ui.new Choice("Catalogue",new String[]{"Project Gutenberg · EPUB","Internet Archive · PDF / EPUB"});
-        ui.add(body,source,0);
         language=ui.new Choice("Langue",new String[]{"Toutes les langues","Anglais","Français"});
-        ui.add(body,language,8);
+        if(wide){
+            LinearLayout filters=ui.row();
+            ui.weight(filters,source,0);
+            ui.weight(filters,language,8);
+            ui.add(searchPanel,filters,0);
+        }else{
+            ui.add(searchPanel,source,0);
+            ui.add(searchPanel,language,8);
+        }
         search=new EditText(this);
         search.setSingleLine(true);
         search.setFilters(new InputFilter[]{new InputFilter.LengthFilter(100)});
         search.setHint("Titre ou auteur");
-        search.setBackground(ui.shape(MobileUi.ELEVATED,14,MobileUi.LINE));
-        search.setMinimumHeight(ui.dp(48));
-        ui.pad(search,12,10,12,10);
-        search.setTextColor(MobileUi.INK);
-        search.setHintTextColor(MobileUi.MUTED);
+        ui.styleInput(search);
         search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         search.setOnEditorActionListener((v,action,event)->{
             if(action!=EditorInfo.IME_ACTION_SEARCH)return false;
             submitSearch();
             return true;
         });
-        ui.add(body,search,8);
-        go=ui.button("Rechercher",true,this::submitSearch);
-        ui.boundedAction(body,go,8);
+        go=wide?ui.iconLabelButton("Rechercher",R.drawable.lucide_search,true,this::submitSearch)
+            :ui.button("Rechercher",true,this::submitSearch);
+        if(wide){
+            LinearLayout searchActions=ui.row();
+            ui.weight(searchActions,search,0);
+            LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(-2,-2);
+            actionParams.setMarginStart(ui.dp(8));
+            searchActions.addView(go,actionParams);
+            ui.add(searchPanel,searchActions,8);
+        }else{
+            ui.add(searchPanel,search,8);
+            ui.add(searchPanel,go,8);
+        }
+        ui.add(body,searchPanel,0);
 
-        status=ui.text("Choisissez un catalogue. Vérifiez les droits dans votre pays.",13,MobileUi.MUTED,false);
-        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        ui.add(body,status,12);
+        LinearLayout feedback=ui.row();
+        status=ui.statusText("Choisissez un catalogue. Vérifiez les droits dans votre pays.");
+        feedback.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         progress=new ProgressBar(this);
         progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(MobileUi.ACCENT));
         progress.setVisibility(View.GONE);
-        LinearLayout.LayoutParams progressParams=new LinearLayout.LayoutParams(ui.dp(32),ui.dp(32));
-        progressParams.gravity=Gravity.CENTER_HORIZONTAL;
-        body.addView(progress,progressParams);
+        progress.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams progressParams=new LinearLayout.LayoutParams(ui.dp(22),ui.dp(22));
+        progressParams.setMarginStart(ui.dp(8));
+        feedback.addView(progress,progressParams);
+        ui.add(body,feedback,12);
         retry=ui.button("Réessayer",false,()->{
             if(failedSearch!=null)load(failedSearch);
         });
@@ -121,7 +139,7 @@ public final class EbookActivity extends Activity {
 
         results=ui.column();
         ui.add(body,results,8);
-        LinearLayout pager=ui.row();
+        pager=ui.row();
         previous=ui.button("Précédent",false,()->move(-1));
         next=ui.button("Suivant",false,()->move(1));
         ui.weight(pager,previous,0);
@@ -159,6 +177,7 @@ public final class EbookActivity extends Activity {
         language.setEnabled(!busy);
         search.setEnabled(!busy);
         progress.setVisibility(busy?View.VISIBLE:View.GONE);
+        pager.setVisibility(displayed==null?View.GONE:View.VISIBLE);
         previous.setEnabled(!busy&&displayed!=null&&displayed.page>1);
         next.setEnabled(!busy&&hasNext);
         retry.setVisibility(!busy&&failedSearch!=null?View.VISIBLE:View.GONE);
@@ -203,9 +222,17 @@ public final class EbookActivity extends Activity {
 
     private void renderPage(boolean archive,List<EbookCatalog.Entry> list){
         results.removeAllViews();
+        if(list.isEmpty()){
+            ui.add(results,ui.emptyState("book","Élargir la recherche",
+                hasNext?"Vérifiez la page suivante ou modifiez votre recherche."
+                    :"Essayez un autre titre, un auteur ou un autre catalogue."),0);
+            return;
+        }
+        ui.add(results,ui.sectionTitle("Résultats du catalogue"),4);
         int width=ui.contentWidth();
         int columns=width>=840?5:width>=600?4:width>=450?3:2;
-        int cardWidth=ui.dp((width-32-(columns-1)*10)/columns);
+        int side=ui.rail()?MobileUi.SPACE_5:MobileUi.SPACE_4;
+        int coverWidth=(width-2*side-(columns-1)*10)/columns-16;
         LinearLayout row=null;
         int count=0;
         for(EbookCatalog.Entry entry:list){
@@ -214,18 +241,19 @@ public final class EbookActivity extends Activity {
                 row.setGravity(Gravity.TOP);
                 ui.add(results,row,10);
             }
-            LinearLayout card=ui.column();
-            ui.pad(card,0,0,0,8);
+            LinearLayout card=ui.panel();
+            ui.pad(card,8,8,8,10);
             View cover=archive?editorial.documentCover(entry.title,"epub",entry.id,"",!offlineFixture)
                 :editorial.cover(entry.title,"epub","","",false);
-            card.addView(cover,new LinearLayout.LayoutParams(-1,Math.max(ui.dp(120),cardWidth*3/2)));
-            LinearLayout labels=ui.column();
-            ui.pad(labels,0,8,0,0);
-            TextView title=ui.heading(entry.title,16);
-            title.setMaxLines(3);
-            labels.addView(title);
-            ui.add(labels,ui.text(entry.author,12,MobileUi.MUTED,false),5);
-            card.addView(labels,new LinearLayout.LayoutParams(-1,-2));
+            cover.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            card.addView(cover,new LinearLayout.LayoutParams(-1,ui.dp(Math.max(120,coverWidth*3/2))));
+            ui.add(card,editorial.label(entry.title,15),8);
+            if(!entry.author.isEmpty()){
+                TextView author=ui.text(entry.author,13,MobileUi.MUTED,false);
+                author.setMaxLines(2);
+                author.setEllipsize(TextUtils.TruncateAt.END);
+                ui.add(card,author,4);
+            }
             ui.add(card,ui.button(archive?"Formats disponibles":"Voir le livre",false,()->select(entry,archive)),6);
             ui.weight(row,card,count%columns==0?0:10);
             count++;

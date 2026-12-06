@@ -9,17 +9,19 @@ document.addEventListener("DOMContentLoaded",()=>{
   const size=40;
   const say=s=>{status.textContent=s;};
   const node=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;};
-  const btn=(label,handler)=>{const b=node("button",label);b.type="button";b.disabled=busy;b.addEventListener("click",handler);return b;};
+  const btn=(label,handler)=>{const b=node("button",label,"ui-button");b.type="button";b.disabled=busy;b.addEventListener("click",handler);return b;};
   const ordered=(a,b)=>a.relative.localeCompare(b.relative,undefined,{numeric:true,sensitivity:"base"});
   function online(item){return item.available&&roots.some(r=>r.id===item.root_id&&r.online);}
   function render(){
     rootsNode.replaceChildren();el("root-empty").hidden=!!roots.length;
     for(const r of roots){
-      const card=node("article","","workspace-root");card.append(node("h3",r.mode==="managed"?"Bibliothèque gérée":"Dossier lié"),node("p",r.path,"muted"),node("p",r.online?"Disponible":"Indisponible — index conservé","micro"));
+      const card=node("article","","workspace-root ui-row");card.append(node("h3",r.mode==="managed"?"Bibliothèque gérée":"Dossier lié"),node("p",r.path,"muted"),node("p",r.online?"Disponible":"Indisponible — index conservé","micro"));
       const scan=btn("Analyser le dossier",()=>action(async()=>say((await invoke("library_scan",{id:r.id}))+" fichiers indexés.")));scan.disabled=busy||!r.online;
-      card.append(scan);
-      if(r.mode==="managed"){const add=btn("Importer dans la boîte de réception",()=>action(async()=>{const name=await invoke("import_media",{id:r.id});if(name===null){say("Importation annulée.");return;}say("Copie vérifiée : "+name);await invoke("library_scan",{id:r.id});}));add.disabled=busy||!r.online;card.append(add);}
-      rootsNode.append(card);
+      const controls=node("div","","actions ui-actions");
+      window.LisbookIcons.prepend(scan,"rotate-cw");
+      controls.append(scan);
+      if(r.mode==="managed"){const add=btn("Importer dans la boîte de réception",()=>action(async()=>{const name=await invoke("import_media",{id:r.id});if(name===null){say("Importation annulée.");return;}say("Copie vérifiée : "+name);await invoke("library_scan",{id:r.id});}));add.disabled=busy||!r.online;window.LisbookIcons.prepend(add,"archive");controls.append(add);}
+      card.append(controls);rootsNode.append(card);
     }
     const q=el("workspace-search").value.toLowerCase().trim(),filter=el("workspace-filter").value;
     const shown=items.filter(x=>(filter==="all"||filter==="favorites"&&x.favorite||filter===x.kind)&&[x.relative,x.collection,x.note].join(" ").toLowerCase().includes(q)).sort(ordered);
@@ -27,11 +29,11 @@ document.addEventListener("DOMContentLoaded",()=>{
     el("workspace-count").textContent=shown.length+" fichiers · page "+(page+1)+" sur "+Math.max(1,Math.ceil(shown.length/size));
     itemsNode.replaceChildren();
     for(const item of shown.slice(page*size,(page+1)*size)){
-      const card=node("article","","workspace-item");card.append(node("h3",item.relative),node("p",item.kind.toUpperCase()+" · "+(item.bytes/1000000).toFixed(2)+" Mo · "+(online(item)?"Disponible":"Indisponible")+" · "+(item.collection||"Sans catégorie"),"micro"));
-      const controls=node("div","","actions");
+      const card=node("article","","workspace-item ui-row");card.append(node("h3",item.relative),node("p",item.kind.toUpperCase()+" · "+(item.bytes/1000000).toFixed(2)+" Mo · "+(online(item)?"Disponible":"Indisponible")+" · "+(item.collection||"Sans catégorie"),"micro"));
+      const controls=node("div","","actions ui-actions");
       if(["audio","video"].includes(item.kind)){
-        const play=btn("Ouvrir le lecteur",()=>open(item));play.dataset.action="play";play.disabled=busy||!online(item);controls.append(play);
-      }else{const openDoc=btn("Ouvrir avec l’application système",()=>action(async()=>{await invoke("open_document",{id:item.id});say("Ouvert dans la visionneuse système.");}));openDoc.disabled=busy||!online(item);const read=node("a","Lire dans Lisbook","action");read.href="reader.html?id="+encodeURIComponent(item.id);if(online(item))controls.append(read);controls.append(openDoc);}
+        const play=btn("Ouvrir le lecteur",()=>open(item));play.dataset.action="play";play.disabled=busy||!online(item);window.LisbookIcons.prepend(play,"play");controls.append(play);
+      }else{const openDoc=btn("Ouvrir avec l’application système",()=>action(async()=>{await invoke("open_document",{id:item.id});say("Ouvert dans la visionneuse système.");}));openDoc.disabled=busy||!online(item);const read=node("a","Lire dans Lisbook","action ui-button ui-button--primary");read.href="reader.html?id="+encodeURIComponent(item.id);window.LisbookIcons.prepend(read,"book-open");if(online(item))controls.append(read);controls.append(openDoc);}
       controls.append(btn(item.favorite?"★ Modifier les informations":"☆ Modifier les informations",()=>edit(item)));
       card.append(controls);itemsNode.append(card);
     }
@@ -108,7 +110,8 @@ document.addEventListener("DOMContentLoaded",()=>{
     const dialog=node("dialog","");dialog.id="restore-confirm";dialog.className="lisbook-reader-dialog";dialog.setAttribute("aria-labelledby","restore-confirm-title");
     const title=node("h2","Restaurer les informations ?");title.id="restore-confirm-title";
     const text=node("p","Les notes et positions existantes des fichiers correspondants seront remplacées.");
-    const controls=node("div","","actions"),cancel=btn("Annuler",()=>dialog.close()),ok=btn("Restaurer",()=>{dialog.close();action(async()=>{const n=await invoke("restore_metadata");say(n===null?"Restauration annulée.":n+" enregistrements restaurés.");});});
+    const controls=node("div","","actions ui-actions"),cancel=btn("Annuler",()=>dialog.close()),ok=btn("Restaurer",()=>{dialog.close();action(async()=>{const n=await invoke("restore_metadata");say(n===null?"Restauration annulée.":n+" enregistrements restaurés.");});});
+    cancel.className="ui-button";ok.className="ui-button ui-button--primary";
     controls.append(cancel,ok);dialog.append(title,text,controls);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();cancel.focus();
   });
   const poll=setInterval(()=>{if(!busy&&!document.hidden&&!selected)refresh().catch(()=>{});},5000);

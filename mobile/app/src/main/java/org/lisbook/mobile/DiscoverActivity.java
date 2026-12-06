@@ -2,7 +2,6 @@ package org.lisbook.mobile;
 
 import android.app.*;
 import android.content.*;
-import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.*;
 import android.text.InputFilter;
@@ -32,7 +31,7 @@ public final class DiscoverActivity extends Activity {
     private ListView catalogueList;
     private BookRows bookRows;
     private ScrollView scroll;
-    private LinearLayout catalogueHeader,detailHeader,detailFeedback,detailBody,detailPage,results;
+    private LinearLayout catalogueHeader,catalogueEmpty,detailHeader,detailFeedback,detailBody,detailPage,results;
     private int chapterPage,detailGeneration;
     private int cataloguePosition=-1,catalogueTop;
     private TextView status,catalogueStatus;
@@ -116,22 +115,19 @@ public final class DiscoverActivity extends Activity {
             detailLoader=DiscoverActivity::fetchDetail;
         }
 
-        LinearLayout shell=ui.column();
-        shell.setBackgroundColor(MobileUi.BG);
-        ui.mountShell(this,shell);
-        ui.systemInsets(shell);
+        LinearLayout shell=ui.mountPage(this);
         scroll=new ScrollView(this);
         scroll.setVisibility(View.GONE);
         shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         detailBody=ui.column();
-        ui.pad(detailBody,16,8,16,24);
+        ui.contentInsets(detailBody,8,24);
         ui.content(scroll,detailBody);
 
         boolean wideCatalogue=ui.rail()&&ui.contentWidth()>=600
             &&getResources().getConfiguration().fontScale<=1.35f;
         LinearLayout headers=ui.column();
         catalogueHeader=ui.screenHeader("Découvrir");
-        catalogueHeader.addView(catalogueAction("Téléchargements",wideCatalogue?"download":null,false,
+        catalogueHeader.addView(catalogueAction("Téléchargements",wideCatalogue?R.drawable.lucide_download:0,false,
             ()->startActivity(new Intent(this,DownloadsActivity.class))));
         headers.addView(catalogueHeader);
         detailHeader=ui.screenHeader("Livre audio");
@@ -154,17 +150,15 @@ public final class DiscoverActivity extends Activity {
         buildCatalogue(wideCatalogue);
 
         detailPage=ui.column();
-        ui.pad(detailPage,12,6,12,8);
+        ui.contentInsets(detailPage,6,8);
         detailPage.setVisibility(View.GONE);
         shell.addView(detailPage,new LinearLayout.LayoutParams(-1,0,1));
 
         detailFeedback=ui.row();
         detailFeedback.setVisibility(View.GONE);
-        status=ui.text("",13,MobileUi.MUTED,false);
-        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        status=ui.statusText("");
         detailFeedback.addView(status,new LinearLayout.LayoutParams(0,-2,1));
-        loading=spinner("Chargement des chapitres");
-        loading.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        loading=spinner();
         detailFeedback.addView(loading,new LinearLayout.LayoutParams(ui.dp(22),ui.dp(22)));
         stop=ui.plainIconAction("close","Annuler le téléchargement",false,()->cancel.set(true));
         stop.setVisibility(View.GONE);
@@ -205,17 +199,8 @@ public final class DiscoverActivity extends Activity {
         }
     }
 
-    private Button catalogueAction(String label,String icon,boolean primary,Runnable click){
-        Button button=ui.button(label,primary,click);
-        if(icon!=null){
-            Drawable glyph=MobileUi.lucide(this,icon,primary?MobileUi.DARK:MobileUi.INK);
-            if(glyph!=null){
-                glyph.setBounds(0,0,ui.dp(18),ui.dp(18));
-                button.setCompoundDrawablesRelative(glyph,null,null,null);
-                button.setCompoundDrawablePadding(ui.dp(6));
-            }
-        }
-        return button;
+    private Button catalogueAction(String label,int icon,boolean primary,Runnable click){
+        return icon==0?ui.button(label,primary,click):ui.iconLabelButton(label,icon,primary,click);
     }
 
     private void buildCatalogue(boolean wide){
@@ -225,7 +210,7 @@ public final class DiscoverActivity extends Activity {
         hero.setBackground(editorial.gradient());
         ui.pad(hero,16,16,16,16);
         String description="Livres audio, ebooks et documents.";
-        Button ebooks=catalogueAction("Explorer les PDF / EPUB",wide?"book":null,false,
+        Button ebooks=catalogueAction("Explorer les PDF / EPUB",wide?R.drawable.lucide_book_open:0,false,
             ()->startActivity(new Intent(this,EbookActivity.class)));
         if(wide){
             hero.addView(ui.tileIcon("audio",MobileUi.ACCENT,44));
@@ -239,19 +224,13 @@ public final class DiscoverActivity extends Activity {
         }
         ui.add(head,hero,0);
 
-        LinearLayout searchPanel=ui.column();
-        searchPanel.setBackground(ui.shape(MobileUi.SURFACE,16,MobileUi.LINE));
-        ui.pad(searchPanel,12,12,12,12);
+        LinearLayout searchPanel=ui.panel();
+        ui.pad(searchPanel,MobileUi.SPACE_3,MobileUi.SPACE_3,MobileUi.SPACE_3,MobileUi.SPACE_3);
         search=new EditText(this);
         search.setSingleLine(true);
         search.setFilters(new InputFilter[]{new InputFilter.LengthFilter(100)});
         search.setHint(SEARCH_HINTS[0]);
-        search.setTextColor(MobileUi.INK);
-        search.setHintTextColor(MobileUi.MUTED);
-        search.setTextSize(15);
-        search.setBackground(ui.shape(MobileUi.ELEVATED,12,MobileUi.LINE));
-        search.setMinimumHeight(ui.dp(48));
-        ui.pad(search,12,10,12,10);
+        ui.styleInput(search);
         LinearLayout filters=wide?ui.row():ui.column();
         filters.setVisibility(View.GONE);
         field=ui.new Choice("Rechercher par",new String[]{"Titre","Auteur","Genre"});
@@ -277,7 +256,7 @@ public final class DiscoverActivity extends Activity {
             filterButton.setText(show?"Masquer les filtres":"Filtres");
             filterButton.setContentDescription(show?"Masquer les filtres de recherche":"Afficher les filtres de recherche");
         });
-        go=catalogueAction("Rechercher",wide?"search":null,true,this::submitSearch);
+        go=catalogueAction("Rechercher",wide?R.drawable.lucide_search:0,true,this::submitSearch);
         if(wide){
             ui.weight(searchActions,search,0);
             LinearLayout.LayoutParams filterParams=new LinearLayout.LayoutParams(-2,-2);
@@ -301,18 +280,23 @@ public final class DiscoverActivity extends Activity {
             return true;
         });
         ui.add(head,searchPanel,12);
-        TextView catalogueTitle=ui.heading("Catalogue LibriVox",20);
-        if(Build.VERSION.SDK_INT>=28)catalogueTitle.setAccessibilityHeading(true);
-        ui.add(head,catalogueTitle,16);
+        ui.add(head,ui.sectionTitle("Catalogue LibriVox"),16);
         catalogueList.addHeaderView(contentBlock(head),null,false);
 
         LinearLayout footer=ui.column();
         ui.pad(footer,0,6,0,20);
-        catalogueStatus=ui.text("Recherchez un livre audio dans le catalogue LibriVox.",13,MobileUi.MUTED,false);
-        catalogueStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        ui.add(footer,catalogueStatus,0);
-        catalogueLoading=spinner("Chargement du catalogue");
-        addSpinner(footer,catalogueLoading);
+        LinearLayout feedback=ui.row();
+        catalogueStatus=ui.statusText("Recherchez un livre audio dans le catalogue LibriVox.");
+        feedback.addView(catalogueStatus,new LinearLayout.LayoutParams(0,-2,1));
+        catalogueLoading=spinner();
+        LinearLayout.LayoutParams progressParams=new LinearLayout.LayoutParams(ui.dp(22),ui.dp(22));
+        progressParams.setMarginStart(ui.dp(8));
+        feedback.addView(catalogueLoading,progressParams);
+        ui.add(footer,feedback,0);
+        catalogueEmpty=ui.emptyState("audio","Aucun livre audio vérifié pour cette recherche.",
+            "Essayez un autre titre ou modifiez les filtres.");
+        catalogueEmpty.setVisibility(View.GONE);
+        ui.add(footer,catalogueEmpty,0);
         loadMore=ui.button("Charger plus",false,()->{
             emptyPages=0;
             requestPage();
@@ -335,33 +319,27 @@ public final class DiscoverActivity extends Activity {
     }
 
     private FrameLayout contentBlock(View content){
-        int horizontalPadding=ui.dp(ui.rail()?48:32);
-        int preferredWidth=ui.dp(ui.contentWidth())-horizontalPadding;
+        int preferredWidth=ui.dp(ui.contentWidth());
         FrameLayout frame=new FrameLayout(this){
             @Override protected void onMeasure(int w,int h){
                 FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)content.getLayoutParams();
-                int available=MeasureSpec.getMode(w)==MeasureSpec.UNSPECIFIED?preferredWidth:MeasureSpec.getSize(w)-horizontalPadding;
-                params.width=Math.max(0,Math.min(preferredWidth,available));
+                int available=MeasureSpec.getMode(w)==MeasureSpec.UNSPECIFIED?preferredWidth:MeasureSpec.getSize(w);
+                int horizontalPadding=getPaddingLeft()+getPaddingRight();
+                params.width=Math.max(0,Math.min(preferredWidth,available)-horizontalPadding);
                 super.onMeasure(w,h);
             }
         };
+        ui.contentInsets(frame,0,0);
         frame.addView(content,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER_HORIZONTAL));
         return frame;
     }
 
-    private ProgressBar spinner(String description){
+    private ProgressBar spinner(){
         ProgressBar spinner=new ProgressBar(this);
         spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(MobileUi.ACCENT));
-        spinner.setContentDescription(description);
+        spinner.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         spinner.setVisibility(View.GONE);
         return spinner;
-    }
-
-    private void addSpinner(LinearLayout parent,ProgressBar spinner){
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(ui.dp(36),ui.dp(36));
-        params.gravity=Gravity.CENTER_HORIZONTAL;
-        params.topMargin=ui.dp(6);
-        parent.addView(spinner,params);
     }
 
     void setCatalogueLoaderForTest(CatalogueLoader loader){
@@ -460,7 +438,10 @@ public final class DiscoverActivity extends Activity {
         else if(!catalogueStarted)label="Recherchez un livre audio dans le catalogue LibriVox.";
         else if(count==0)label=catalogue.hasNext?"Aucun résultat pour le moment.":"Aucun livre audio vérifié pour cette recherche.";
         else if(!catalogue.hasNext)label+=" · Fin des résultats";
+        boolean empty=catalogueStarted&&count==0&&!pageLoading&&!pageFailed&&!catalogue.hasNext;
+        catalogueStatus.setVisibility(empty?View.GONE:View.VISIBLE);
         catalogueStatus.setText(label);
+        catalogueEmpty.setVisibility(empty?View.VISIBLE:View.GONE);
         catalogueLoading.setVisibility(pageLoading?View.VISIBLE:View.GONE);
         loadMore.setText(pageFailed?"Réessayer":"Charger plus");
         loadMore.setVisibility(catalogueStarted&&!pageLoading&&catalogue.hasNext?View.VISIBLE:View.GONE);
@@ -523,9 +504,10 @@ public final class DiscoverActivity extends Activity {
 
     private LinearLayout bookCard(LibriVox.Book book,int columns){
         LinearLayout card=ui.column();
-        card.setBackground(ui.ripple(MobileUi.SURFACE,14,MobileUi.LINE));
+        card.setBackground(ui.ripple(MobileUi.SURFACE,MobileUi.PANEL_RADIUS,0));
+        card.setClipToOutline(true);
         ui.pad(card,8,8,8,10);
-        int side=ui.rail()?24:16;
+        int side=ui.rail()?MobileUi.SPACE_5:MobileUi.SPACE_4;
         int width=(ui.contentWidth()-2*side-(columns-1)*10)/columns;
         FrameLayout cover=editorial.cover(book.title,"audio",book.id,book.cover,catalogueNetwork);
         cover.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -679,7 +661,8 @@ public final class DiscoverActivity extends Activity {
         }
         addBookSummary(summary,book,split);
         if(chapters.isEmpty()){
-            ui.add(tracks,ui.heading("Aucun chapitre disponible",18),0);
+            ui.add(tracks,ui.emptyState("audio","Aucun chapitre disponible",
+                "Les chapitres de ce livre ne sont pas accessibles actuellement."),0);
             ui.add(tracks,ui.button("Masquer ce livre des résultats",false,()->{
                 catalogue.hide(book.id);
                 new ReadingState(this).hideCatalogue(book.id);
@@ -689,7 +672,7 @@ public final class DiscoverActivity extends Activity {
         }
 
         LinearLayout actions=ui.row();
-        Button listen=catalogueAction("Écouter","play",true,()->playChapter(chapters.get(0)));
+        Button listen=ui.iconLabelButton("Écouter",R.drawable.lucide_play,true,()->playChapter(chapters.get(0)));
         ui.weight(actions,listen,0);
         Runnable refresh=()->renderChapters(book,chapters);
         View downloadNext=ui.plainIconAction("download","Télécharger le prochain chapitre manquant",false,()->{
@@ -705,17 +688,12 @@ public final class DiscoverActivity extends Activity {
         ui.add(summary,actions,16);
 
         int total=chapters.size();
-        TextView heading=ui.heading(total==1?"1 chapitre":total+" chapitres",20);
-        if(Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
-        ui.add(tracks,heading,0);
+        ui.add(tracks,ui.sectionTitle(total==1?"1 chapitre":total+" chapitres"),0);
         int start=chapterPage*12;
         int end=Math.min(start+12,total);
         for(int index=start;index<end;index++){
-            View separator=new View(this);
-            separator.setBackgroundColor(MobileUi.LINE);
-            LinearLayout.LayoutParams rule=new LinearLayout.LayoutParams(-1,ui.dp(1));
-            if(index==start)rule.topMargin=ui.dp(8);
-            tracks.addView(separator,rule);
+            if(index==start)ui.gap(tracks,MobileUi.SPACE_2);
+            tracks.addView(ui.divider());
             ui.add(tracks,chapterRow(chapters.get(index),refresh),0);
         }
         if(total>12){

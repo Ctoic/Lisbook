@@ -18,6 +18,7 @@ import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.GridLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -32,7 +33,7 @@ import java.util.List;
 public final class PlayerActivity extends Activity {
     private MobileUi ui;
     private ReadingState reading;
-    private LinearLayout playerPage, chaptersPage, favorite, download, speedTile, timerTile;
+    private LinearLayout playerPage, chaptersPage, chapterControls, favorite, download, speedTile, timerTile;
     private TextView title, status, chapter, elapsed, remaining, speed, timer, chapterBook, chapterSummary;
     private FrameLayout chapterPrev, chapterNext;
     private View rewind, forward, stop;
@@ -55,10 +56,7 @@ public final class PlayerActivity extends Activity {
         ui=new MobileUi(this);
         reading=new ReadingState(this);
         restoreChapters=state!=null&&state.getBoolean("chaptersVisible");
-        LinearLayout root=ui.column();
-        root.setBackgroundColor(MobileUi.BG);
-        ui.mountShell(this,root);
-        ui.systemInsets(root);
+        LinearLayout root=ui.mountPage(this);
 
         FrameLayout pages=new FrameLayout(this);
         root.addView(pages,new LinearLayout.LayoutParams(-1,0,1));
@@ -75,18 +73,10 @@ public final class PlayerActivity extends Activity {
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
         page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout header=ui.screenHeader("Lecture audio");
-        View back=ui.plainBackAction("Retour à l’écran précédent",this::finish);
-        LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(-2,-2);
-        backParams.rightMargin=ui.dp(12);
-        header.addView(back,0,backParams);
-        stop=ui.plainIconAction("stop","Arrêter la lecture audio",false,()->send(AudioService.STOP));
-        setControlEnabled(stop,false);
-        ui.action(header,stop,0);
-        ui.pinHeader(scroll,header);
+        ui.pinHeader(scroll,createPlayerHeader());
 
         LinearLayout body=ui.column();
-        ui.pad(body,16,12,16,20);
+        ui.contentInsets(body,MobileUi.SPACE_3,MobileUi.SPACE_5);
         ui.content(scroll,body);
         boolean landscape=ui.rail();
         LinearLayout stage=landscape?ui.row():ui.column();
@@ -96,14 +86,40 @@ public final class PlayerActivity extends Activity {
         if(landscape){
             stage.addView(artwork,new LinearLayout.LayoutParams(0,-2,2));
             LinearLayout.LayoutParams beside=new LinearLayout.LayoutParams(0,-2,3);
-            beside.leftMargin=ui.dp(26);
+            beside.leftMargin=ui.dp(MobileUi.SPACE_5);
             stage.addView(controls,beside);
         }else{
             ui.add(stage,artwork,0);
-            ui.add(stage,controls,22);
+            ui.add(stage,controls,MobileUi.SPACE_4);
         }
         body.addView(stage,new LinearLayout.LayoutParams(-1,-2));
         return page;
+    }
+
+    private LinearLayout createPlayerHeader(){
+        LinearLayout titleRow=ui.screenHeader("Lecture audio");
+        View back=ui.plainBackAction("Retour à l’écran précédent",this::finish);
+        stop=ui.plainIconAction("stop","Arrêter la lecture audio",false,()->send(AudioService.STOP));
+        setControlEnabled(stop,false);
+        if(ui.contentWidth()>=240*fontScale()){
+            LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(-2,-2);
+            backParams.rightMargin=ui.dp(MobileUi.SPACE_3);
+            titleRow.addView(back,0,backParams);
+            ui.action(titleRow,stop,0);
+            return titleRow;
+        }
+        LinearLayout header=ui.column();
+        LinearLayout actions=ui.row();
+        actions.addView(back);
+        actions.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+        ui.action(actions,stop,0);
+        header.addView(actions);
+        ui.add(header,titleRow,0);
+        return header;
+    }
+
+    private float fontScale(){
+        return getResources().getConfiguration().fontScale;
     }
 
     private LinearLayout createArtwork(boolean landscape){
@@ -126,13 +142,44 @@ public final class PlayerActivity extends Activity {
         int height=getResources().getConfiguration().screenHeightDp;
         int width=ui.contentWidth()-(landscape?76:52);
         if(landscape)width=width*2/5;
-        int size=ui.dp(Math.max(72,Math.min(320,Math.min(width,landscape?height-124:height*2/5))));
+        int heightBudget=landscape?height-124:fontScale()>1.3f?height/3:height*3/8;
+        int size=ui.dp(Math.max(72,Math.min(320,Math.min(width,heightBudget))));
         surface.addView(frame,new LinearLayout.LayoutParams(size,size));
         return surface;
     }
 
     private LinearLayout createControls(){
         LinearLayout panel=ui.column();
+        addTrackIdentity(panel);
+        addTimeline(panel);
+        addTransport(panel);
+        addChapterControls(panel);
+        ui.gap(panel,MobileUi.SPACE_2);
+        panel.addView(ui.divider());
+        addTools(panel);
+        return panel;
+    }
+
+    private void addChapterControls(LinearLayout panel){
+        chapterControls=ui.row();
+        chapterControls.setGravity(Gravity.CENTER);
+        chapterPrev=ui.plainIconAction("previous","Chapitre précédent",false,()->openChapter(currentChapter-1));
+        chapterNext=ui.plainIconAction("next","Chapitre suivant",false,()->openChapter(currentChapter+1));
+        setControlEnabled(chapterPrev,false);
+        setControlEnabled(chapterNext,false);
+        chaptersButton=asTextAction(ui.iconLabelButton("Chapitres",R.drawable.lucide_list_tree,false,()->showChapters(true)));
+        chaptersButton.setGravity(Gravity.CENTER);
+        chaptersButton.setContentDescription("Afficher les chapitres");
+        FrameLayout chapterAction=new FrameLayout(this);
+        chapterAction.addView(chaptersButton,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
+        chapterControls.addView(chapterPrev);
+        chapterControls.addView(chapterAction,new LinearLayout.LayoutParams(0,-2,1));
+        chapterControls.addView(chapterNext);
+        chapterControls.setVisibility(View.GONE);
+        addCenteredControls(panel,chapterControls,MobileUi.SPACE_1);
+    }
+
+    private void addTrackIdentity(LinearLayout panel){
         title=ui.heading("Aucun audio en cours",27);
         title.setGravity(Gravity.CENTER);
         title.setMaxLines(3);
@@ -143,25 +190,26 @@ public final class PlayerActivity extends Activity {
         chapter.setMaxLines(2);
         chapter.setEllipsize(TextUtils.TruncateAt.END);
         chapter.setVisibility(View.GONE);
-        ui.add(panel,chapter,5);
-        status=ui.text("Choisissez un audio dans la bibliothèque.",13,MobileUi.MUTED,false);
+        ui.add(panel,chapter,4);
+        status=ui.statusText("Choisissez un audio dans la bibliothèque.");
         status.setGravity(Gravity.CENTER);
-        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        ui.add(panel,status,7);
+        ui.add(panel,status,8);
+    }
 
+    private void addTimeline(LinearLayout panel){
         seek=new SeekBar(this);
         seek.setMax(1000);
         seek.setMinimumHeight(ui.dp(48));
         ui.pad(seek,4,0,4,0);
         seek.setProgressTintList(ColorStateList.valueOf(MobileUi.ACCENT));
         seek.setThumbTintList(ColorStateList.valueOf(MobileUi.ACCENT));
-        seek.setProgressBackgroundTintList(ColorStateList.valueOf(MobileUi.LINE));
+        seek.setProgressBackgroundTintList(ColorStateList.valueOf(MobileUi.CONTROL_BORDER));
         seek.setContentDescription("Position de lecture");
-        seek.setEnabled(false);
-        ui.add(panel,seek,7);
+        setControlEnabled(seek,false);
+        ui.add(panel,seek,8);
         LinearLayout clock=ui.row();
-        elapsed=ui.text("",12,MobileUi.MUTED,false);
-        remaining=ui.text("",12,MobileUi.MUTED,false);
+        elapsed=ui.text("",13,MobileUi.INK,true);
+        remaining=ui.text("",13,MobileUi.MUTED,false);
         remaining.setGravity(Gravity.END);
         ui.weight(clock,elapsed,0);
         ui.weight(clock,remaining,8);
@@ -181,58 +229,39 @@ public final class PlayerActivity extends Activity {
                 if(ready)seekTo(sliderPosition(bar.getProgress()));
             }
         });
+    }
 
-        addTransport(panel);
-        addTools(panel);
-        chaptersButton=ui.button("Chapitres",false,()->showChapters(true));
-        chaptersButton.setBackground(ui.ripple(Color.TRANSPARENT,18,0));
-        chaptersButton.setTextColor(MobileUi.ACCENT);
-        android.graphics.drawable.Drawable list=getDrawable(R.drawable.lucide_list_tree).mutate();
-        list.setTint(MobileUi.ACCENT);
-        list.setBounds(0,0,ui.dp(20),ui.dp(20));
-        chaptersButton.setCompoundDrawablesRelative(list,null,null,null);
-        chaptersButton.setCompoundDrawablePadding(ui.dp(8));
-        chaptersButton.setContentDescription("Afficher les chapitres");
-        chaptersButton.setVisibility(View.GONE);
-        LinearLayout.LayoutParams chaptersParams=new LinearLayout.LayoutParams(-2,-2);
-        chaptersParams.gravity=Gravity.CENTER_HORIZONTAL;
-        chaptersParams.topMargin=ui.dp(12);
-        panel.addView(chaptersButton,chaptersParams);
-        return panel;
+    private Button asTextAction(Button button){
+        button.setBackground(ui.ripple(Color.TRANSPARENT,12,0));
+        button.setTextColor(MobileUi.ACCENT);
+        android.graphics.drawable.Drawable start=button.getCompoundDrawablesRelative()[0];
+        if(start!=null)start.setTintList(button.getTextColors());
+        return button;
     }
 
     private void addTransport(LinearLayout panel){
         LinearLayout row=ui.row();
         row.setGravity(Gravity.CENTER);
-        chapterPrev=ui.plainIconAction("previous","Chapitre précédent",false,()->openChapter(currentChapter-1));
-        chapterNext=ui.plainIconAction("next","Chapitre suivant",false,()->openChapter(currentChapter+1));
-        setControlEnabled(chapterPrev,false);
-        setControlEnabled(chapterNext,false);
         rewind=skipAction("rewind","15","Reculer de 15 secondes",AudioService.BACK);
         forward=skipAction("forward","30","Avancer de 30 secondes",AudioService.FORWARD);
-        play=new android.widget.ImageButton(this);
-        play.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        ui.pad(play,17,17,17,17);
-        MobileUi.playbackIcon(play,false,MobileUi.ACCENT);
-        play.setBackground(ui.ripple(Color.TRANSPARENT,40,0));
-        play.setContentDescription("Lire");
-        play.setFocusable(true);
-        play.setOnClickListener(v->{if(ready)send(AudioService.TOGGLE);});
+        play=ui.playbackButton(72,"Lire",()->{if(ready)send(AudioService.TOGGLE);});
         setControlEnabled(play,false);
-        boolean compact=ui.contentWidth()<320;
-        if(!compact)row.addView(chapterPrev,new LinearLayout.LayoutParams(0,ui.dp(52),1));
         row.addView(rewind,new LinearLayout.LayoutParams(0,ui.dp(56),1));
-        row.addView(play,new LinearLayout.LayoutParams(ui.dp(74),ui.dp(74)));
+        row.addView(play,new LinearLayout.LayoutParams(ui.dp(72),ui.dp(72)));
         row.addView(forward,new LinearLayout.LayoutParams(0,ui.dp(56),1));
-        if(!compact)row.addView(chapterNext,new LinearLayout.LayoutParams(0,ui.dp(52),1));
-        ui.add(panel,row,12);
-        if(compact){
-            LinearLayout chapterControls=ui.row();
-            chapterControls.setGravity(Gravity.CENTER);
-            chapterControls.addView(chapterPrev,new LinearLayout.LayoutParams(ui.dp(56),ui.dp(48)));
-            ui.action(chapterControls,chapterNext,22);
-            ui.add(panel,chapterControls,6);
-        }
+        addCenteredControls(panel,row,MobileUi.SPACE_3);
+    }
+
+    private int controlWidth(){
+        int width=ui.contentWidth();
+        return Math.max(0,ui.rail()?(width-3*MobileUi.SPACE_5)*3/5:width-2*MobileUi.SPACE_4);
+    }
+
+    private void addCenteredControls(LinearLayout panel,LinearLayout controls,int top){
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(ui.dp(Math.min(320,controlWidth())),-2);
+        params.gravity=Gravity.CENTER_HORIZONTAL;
+        params.topMargin=ui.dp(top);
+        panel.addView(controls,params);
     }
 
     private View skipAction(String icon,String seconds,String description,String action){
@@ -256,33 +285,45 @@ public final class PlayerActivity extends Activity {
     }
 
     private void addTools(LinearLayout panel){
-        LinearLayout row=ui.row();
-        row.setBaselineAligned(false);
-        row.setContentDescription("Commandes secondaires");
-        speedTile=tool("speed","1×","Vitesse de lecture",this::speedDialog);
-        timerTile=tool("moon","Minuterie","Minuterie",this::timerDialog);
-        speed=(TextView)speedTile.getChildAt(1);
+        GridLayout tools=new GridLayout(this);
+        int columns=controlWidth()<260*fontScale()?2:4;
+        tools.setColumnCount(columns);
+        tools.setContentDescription("Commandes secondaires");
+        speed=ui.text("1×",17,MobileUi.INK,true);
+        speed.setGravity(Gravity.CENTER);
+        speed.setMinimumHeight(ui.dp(24));
+        speedTile=tool(speed,"Vitesse","Vitesse de lecture",this::speedDialog);
+        timerTile=tool(ui.icon("moon",MobileUi.INK,24),"Minuterie","Minuterie",this::timerDialog);
         timer=(TextView)timerTile.getChildAt(1);
-        favorite=tool("heart","Favori","Ajouter aux favoris",()->{
+        favorite=tool(ui.icon("heart",MobileUi.INK,24),"Favori","Ajouter aux favoris",()->{
             if(!favoriteKey.isEmpty())paintFavorite(reading.toggle(favoriteKey));
         });
-        download=tool("download","Hors ligne","Voir les téléchargements du livre",()->openBook(activeBook));
-        for(LinearLayout tile:new LinearLayout[]{speedTile,timerTile,favorite,download}){
-            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-1,1);
-            row.addView(tile,params);
+        download=tool(ui.icon("download",MobileUi.INK,24),"Hors ligne","Voir les téléchargements du livre",()->openBook(activeBook));
+        LinearLayout[] actions={speedTile,timerTile,favorite,download};
+        for(int index=0;index<actions.length;index++){
+            LinearLayout tile=actions[index];
+            GridLayout.LayoutParams params=new GridLayout.LayoutParams(
+                GridLayout.spec(index/columns,GridLayout.FILL),GridLayout.spec(index%columns,GridLayout.FILL,1f));
+            params.width=0;
+            params.height=-2;
+            tools.addView(tile,params);
             setControlEnabled(tile,false);
         }
-        ui.add(panel,row,8);
+        ui.add(panel,tools,MobileUi.SPACE_2);
     }
 
-    private LinearLayout tool(String icon,String label,String description,Runnable action){
-        LinearLayout tile=ui.column();
+    private LinearLayout tool(View glyph,String label,String description,Runnable action){
+        LinearLayout tile=new LinearLayout(this){
+            @Override public CharSequence getAccessibilityClassName(){return Button.class.getName();}
+        };
+        tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER);
         tile.setMinimumHeight(ui.dp(56));
         ui.pad(tile,2,6,2,6);
         tile.setBackground(ui.ripple(Color.TRANSPARENT,18,0));
-        tile.addView(ui.icon(icon,MobileUi.INK,21));
-        TextView text=ui.text(label,11,MobileUi.MUTED,false);
+        glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        tile.addView(glyph);
+        TextView text=ui.text(label,12,MobileUi.MUTED,false);
         text.setGravity(Gravity.CENTER);
         text.setMaxLines(2);
         text.setEllipsize(TextUtils.TruncateAt.END);
@@ -296,16 +337,14 @@ public final class PlayerActivity extends Activity {
 
     private LinearLayout createChapters(){
         LinearLayout page=ui.column();
-        ui.pad(page,20,6,20,14);
+        ui.contentInsets(page,8,16);
         Button back=ui.plainBackAction("Retour au lecteur",()->showChapters(false));
         page.addView(back,new LinearLayout.LayoutParams(-2,-2));
-        TextView heading=ui.heading("Chapitres",30);
-        if(Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
-        ui.add(page,heading,12);
+        ui.add(page,ui.sectionTitle("Chapitres"),16);
         chapterBook=ui.text("",15,MobileUi.INK,true);
         chapterBook.setMaxLines(2);
         chapterBook.setEllipsize(TextUtils.TruncateAt.END);
-        ui.add(page,chapterBook,6);
+        ui.add(page,chapterBook,8);
         chapterSummary=ui.text("",14,MobileUi.MUTED,false);
         ui.add(page,chapterSummary,4);
         chapterList=new ListView(this);
@@ -323,9 +362,8 @@ public final class PlayerActivity extends Activity {
         LinearLayout.LayoutParams listParams=new LinearLayout.LayoutParams(-1,0,1);
         listParams.topMargin=ui.dp(16);
         page.addView(chapterList,listParams);
-        LinearLayout empty=ui.column();
-        ui.add(empty,ui.text("Aucun chapitre disponible dans votre file.",14,MobileUi.MUTED,false),6);
-        ui.add(empty,ui.button("Voir le catalogue du livre",false,()->openBook(activeBook)),12);
+        LinearLayout empty=ui.emptyState("list","Aucun chapitre disponible dans votre file.","");
+        ui.add(empty,asTextAction(ui.button("Voir le catalogue du livre",false,()->openBook(activeBook))),8);
         page.addView(empty,new LinearLayout.LayoutParams(-1,-2));
         chapterList.setEmptyView(empty);
         return page;
@@ -410,11 +448,11 @@ public final class PlayerActivity extends Activity {
             seek.setProgress(duration>0?(int)Math.min(1000,1000L*position/duration):0);
             updateTime(position);
         }
-        seek.setEnabled(ready);
+        setControlEnabled(seek,ready);
         setControlEnabled(stop,!stopped);
         setControlEnabled(play,ready);
         play.setContentDescription(playing?"Mettre en pause":"Lire");
-        MobileUi.playbackIcon(play,playing,MobileUi.ACCENT);
+        MobileUi.playbackIcon(play,playing,MobileUi.DARK);
         setControlEnabled(rewind,ready);
         setControlEnabled(forward,ready);
         setControlEnabled(speedTile,ready);
@@ -425,6 +463,8 @@ public final class PlayerActivity extends Activity {
         long sleep=intent.getLongExtra("sleep_remaining",0);
         String minutes=((sleep+59999)/60000)+" min";
         timer.setText(sleep>0?minutes:"Minuterie");
+        timer.setTextColor(sleep>0?MobileUi.ACCENT:MobileUi.MUTED);
+        timerTile.setSelected(sleep>0);
         timerTile.setContentDescription(sleep>0?"Minuterie : "+minutes+" restantes":"Minuterie");
 
         favoriteKey=DownloadStore.valid(activeBook)?"book:"+activeBook
@@ -473,7 +513,7 @@ public final class PlayerActivity extends Activity {
         if(favorite.isSelected()!=on){
             favorite.setSelected(on);
             favorite.removeViewAt(0);
-            favorite.addView(ui.icon("heart",on?MobileUi.ACCENT:MobileUi.INK,21),0);
+            favorite.addView(ui.icon("heart",on?MobileUi.ACCENT:MobileUi.INK,24),0);
             ((TextView)favorite.getChildAt(1)).setTextColor(on?MobileUi.ACCENT:MobileUi.MUTED);
             favorite.setContentDescription(on?"Retirer des favoris":"Ajouter aux favoris");
         }
@@ -508,7 +548,7 @@ public final class PlayerActivity extends Activity {
         }else if(readinessChanged)chapterAdapter.notifyDataSetChanged();
         setControlEnabled(chapterPrev,ready&&currentChapter>0);
         setControlEnabled(chapterNext,ready&&currentChapter>=0&&currentChapter+1<queue.size());
-        chaptersButton.setVisibility(hasBook?View.VISIBLE:View.GONE);
+        chapterControls.setVisibility(hasBook?View.VISIBLE:View.GONE);
         chaptersButton.setText(queue.isEmpty()?"Chapitres":"Chapitres · "+queue.size());
         chapterBook.setText(titleText);
         chapterBook.setVisibility(titleText.isEmpty()?View.GONE:View.VISIBLE);
