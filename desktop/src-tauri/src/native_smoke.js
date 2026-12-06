@@ -58,11 +58,16 @@
           require(media.videoWidth===160&&media.videoHeight===120,"Decoded video dimensions");
           if(typeof media.getVideoPlaybackQuality==="function")await wait(()=>media.getVideoPlaybackQuality().totalVideoFrames>0,"decoded WebView2 frame");
           require(media.classList.contains("video-stage"),"Video uses shared design-system stage");
+          const options=el("native-player").querySelector(".video-options");
+          require(options&&!options.hidden,"Shared video options are visible");
+          const rate=options.querySelector("select");rate.value="1.5";rate.dispatchEvent(new Event("change",{bubbles:true}));
+          require(media.playbackRate===1.5,"WebView2 video speed applied");
         }
         media.pause();media.currentTime=1;
         await wait(()=>!media.seeking&&media.currentTime>=.9,"seek "+name);
         el("close-media").click();
         require(media.paused&&!media.hasAttribute("src")&&media.hidden,"Close releases active media");
+        if(selector==="native-video")require(media.playbackRate===1&&el("native-player").querySelector(".video-options").hidden,"Close resets video options");
       }
       sessionStorage.setItem("lisbook-smoke-phase","pdf");
       location.href="reader.html?id="+id("sample.pdf");
