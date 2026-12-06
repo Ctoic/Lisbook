@@ -109,10 +109,10 @@
       if(!chosen)return;
       try{
         if(chosen.size>1048576||!chosen.name.toLowerCase().endsWith(".vtt"))throw Error();
-        const text=await chosen.text();if(!/^\uFEFF?WEBVTT(?:[ \t][^\r\n]*)?(?:\r?\n|$)/.test(text)&&!/^WEBVTT(?:[ \t][^\r\n]*)?(?:\r?\n|$)/.test(text))throw Error();
+        const text=await chosen.text();if(!/^\uFEFF?WEBVTT(?:[ \t][^\r\n]*)?(?:\r?\n|$)/.test(text))throw Error();
         if(token!==generation||bar.hidden)return;
         url=URL.createObjectURL(new Blob([text],{type:"text/vtt"}));track=document.createElement("track");
-        track.kind="subtitles";track.label=tr("video.subtitles");track.src=url;track.default=true;
+        track.kind="subtitles";track.srclang="und";track.label=tr("video.subtitles");track.src=url;track.default=true;
         track.addEventListener("error",()=>{if(token===generation)status.textContent=tr("video.subtitle_error");});
         video.append(track);track.track.mode="showing";remove.hidden=false;
       }catch{if(token===generation)status.textContent=tr("video.subtitle_error");}
