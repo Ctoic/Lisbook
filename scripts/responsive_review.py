@@ -56,6 +56,20 @@ Thread(target=server.serve_forever,daemon=True).start()
 try:
     with sync_playwright() as p:
         browser=p.chromium.launch()
+        brand_page=browser.new_page(viewport={"width":360,"height":800},reduced_motion="reduce")
+        brand_page.goto(f"http://127.0.0.1:{server.server_port}/index.html")
+        assert brand_page.locator("#lisbook-startup").is_hidden()
+        assert "lisbook-symbol.svg" in brand_page.locator(".brand-mark").evaluate("(e)=>getComputedStyle(e).maskImage")
+        assert brand_page.request.get(f"http://127.0.0.1:{server.server_port}/branding/headphones-v1/lisbook-symbol.svg").ok
+        brand_page.close()
+        startup=browser.new_page(viewport={"width":360,"height":800},reduced_motion="no-preference")
+        startup.goto(f"http://127.0.0.1:{server.server_port}/index.html")
+        startup.wait_for_function('sessionStorage.getItem("lisbook.brand.startup.v1") === "1"')
+        assert startup.locator("#lisbook-startup .startup-wave").count()==5
+        startup.locator("#lisbook-startup").wait_for(state="hidden")
+        startup.reload()
+        assert startup.locator("#lisbook-startup").is_hidden()
+        startup.close()
         for width,height in [(320,720),(360,800),(599,900),(600,900),(768,1024),(900,1200),(1024,1366),(1024,768),(999,768),(1000,768),(1280,800),(1282,590),(1440,900)]:
             page=browser.new_page(viewport={"width":width,"height":height})
             def fixture(route):

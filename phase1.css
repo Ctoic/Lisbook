@@ -1223,3 +1223,39 @@ html body.reading-mode #reader-text[data-flow=pages]:not(.illustration-only) .ep
     bottom:calc(var(--audio-nav-height,76px) + var(--space-2));
   }
 }
+
+/* Approved headphones symbol replaces the former rotated square. */
+.brand-mark {
+  display:inline-block;
+  flex:none;
+  width:28px;
+  height:28px;
+  border:0;
+  border-radius:0;
+  transform:none;
+  background:var(--accent);
+  mask:url("branding/headphones-v1/lisbook-symbol.svg") center/contain no-repeat;
+  -webkit-mask:url("branding/headphones-v1/lisbook-symbol.svg") center/contain no-repeat;
+}
+#lisbook-startup:not([hidden]) {
+  position:fixed;
+  inset:0;
+  z-index:100;
+  display:grid;
+  place-content:center;
+  justify-items:center;
+  gap:16px;
+  background:#050805;
+  color:#f3f5ee;
+  pointer-events:none;
+  animation:lisbook-startup-out 650ms ease-out both;
+}
+#lisbook-startup svg { width:clamp(96px,22vw,160px); fill:#9eec1f; }
+#lisbook-startup > span { font-size:2rem; font-weight:800; letter-spacing:-.06em; }
+#lisbook-startup > span > span { color:#9eec1f; }
+#lisbook-startup .startup-wave { transform-box:fill-box; transform-origin:center; animation:lisbook-wave 420ms ease-in-out both; }
+#lisbook-startup .startup-wave-1,#lisbook-startup .startup-wave-3 { animation-delay:45ms; }
+#lisbook-startup .startup-wave-2 { animation-delay:90ms; }
+@keyframes lisbook-wave { 0% { transform:scaleY(.35); } 50% { transform:scaleY(1.08); } 100% { transform:scaleY(1); } }
+@keyframes lisbook-startup-out { 0%,65% { opacity:1; visibility:visible; } 100% { opacity:0; visibility:hidden; } }
+@media(prefers-reduced-motion:reduce) { #lisbook-startup:not([hidden]) { display:none; } }
