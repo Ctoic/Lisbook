@@ -25,6 +25,9 @@ public final class NativeSmoke extends Instrumentation {
     private void capture(Context c,Activity activity,String name)throws IOException{
         // Capture the actual laid-out application window, not a launcher/OS overlay.
         AtomicReference<android.graphics.Bitmap> rendered=new AtomicReference<>();runOnMainSync(()->{android.view.View view=activity.getWindow().getDecorView();require(view.isShown()&&view.getWidth()>0&&view.getHeight()>0,"Application view not laid out");android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(view.getWidth(),view.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);view.draw(new android.graphics.Canvas(bitmap));rendered.set(bitmap);});android.graphics.Bitmap bitmap=rendered.get();
+        saveScreenshot(c,bitmap,name);
+    }
+    private void saveScreenshot(Context c,android.graphics.Bitmap bitmap,String name)throws IOException{
         require(bitmap!=null,"Screenshot unavailable");
         try(FileOutputStream out=new FileOutputStream(new File(c.getCacheDir(),name+".png"))){require(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out),"Screenshot encode failed");}
         finally{bitmap.recycle();}
@@ -37,6 +40,117 @@ public final class NativeSmoke extends Instrumentation {
     }
     private void visibleText(Activity a,String expected){
         runOnMainSync(()->require(contains(a.getWindow().getDecorView(),expected),"Missing UI element: "+expected));
+    }
+    private void tapNav(Activity activity,String caption){
+        runOnMainSync(()->{
+            android.view.View root=activity.getWindow().getDecorView();
+            java.util.ArrayList<android.view.View> matches=new java.util.ArrayList<>();
+            root.findViewsWithText(matches,caption,android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+            for(android.view.View item:matches){
+                if(caption.contentEquals(item.getContentDescription())&&item.isShown()&&item.isClickable()){
+                    require(item.performClick(),"Navigation tap: "+caption);
+                    return;
+                }
+            }
+            throw new AssertionError("Missing navigation tab: "+caption);
+        });
+    }
+    private static android.webkit.WebView visibleWebView(android.view.View view){
+        if(!view.isShown())return null;
+        if(view instanceof android.webkit.WebView)return (android.webkit.WebView)view;
+        if(view instanceof android.view.ViewGroup){
+            android.view.ViewGroup group=(android.view.ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++){
+                android.webkit.WebView child=visibleWebView(group.getChildAt(i));
+                if(child!=null)return child;
+            }
+        }
+        return null;
+    }
+    private void reviewReadingHub(Context c,Activity activity)throws Exception{
+        tapNav(activity,"Lecture");
+        AtomicReference<String> ready=new AtomicReference<>();
+        waitFor(()->{
+            runOnMainSync(()->{
+                android.webkit.WebView web=visibleWebView(activity.getWindow().getDecorView());
+                if(web!=null)web.evaluateJavascript("location.pathname === '/reader.html' && document.documentElement.classList.contains('android-shell') && !!document.querySelector('#reader-file') && document.documentElement.scrollWidth <= innerWidth + 1",ready::set);
+            });
+            return "true".equals(ready.get());
+        },"Reading hub at the Android viewport");
+        saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-reading");
+        tapNav(activity,"Accueil");
+        waitForIdleSync();
+    }
+    private void reviewLibraryScroll(Context c,DownloadStore downloads)throws Exception{
+        for(int id=200;id<222;id++){
+            String book=String.valueOf(id);
+            File folder=downloads.folder(book,"1");
+            require(folder.mkdirs()||folder.isDirectory(),"shelf fixture folder");
+            java.nio.file.Files.copy(downloads.audio("123","1").toPath(),downloads.audio(book,"1").toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            try(FileOutputStream out=new FileOutputStream(new File(folder,"metadata.json"))){
+                out.write(new org.json.JSONObject().put("book",book).put("number","1").put("bookTitle","ZZ Livre "+id).put("title","Chapitre").toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+        }
+        Activity library=startActivitySync(new Intent(c,LibraryActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try{
+            waitForIdleSync();
+            waitFor(()->hasText(library,"28 éléments"),"large library fixture");
+            require(!hasText(library,"ZZ Livre 221"),"library starts with a bounded batch");
+            runOnMainSync(()->{
+                android.view.View root=library.getWindow().getDecorView();
+                java.util.ArrayList<android.view.View> matches=new java.util.ArrayList<>();
+                root.findViewsWithText(matches,"Afficher plus de livres",android.view.View.FIND_VIEWS_WITH_TEXT);
+                require(!matches.isEmpty()&&matches.get(0).isShown(),"manual more-books fallback");
+                android.view.ViewParent parent=matches.get(0).getParent();
+                while(parent!=null&&!(parent instanceof android.widget.ScrollView))parent=parent.getParent();
+                require(parent instanceof android.widget.ScrollView,"scrolling library");
+                android.widget.ScrollView shelf=(android.widget.ScrollView)parent;
+                shelf.scrollTo(0,shelf.getChildAt(0).getHeight());
+            });
+            waitFor(()->hasText(library,"ZZ Livre 221"),"library appends books at the end of a scroll");
+        }finally{
+            runOnMainSync(library::finish);
+            waitForIdleSync();
+            for(int id=200;id<222;id++)downloads.remove(String.valueOf(id),"1");
+        }
+    }
+    private boolean hasText(Activity activity,String expected){
+        java.util.concurrent.atomic.AtomicBoolean found=new java.util.concurrent.atomic.AtomicBoolean();
+        runOnMainSync(()->found.set(contains(activity.getWindow().getDecorView(),expected)));
+        return found.get();
+    }
+    private void reviewCatalogueScroll(DiscoverActivity discover,java.util.List<LibriVox.Book> cached)throws Exception{
+        java.util.List<LibriVox.Book> first=new java.util.ArrayList<>(cached);
+        for(int n=first.size();n<LibriVox.PAGE;n++){
+            first.add(new LibriVox.Book(new org.json.JSONObject().put("id",String.valueOf(300+n)).put("title","Catalogue "+n)));
+        }
+        LibriVox.Book last=new LibriVox.Book(new org.json.JSONObject().put("id","399").put("title","Dernier livre du catalogue"));
+        java.util.concurrent.atomic.AtomicInteger requests=new java.util.concurrent.atomic.AtomicInteger();
+        AtomicReference<android.widget.ListView> list=new AtomicReference<>();
+        runOnMainSync(()->{
+            android.view.View root=discover.getWindow().getDecorView();
+            java.util.ArrayList<android.view.View> matches=new java.util.ArrayList<>();
+            root.findViewsWithText(matches,"Résultats du catalogue",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+            require(!matches.isEmpty()&&matches.get(0) instanceof android.widget.ListView,"recycled catalogue list");
+            list.set((android.widget.ListView)matches.get(0));
+            discover.setCatalogueLoaderForTest((field,query,offset)->{
+                requests.incrementAndGet();
+                if(offset==0)return new LibriVox.CataloguePage(first,true);
+                if(offset==LibriVox.PAGE)return new LibriVox.CataloguePage(java.util.Arrays.asList(first.get(first.size()-1),last),false);
+                throw new IllegalStateException("Unexpected catalogue offset: "+offset);
+            });
+        });
+        waitFor(()->{
+            java.util.concurrent.atomic.AtomicBoolean loaded=new java.util.concurrent.atomic.AtomicBoolean();
+            runOnMainSync(()->loaded.set(list.get().getCount()>6));
+            return loaded.get();
+        },"first catalogue page is longer than one viewport");
+        require(requests.get()==1,"catalogue waits for the list to approach the end");
+        waitFor(()->{
+            runOnMainSync(()->list.get().setSelection(list.get().getCount()-2));
+            return hasText(discover,"21 livres audio vérifiés · Fin des résultats");
+        },"catalogue scroll loads and deduplicates the last page");
+        require(requests.get()==2,"catalogue stops requesting pages at the end");
     }
     @Override public void onStart(){
         Bundle result=new Bundle();Context c=getTargetContext();AtomicReference<Intent> latest=new AtomicReference<>();
@@ -145,8 +259,9 @@ public final class NativeSmoke extends Instrumentation {
             IntentFilter filter=new IntentFilter(AudioService.STATE);
             if(Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null);registered=true;
             activity=startActivitySync(new Intent(c,MainActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(activity,"Lire, écouter");visibleText(activity,"Explorer le catalogue");visibleText(activity,"Continuer l’écoute");visibleText(activity,"Découvrir des livres");visibleText(activity,"Accueil, sélectionné");Thread.sleep(500);capture(c,activity,"mobile-home");
+            visibleText(activity,"À la une · Livre audio");visibleText(activity,"Explorer le catalogue");visibleText(activity,"Continuer l’écoute");visibleText(activity,"Découvrir des livres");visibleText(activity,"Accueil, sélectionné");Thread.sleep(500);capture(c,activity,"mobile-home");
             Activity homeScreen=activity;runOnMainSync(()->{android.view.ViewGroup root=(android.view.ViewGroup)homeScreen.getWindow().getDecorView();java.util.ArrayList<android.view.View> buttons=new java.util.ArrayList<>();root.findViewsWithText(buttons,"Rechercher",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);require(!buttons.isEmpty(),"home search action");});
+            reviewReadingHub(c,activity);
             Activity settings=startActivitySync(new Intent(c,SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             waitForIdleSync();
             visibleText(settings,"Version installée");
@@ -179,10 +294,15 @@ public final class NativeSmoke extends Instrumentation {
             waitForIdleSync();
             Activity lib=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("tab","Library").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
             visibleText(lib,"Ma bibliothèque");visibleText(lib,"Bibliothèque, sélectionné");Thread.sleep(1200);visibleText(lib,"Offline regression book");visibleText(lib,"6 éléments");visibleText(lib,"Affichage grille");visibleText(lib,"Affichage liste");capture(c,lib,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
-            Activity discover=startActivitySync(new Intent(c,DiscoverActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(discover,"Découvrir, sélectionné");visibleText(discover,"Livres audio, ebooks et documents.");Thread.sleep(300);capture(c,discover,"mobile-discover");runOnMainSync(discover::finish);waitForIdleSync();Thread.sleep(400);
+            DiscoverActivity discover=(DiscoverActivity)startActivitySync(new Intent(c,DiscoverActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
+            visibleText(discover,"Découvrir, sélectionné");visibleText(discover,"Livres audio, ebooks et documents.");
+            waitFor(()->hasText(discover,"Offline regression book"),"cached catalogue covers");
+            capture(c,discover,"mobile-discover");
+            reviewCatalogueScroll(discover,catalogue);
+            runOnMainSync(discover::finish);waitForIdleSync();Thread.sleep(400);
             Activity saved=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("offline",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(saved,"Offline regression book");runOnMainSync(saved::finish);waitForIdleSync();
             Activity fav=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("favorites",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(fav,"Offline regression book");runOnMainSync(fav::finish);waitForIdleSync();
+            reviewLibraryScroll(c,downloads);
             Uri source=Uri.parse("content://org.lisbook.mobile.fixture/sample.wav");
             c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).edit().remove(source.toString()).commit();
             runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(source).putExtra("title","Synthetic audio").putExtra("book_id","123")));

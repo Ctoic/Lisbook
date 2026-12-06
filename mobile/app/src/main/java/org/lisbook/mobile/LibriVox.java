@@ -11,7 +11,7 @@ import javax.net.ssl.HttpsURLConnection;
 /** Only the public catalogue and its Archive.org MP3 files; no accounts or uploads. */
 final class LibriVox {
     static final String API="https://librivox.org/api/feed/audiobooks/";
-    static final int PAGE=20,MAX_JSON=4*1024*1024,MAX_AUDIO=100*1024*1024;
+    static final int PAGE=20,MAX_OFFSET=10000,MAX_JSON=4*1024*1024,MAX_AUDIO=100*1024*1024;
     static final class Book {
         final String id,title,author,language,duration,archive,cover;
         JSONArray sections;
@@ -56,21 +56,29 @@ final class LibriVox {
         c.setRequestProperty("User-Agent","Lisbook/1.0 (public audiobook client)");return c;
     }
     private static long lastRequest=0;
-    static synchronized List<Book> catalogue(String field,String query,int offset,String id)throws Exception{
+    static final class CataloguePage {
+        final List<Book> books;
+        final boolean hasNext;
+        CataloguePage(List<Book> books,boolean hasNext){this.books=books;this.hasNext=hasNext;}
+    }
+    static List<Book> catalogue(String field,String query,int offset,String id)throws Exception{
+        return cataloguePage(field,query,offset,id).books;
+    }
+    static synchronized CataloguePage cataloguePage(String field,String query,int offset,String id)throws Exception{
         long delay=3500-(android.os.SystemClock.elapsedRealtime()-lastRequest);if(lastRequest!=0&&delay>0)Thread.sleep(delay);
         Uri.Builder b=Uri.parse(API).buildUpon().appendQueryParameter("format","json").appendQueryParameter("coverart","1").appendQueryParameter("limit",id==null?String.valueOf(PAGE):"1");
         if(id!=null){if(!id.matches("[1-9][0-9]{0,9}"))throw new IOException("Invalid ID");b.appendQueryParameter("id",id).appendQueryParameter("extended","1");}
-        else{b.appendQueryParameter("extended","1");b.appendQueryParameter("offset",String.valueOf(Math.max(0,Math.min(offset,10000)))).appendQueryParameter("sort_order","asc");if(!query.isEmpty()){if(!Arrays.asList("title","author","genre").contains(field)||query.length()>100)throw new IOException("Invalid search");b.appendQueryParameter(field,query);}}
+        else{b.appendQueryParameter("extended","1");b.appendQueryParameter("offset",String.valueOf(Math.max(0,Math.min(offset,MAX_OFFSET)))).appendQueryParameter("sort_order","asc");if(!query.isEmpty()){if(!Arrays.asList("title","author","genre").contains(field)||query.length()>100)throw new IOException("Invalid search");b.appendQueryParameter(field,query);}}
         lastRequest=android.os.SystemClock.elapsedRealtime();
         HttpsURLConnection c=connect(new URI(b.build().toString()));
         try{
             c.setRequestProperty("Accept","application/json");
-            int code=c.getResponseCode();if(code==404)return Collections.emptyList();if(code!=200)throw new IOException("Catalogue HTTP "+code);
+            int code=c.getResponseCode();if(code==404)return new CataloguePage(Collections.emptyList(),false);if(code!=200)throw new IOException("Catalogue HTTP "+code);
             ByteArrayOutputStream out=new ByteArrayOutputStream();
             try(InputStream in=c.getInputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>MAX_JSON)throw new IOException("Catalogue response too large");out.write(buf,0,n);}}
             JSONArray books=new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8)).optJSONArray("books");
             List<Book> list=new ArrayList<>();if(books!=null)for(int i=0;i<Math.min(books.length(),PAGE);i++)try{list.add(new Book(books.getJSONObject(i)));}catch(JSONException ignored){}
-            return list;
+            return new CataloguePage(list,id==null&&offset<MAX_OFFSET&&books!=null&&books.length()>=PAGE);
         }finally{c.disconnect();}
     }
     static String archiveId(String raw){
