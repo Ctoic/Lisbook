@@ -575,9 +575,14 @@ public final class NativeSmoke extends Instrumentation {
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.TIMER).putExtra("minutes",0)));
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.TOGGLE)));
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state")),"resume");
+            int seekTarget=12000;
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.SEEK).putExtra("position",seekTarget)));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))
+                &&latest.get().getIntExtra("position",0)>=seekTarget,"seek within a playing chapter");
+            int beforeBackground=latest.get().getIntExtra("position",0);
             // Background the activity, verify progress continues with the foreground service.
             getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
-            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&latest.get().getIntExtra("position",0)>paused+1000,"background progress");
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&latest.get().getIntExtra("position",0)>beforeBackground+1000,"background progress");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.STOP)));
             waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"stop");
             // Reproduce the stop/state-query/reopen race without starting a service for STATE.
@@ -598,9 +603,12 @@ public final class NativeSmoke extends Instrumentation {
             tapDescription(queueScreen,"Retour au lecteur");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.CHAPTER).putExtra("book_id","123").putExtra("chapter_number","2")));
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"2".equals(latest.get().getStringExtra("chapter_number")),"manual chapter two");
+            // Use a short first chapter to exercise completion after manual navigation.
+            wav(downloads.audio("123","1"),4);
+            c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).edit().remove(downloads.uri("123","1").toString()).commit();
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.CHAPTER).putExtra("book_id","123").putExtra("chapter_number","1")));
-            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"1".equals(latest.get().getStringExtra("chapter_number")),"manual previous chapter");
-            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.SEEK).putExtra("position",29950)));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))
+                &&"1".equals(latest.get().getStringExtra("chapter_number"))&&latest.get().getIntExtra("duration",0)==4000,"manual previous chapter");
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"2".equals(latest.get().getStringExtra("chapter_number")),"automatic next chapter");
             File otherSecond=downloads.folder("124","2");
             require(otherSecond.mkdirs()||otherSecond.isDirectory(),"offline-only second chapter directory");
