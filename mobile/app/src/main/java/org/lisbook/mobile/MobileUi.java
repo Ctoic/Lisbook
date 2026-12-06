@@ -13,10 +13,10 @@ import java.util.function.Consumer;
 
 /** Shared Android layout, component and appearance rules for Lisbook. */
 final class MobileUi {
-    static final int BG=0xff080f0b,SURFACE=0xff111c14,ELEVATED=0xff18231b,INK=0xfff3f5ee,MUTED=0xffb2beb5,ACCENT=0xff91df36,SOFT=0xff1b3318,LINE=0xff29382c,DARK=0xff10200c;
-    static final int CONTROL_BORDER=0xff677d6b;
-    static final int SPACE_1=4, SPACE_2=8, SPACE_3=12, SPACE_4=16, SPACE_5=24;
-    static final int TARGET=48, CONTROL_RADIUS=12, PANEL_RADIUS=16;
+    static final int BG=DesignTokens.DARK_CANVAS,SURFACE=DesignTokens.DARK_SURFACE,ELEVATED=DesignTokens.DARK_ELEVATED,INK=DesignTokens.DARK_TEXT,MUTED=DesignTokens.DARK_MUTED,ACCENT=DesignTokens.DARK_ACCENT,SOFT=DesignTokens.DARK_ACCENT_SOFT,LINE=DesignTokens.DARK_BORDER,DARK=DesignTokens.DARK_INK;
+    static final int CONTROL_BORDER=DesignTokens.DARK_CONTROL_LINE;
+    static final int SPACE_1=DesignTokens.SPACE_1, SPACE_2=DesignTokens.SPACE_2, SPACE_3=DesignTokens.SPACE_3, SPACE_4=DesignTokens.SPACE_4, SPACE_5=DesignTokens.SPACE_6;
+    static final int TARGET=DesignTokens.CONTROL_SIZE, CONTROL_RADIUS=DesignTokens.RADIUS_CONTROL, PANEL_RADIUS=DesignTokens.RADIUS_PANEL;
     private final Context c;
     private LinearLayout mountedRoot,mountedBody,outerShell;
     static boolean railFor(int width,int height){return width>=720&&height>=400&&width>height;}
