@@ -121,6 +121,9 @@
     const toggle=()=>{if(video.paused||video.ended){if(video.ended)video.currentTime=0;video.play().catch(()=>{status.textContent=tr("web.storage.codec_error");});}else video.pause();};
     const jump=delta=>{if(Number.isFinite(video.duration))video.currentTime=Math.max(0,Math.min(video.duration,video.currentTime+delta));};
     const back=iconButton("video.rewind","rotate-ccw",()=>jump(-10)),play=iconButton("video.play","play",toggle),forward=iconButton("video.forward","rotate-cw",()=>jump(10));
+    let previousAction=null,nextAction=null;
+    const previous=iconButton("video.previous","skip-back",()=>previousAction?.()),next=iconButton("video.next","skip-forward",()=>nextAction?.());
+    previous.hidden=next.hidden=true;
     const scrub=document.createElement("input");scrub.type="range";scrub.min="0";scrub.max="1000";scrub.value="0";scrub.className="video-scrub";scrub.setAttribute("aria-label",tr("video.progress"));
     scrub.addEventListener("input",()=>{if(Number.isFinite(video.duration))video.currentTime=video.duration*Number(scrub.value)/1000;});
     const time=document.createElement("output");time.className="micro video-clock";
@@ -139,7 +142,7 @@
       volume.value=String(video.volume);mute.textContent=tr(video.muted?"video.unmute":"video.mute");mute.setAttribute("aria-pressed",String(video.muted));loop.setAttribute("aria-pressed",String(video.loop));
     }
     for(const event of ["loadedmetadata","timeupdate","play","pause","ended","volumechange","error","emptied"])video.addEventListener(event,sync);
-    transport.append(back,play,forward,scrub,time);
+    transport.append(previous,back,play,forward,next,scrub,time);
     panel.addEventListener("keydown",event=>{
       if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||transport.hidden||event.target.closest("input,select,button,textarea,a")||event.target===video)return;
       if(event.key===" "){event.preventDefault();toggle();}
@@ -177,7 +180,8 @@
     bar.append(mute,volume,loop,label,add,remove,full,pip,file);video.after(transport,bar);sync();
     return Object.freeze({
       show(){bar.hidden=false;transport.hidden=false;sync();},
-      reset(){clearTrack();video.playbackRate=1;video.loop=false;select.value="1";bar.hidden=true;transport.hidden=true;if(document.pictureInPictureElement===video&&document.exitPictureInPicture)document.exitPictureInPicture().catch(()=>{});if(document.fullscreenElement===panel)document.exitFullscreen().catch(()=>{});}
+      neighbours(before,after){previousAction=typeof before==="function"?before:null;nextAction=typeof after==="function"?after:null;previous.hidden=!previousAction;next.hidden=!nextAction;},
+      reset(){previousAction=nextAction=null;previous.hidden=next.hidden=true;clearTrack();video.playbackRate=1;video.loop=false;select.value="1";bar.hidden=true;transport.hidden=true;if(document.pictureInPictureElement===video&&document.exitPictureInPicture)document.exitPictureInPicture().catch(()=>{});if(document.fullscreenElement===panel)document.exitFullscreen().catch(()=>{});}
     });
   }
   // Android owns its embedded reader's appearance; Web/Windows own theirs.
