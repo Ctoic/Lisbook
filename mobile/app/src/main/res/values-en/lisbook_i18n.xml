@@ -294,6 +294,7 @@
     <string name="l10n_web_copy_documents" formatted="false">"Documents"</string>
     <string name="l10n_web_copy_english" formatted="false">"English"</string>
     <string name="l10n_web_copy_explore_catalogue" formatted="false">"Explore the catalogue"</string>
+    <string name="l10n_web_copy_external_app" formatted="false">"Open with another app"</string>
     <string name="l10n_web_copy_favorite" formatted="false">"Favourite"</string>
     <string name="l10n_web_copy_forward" formatted="false">"Forward 30 seconds"</string>
     <string name="l10n_web_copy_genre" formatted="false">"Genre"</string>
@@ -331,10 +332,15 @@
     <string name="l10n_web_library_options" formatted="false">"Options: {title}"</string>
     <string name="l10n_web_library_read" formatted="false">"Read"</string>
     <string name="l10n_web_library_unfavorite" formatted="false">"Remove from favourites"</string>
+    <string name="l10n_web_player_buffering" formatted="false">"Buffering"</string>
+    <string name="l10n_web_player_ended" formatted="false">"Finished"</string>
     <string name="l10n_web_player_paused" formatted="false">"Paused"</string>
+    <string name="l10n_web_player_playing" formatted="false">"Playing"</string>
     <string name="l10n_web_reader_back_previous" formatted="false">"Back to previous screen"</string>
     <string name="l10n_web_storage_available" formatted="false">"Available"</string>
+    <string name="l10n_web_storage_codec_error" formatted="false">"File unavailable or codec unsupported."</string>
     <string name="l10n_web_storage_linked" formatted="false">"Linked folder"</string>
+    <string name="l10n_web_storage_ready" formatted="false">"Ready. Press Play."</string>
     <string name="l10n_web_storage_unavailable" formatted="false">"Unavailable"</string>
     <string name="l10n_web_updates_beta" formatted="false">"Beta"</string>
     <string name="l10n_web_updates_checking_beta" formatted="false">"Checking beta and stable releases…"</string>
