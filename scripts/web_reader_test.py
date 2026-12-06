@@ -156,16 +156,24 @@ try:
         page.locator("#reader-toc-toggle").click()
         page.locator("#reader-file").set_input_files(str(root/"test.webm"))
         media=page.locator("#reader-video")
+        expect(page.locator("#reader-video-panel")).to_be_visible()
         expect(media).to_be_visible()
         media.evaluate("(m)=>m.play()")
         from native_smoke import wait
         wait(lambda:media.evaluate("(m)=>m.currentTime>0.2"))
         media.evaluate("(m)=>{m.pause();m.currentTime=1;}")
         wait(lambda:media.evaluate("(m)=>!m.seeking&&m.currentTime>=0.9"))
+        assert media.evaluate("(m)=>{const c=document.createElement('canvas');c.width=m.videoWidth;c.height=m.videoHeight;const x=c.getContext('2d');x.drawImage(m,0,0);const p=x.getImageData(20,20,1,1).data;return p[1]>p[0]+50&&p[1]>p[2]+50;}"), "Decoded green video frame"
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.locator("#reader-close-video").click()
+        expect(page.locator("#reader-video-panel")).to_be_hidden()
+        assert media.evaluate("(m)=>m.paused&&!m.hasAttribute('src')")
+        page.locator("#reader-file").set_input_files({"name":"broken.webm","mimeType":"video/webm","buffer":b"invalid media"})
+        expect(page.locator("#reader-video-status")).to_contain_text("codec non pris en charge")
+        page.locator("#reader-close-video").click()
         assert not external,external
         assert not errors,errors
-        print("Offline PDF canvas, compressed EPUB chapters and WebM playback/seek passed on mobile viewport")
+        print("Offline PDF canvas, compressed EPUB chapters and WebM frame/playback/seek/close/error passed on mobile viewport")
         page.goto(base+"/index.html")
         expect(page.locator("#home-reading")).to_contain_text("legacy.epub")
         page.goto(base+"/workspace.html")
