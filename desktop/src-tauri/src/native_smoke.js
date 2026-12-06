@@ -62,12 +62,23 @@
           require(options&&!options.hidden,"Shared video options are visible");
           const rate=options.querySelector("select");rate.value="1.5";rate.dispatchEvent(new Event("change",{bubbles:true}));
           require(media.playbackRate===1.5,"WebView2 video speed applied");
+          const transport=el("native-player").querySelector(".video-transport");
+          require(transport&&!transport.hidden,"Shared video transport available");
+          const mute=options.querySelector("[data-video-action=mute]");mute.click();require(media.muted,"Video mute");mute.click();require(!media.muted,"Video unmute");
         }
         media.pause();media.currentTime=1;
         await wait(()=>!media.seeking&&media.currentTime>=.9,"seek "+name);
         el("close-media").click();
         require(media.paused&&!media.hasAttribute("src")&&media.hidden,"Close releases active media");
-        if(selector==="native-video")require(media.playbackRate===1&&el("native-player").querySelector(".video-options").hidden,"Close resets video options");
+        if(selector==="native-video"){
+          require(media.playbackRate===1&&el("native-player").querySelector(".video-options").hidden,"Close resets video options");
+          let saved=false;for(let n=0;n<40;n++){const indexed=(await invoke("library_items")).find(x=>x.id===id(name));if(indexed&&indexed.position>=.9&&indexed.position<1.2){saved=true;break;}await new Promise(r=>setTimeout(r,100));}
+          require(saved,"Video position persisted to native library");
+          const currentCard=await wait(()=>[...document.querySelectorAll(".workspace-item")].find(x=>x.textContent.includes(name)),"reopen video card");
+          currentCard.querySelector("[data-action=play]").click();
+          await wait(()=>media.readyState>=2&&!media.seeking&&media.paused&&media.currentTime>=.9&&media.currentTime<1.2,"restore native video position");
+          el("close-media").click();
+        }
       }
       sessionStorage.setItem("lisbook-smoke-phase","pdf");
       location.href="reader.html?id="+id("sample.pdf");
