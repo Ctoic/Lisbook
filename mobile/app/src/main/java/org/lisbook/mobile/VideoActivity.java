@@ -37,12 +37,12 @@ public final class VideoActivity extends AppearanceActivity {
     private TextView status, times;
     private View play, pause, rewind, forward, subtitles, headerView, titleView, external, controlPane;
     private boolean wide;
-    private android.widget.Button mute, loop, volumeControl;
+    private android.widget.FrameLayout mute, loop, volumeControl, fullscreen;
     private float volume=1f;
     private String historyKey;
     private long lastHistoryWrite;
     private boolean muted, looping;
-    private android.widget.Button speed, fullscreen;
+    private android.widget.Button speed;
     private boolean expanded;
     private int originalFlags;
     private float rate=1f;
@@ -99,7 +99,7 @@ public final class VideoActivity extends AppearanceActivity {
             // On compact portrait phones allow controls to scroll rather than shrinking the video to zero.
             android.widget.ScrollView scroll=new android.widget.ScrollView(this);
             scroll.addView(commandPanel,new android.widget.ScrollView.LayoutParams(-1,-2));
-            int height=cfg.screenHeightDp<650?Math.max(160,cfg.screenHeightDp/3):Math.min(340,cfg.screenHeightDp/2);
+            int height=cfg.screenHeightDp<650?Math.max(144,cfg.screenHeightDp/3):Math.min(220,cfg.screenHeightDp/3);
             stage.addView(scroll,new LinearLayout.LayoutParams(-1,ui.dp(height)));controlPane=scroll;
         }
         surface.setOnClickListener(v->{if(expanded)controlPane.setVisibility(controlPane.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);});
@@ -141,21 +141,18 @@ public final class VideoActivity extends AppearanceActivity {
         controls.addView(times,new LinearLayout.LayoutParams(0,-2,1));
         ui.add(commandPanel,controls,0);
         LinearLayout options=ui.row();
-        speed=ui.button(rate+"×",false,this::chooseSpeed);
-        speed.setContentDescription(tr(R.string.l10n_web_copy_speed));
-        subtitles=ui.button(tr(R.string.l10n_video_subtitles),false,this::chooseSubtitles);
-        ui.weight(options,speed,0);ui.weight(options,subtitles,MobileUi.SPACE_2);
+        options.setGravity(android.view.Gravity.CENTER);
+        mute=ui.plainIconAction("volume",tr(R.string.l10n_video_mute),false,()->{muted=!muted;if(!muted&&volume==0){volume=1f;updateVolumeIcon();}if(player!=null)player.setVolume(muted?0f:volume);refresh();});
+        volumeControl=ui.plainIconAction("settings",tr(R.string.l10n_video_volume)+" · 100%",false,this::chooseVolume);
+        loop=ui.plainIconAction("repeat",tr(R.string.l10n_video_loop),false,()->{looping=!looping;if(player!=null)player.setRepeatMode(looping?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF);refresh();});
+        subtitles=ui.plainIconAction("captions",tr(R.string.l10n_video_subtitles),false,this::chooseSubtitles);
+        ui.action(options,mute,0);ui.action(options,volumeControl,0);ui.action(options,loop,0);ui.action(options,subtitles,0);
         ui.add(commandPanel,options,0);
-        LinearLayout soundOptions=ui.row();
-        mute=ui.button(tr(R.string.l10n_video_mute),false,()->{muted=!muted;if(!muted&&volume==0){volume=1f;volumeControl.setText(tr(R.string.l10n_video_volume)+" · 100%");}if(player!=null)player.setVolume(muted?0f:volume);refresh();});
-        loop=ui.button(tr(R.string.l10n_video_loop),false,()->{looping=!looping;if(player!=null)player.setRepeatMode(looping?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF);refresh();});
-        ui.weight(soundOptions,mute,0);ui.weight(soundOptions,loop,MobileUi.SPACE_2);ui.add(commandPanel,soundOptions,0);
-        volumeControl=ui.button(tr(R.string.l10n_video_volume)+" · 100%",false,this::chooseVolume);
-        ui.add(commandPanel,volumeControl,0);
-        fullscreen=ui.button(tr(R.string.l10n_video_fullscreen),false,()->setFullscreen(!expanded));
-        ui.add(commandPanel,fullscreen,MobileUi.SPACE_1);
-        external=ui.button(tr(R.string.l10n_web_copy_external_app),false,this::confirmExternal);
-        ui.add(commandPanel,external,MobileUi.SPACE_1);
+        LinearLayout displayOptions=ui.row();displayOptions.setGravity(android.view.Gravity.CENTER);
+        speed=ui.button(rate+"×",false,this::chooseSpeed);speed.setContentDescription(tr(R.string.l10n_web_copy_speed));displayOptions.addView(speed,new LinearLayout.LayoutParams(ui.dp(64),ui.dp(MobileUi.TARGET)));
+        fullscreen=ui.plainIconAction("maximize",tr(R.string.l10n_video_fullscreen),false,()->setFullscreen(!expanded));
+        external=ui.plainIconAction("external",tr(R.string.l10n_web_copy_external_app),false,this::confirmExternal);
+        ui.action(displayOptions,fullscreen,0);ui.action(displayOptions,external,0);ui.add(commandPanel,displayOptions,0);
         refresh();
     }
     @Override protected void onStart(){
@@ -202,8 +199,8 @@ public final class VideoActivity extends AppearanceActivity {
         play.setEnabled(ready&&!wantsPlay);pause.setEnabled(player!=null&&wantsPlay&&!failed);
         rewind.setEnabled(ready&&d>0&&player.isCurrentMediaItemSeekable());forward.setEnabled(rewind.isEnabled());
         mute.setEnabled(ready);loop.setEnabled(ready);volumeControl.setEnabled(ready);
-        mute.setText(tr(muted?R.string.l10n_video_unmute:R.string.l10n_video_mute));mute.setSelected(muted);
-        loop.setSelected(looping);loop.setText(tr(R.string.l10n_video_loop)+(looping?" ✓":""));
+        setVideoIcon(mute,muted?"volume-x":"volume",tr(muted?R.string.l10n_video_unmute:R.string.l10n_video_mute),muted);
+        setVideoIcon(loop,"repeat",tr(R.string.l10n_video_loop),looping);
         seek.setEnabled(ready&&d>0&&player.isCurrentMediaItemSeekable());
         speed.setEnabled(ready);subtitles.setEnabled(ready);
         if(!dragging){seek.setProgress(d>0?(int)Math.min(1000,p*1000/d):0);times.setText(clock(p)+" / "+clock(d));}
@@ -231,11 +228,17 @@ public final class VideoActivity extends AppearanceActivity {
         for(int i=99;i<keys.size();i++){String key=keys.get(i);edit.remove(key).remove("time:"+key);}
         edit.apply();
     }
+    private void setVideoIcon(android.widget.FrameLayout view,String glyph,String label,boolean active){
+        if(label.contentEquals(view.getContentDescription())&&view.isSelected()==active)return;
+        view.setContentDescription(label);view.setTooltipText(label);view.setSelected(active);
+        view.removeAllViews();view.addView(ui.icon(glyph,active?ui.ACCENT:ui.INK,23),new android.widget.FrameLayout.LayoutParams(ui.dp(23),ui.dp(23),android.view.Gravity.CENTER));
+    }
+    private void updateVolumeIcon(){setVideoIcon(volumeControl,"settings",tr(R.string.l10n_video_volume)+" · "+Math.round(volume*100)+"%",false);}
     private void chooseVolume(){
         final String[] values={"0%","25%","50%","75%","100%"};
         new LisbookDialog.Builder(this).setTitle(tr(R.string.l10n_video_volume)).setItems(values,(d,i)->{
             volume=i/4f;muted=volume==0;if(player!=null)player.setVolume(muted?0f:volume);
-            volumeControl.setText(tr(R.string.l10n_video_volume)+" · "+values[i]);refresh();
+            updateVolumeIcon();refresh();
         }).setNegativeButton(tr(R.string.l10n_common_cancel),null).show();
     }
     private void chooseSpeed(){
@@ -282,7 +285,8 @@ public final class VideoActivity extends AppearanceActivity {
         headerView.setVisibility(value?View.GONE:View.VISIBLE);
         titleView.setVisibility(value?View.GONE:View.VISIBLE);
         external.setVisibility(value?View.GONE:View.VISIBLE);
-        fullscreen.setText(tr(value?R.string.l10n_video_exit_fullscreen:R.string.l10n_video_fullscreen));
+        setVideoIcon(fullscreen,value?"minimize":"maximize",tr(value?R.string.l10n_video_exit_fullscreen:R.string.l10n_video_fullscreen),value);
+        decor.requestApplyInsets();
     }
     @Override public void onBackPressed(){if(expanded)setFullscreen(false);else super.onBackPressed();}
     private void confirmExternal(){
