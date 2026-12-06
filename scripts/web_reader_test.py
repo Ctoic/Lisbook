@@ -165,6 +165,18 @@ try:
         wait(lambda:media.evaluate("(m)=>!m.seeking&&m.currentTime>=0.9"))
         assert media.evaluate("(m)=>{const c=document.createElement('canvas');c.width=m.videoWidth;c.height=m.videoHeight;const x=c.getContext('2d');x.drawImage(m,0,0);const p=x.getImageData(20,20,1,1).data;return p[1]>p[0]+50&&p[1]>p[2]+50;}"), "Decoded green video frame"
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.locator("#reader-video-panel [data-video-action='video.rewind']").click()
+        page.wait_for_function("()=>document.querySelector('#reader-video').currentTime<0.1")
+        media.evaluate("(m)=>{m.currentTime=1;}")
+        page.wait_for_function("()=>{const m=document.querySelector('#reader-video');return !m.seeking&&m.currentTime>=0.9}")
+        page.locator("#reader-video-panel [data-video-action='mute']").click()
+        assert media.evaluate("(m)=>m.muted")
+        page.locator("#reader-video-panel [data-video-action='mute']").click()
+        assert not media.evaluate("(m)=>m.muted")
+        page.get_by_role("button",name="Lecture en boucle",exact=True).click()
+        assert media.evaluate("(m)=>m.loop")
+        page.get_by_role("button",name="Lecture en boucle",exact=True).click()
+        assert not media.evaluate("(m)=>m.loop")
         page.locator("#reader-video-panel .video-speed select").select_option("1.5")
         assert media.evaluate("(m)=>m.playbackRate")==1.5
         page.locator("#reader-video-panel input[type=file]").set_input_files({"name":"captions.vtt","mimeType":"text/vtt","buffer":b"WEBVTT\n\n00:00:00.000 --> 00:00:02.500\nLisbook subtitle\n"})
@@ -189,10 +201,11 @@ try:
         page.goto(base+"/library.html?format=video")
         card=page.locator(".library-card").filter(has_text="test.webm")
         expect(card).to_be_visible()
-        card.get_by_role("link",name="Lecture").click()
+        card.get_by_role("link",name="Reprendre la vidéo",exact=True).click()
         expect(page.locator("#reader-video")).to_be_visible()
         page.wait_for_function("()=>document.querySelector('#reader-video').videoWidth===160")
         expect(page.locator("#reader-save-video")).to_be_hidden()
+        page.wait_for_function("()=>{const m=document.querySelector('#reader-video');return !m.seeking&&m.paused&&m.currentTime>=0.9&&m.currentTime<1.2}")
         assert not external,external
         assert not errors,errors
         print("Offline WebM frame, controls, VTT cues, local save and library reopening passed")
