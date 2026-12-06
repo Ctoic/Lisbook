@@ -12,7 +12,10 @@ public final class NativeSmoke extends Instrumentation {
     private static void require(boolean ok,String reason){if(!ok)throw new AssertionError(reason);}
     private static void le(DataOutputStream d,int value,int bytes)throws IOException{for(int i=0;i<bytes;i++)d.writeByte(value>>(8*i));}
     private void wav(File path)throws IOException{
-        int bytes=8000*2*30;
+        wav(path,30);
+    }
+    private void wav(File path,int seconds)throws IOException{
+        int bytes=8000*2*seconds;
         try(DataOutputStream d=new DataOutputStream(new FileOutputStream(path))){
             d.writeBytes("RIFF");le(d,36+bytes,4);d.writeBytes("WAVEfmt ");le(d,16,4);le(d,1,2);le(d,1,2);le(d,8000,4);le(d,16000,4);le(d,2,2);le(d,16,2);d.writeBytes("data");le(d,bytes,4);d.write(new byte[bytes]);
         }
@@ -595,13 +598,14 @@ public final class NativeSmoke extends Instrumentation {
             waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"queue stop");
             File otherSecond=downloads.folder("124","2");
             require(otherSecond.mkdirs()||otherSecond.isDirectory(),"offline-only second chapter directory");
+            // Exercise natural completion independently of an asynchronous seek near EOF.
+            wav(downloads.audio("124","1"),3);
             wav(downloads.audio("124","2"));
             try(FileOutputStream out=new FileOutputStream(new File(otherSecond,"metadata.json"))){
                 out.write(new org.json.JSONObject().put("book","124").put("number","2").put("bookTitle","Fixture book 124").put("title","Chapter two").toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             }
             runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(downloads.uri("124","1")).putExtra("offline_only",true)));
-            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"124".equals(latest.get().getStringExtra("book_id"))&&latest.get().getBooleanExtra("offline_only",false),"offline-only chapter one");
-            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.SEEK).putExtra("position",29950)));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"124".equals(latest.get().getStringExtra("book_id"))&&"1".equals(latest.get().getStringExtra("chapter_number"))&&latest.get().getBooleanExtra("offline_only",false),"offline-only chapter one");
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"124".equals(latest.get().getStringExtra("book_id"))&&"2".equals(latest.get().getStringExtra("chapter_number"))&&latest.get().getBooleanExtra("offline_only",false),"offline-only automatic next chapter without a provider queue");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.STOP)));
             waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"offline-only queue stop");
