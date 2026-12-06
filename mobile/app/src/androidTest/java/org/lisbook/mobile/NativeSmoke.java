@@ -67,6 +67,15 @@ public final class NativeSmoke extends Instrumentation {
             betaManifest.put("channel","stable");require(!UpdateCheck.manifestMatches(betaManifest,betaAsset),"reject wrong channel manifest");
             require(UpdateCheck.select(new org.json.JSONArray().put(older).put(draft).put(candidate),true)==candidate,"select highest eligible beta independent of listing order");
             require(UpdateCheck.select(new org.json.JSONArray().put(candidate),false).length()==0,"stable list ignores beta");
+            org.json.JSONObject manual=new org.json.JSONObject().put("draft",false).put("prerelease",true).put("tag_name","android-test-rc35").put("assets",candidate.getJSONArray("assets"));
+            org.json.JSONArray withManual=new org.json.JSONArray().put(candidate).put(manual);
+            require(UpdateCheck.select(withManual,true,true)==manual&&UpdateCheck.manualTestVersion(manual,true).equals("1.0.0-rc.35"),"show published Android test candidate in beta settings");
+            require(UpdateCheck.select(withManual,true)==candidate&&UpdateCheck.asset(manual,true)==null,"manual test candidate cannot enter verified installation");
+            require(UpdateCheck.select(withManual,false,true).length()==0,"stable settings exclude manual test candidate");
+            require(UpdateCheck.manualTestVersion(new org.json.JSONObject(manual.toString()).put("draft",true),true).isEmpty()
+                &&UpdateCheck.manualTestVersion(new org.json.JSONObject(manual.toString()).put("prerelease",false),true).isEmpty(),"manual candidate must be a published prerelease");
+            org.json.JSONObject official=new org.json.JSONObject(candidate.toString()).put("tag_name","v1.0.0-rc.35");
+            require(UpdateCheck.select(withManual.put(official),true,true)==official,"official beta wins at the same version");
             require(UpdateCheck.release(new org.json.JSONObject().put("draft",false).put("prerelease",false).put("tag_name","v1.0.0")).equals("v1.0.0"),"stable release parsing");
             require(UpdateCheck.release(new org.json.JSONObject().put("draft",true).put("prerelease",false).put("tag_name","v1.0.0")).isEmpty(),"reject draft");
             require("audio".equals(LibraryStore.kind("chapter.M4B","application/octet-stream")),"M4B classification");

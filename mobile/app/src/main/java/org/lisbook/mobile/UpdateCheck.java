@@ -13,6 +13,7 @@ final class UpdateCheck {
     private static final String API="https://api.github.com/repos/YakeDev/Lisbook/releases/latest";
     private static final String STABLE="(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})";
     static final String RC=STABLE+"-rc\\.[1-9][0-9]{0,8}";
+    private static final String ANDROID_TEST_TAG="android-test-rc35";
     static String release(JSONObject j){return release(j,false);}
     static String release(JSONObject j,boolean beta){
         if(!(j.opt("draft") instanceof Boolean)||!(j.opt("prerelease") instanceof Boolean)||j.optBoolean("draft",true))return "";
@@ -29,21 +30,37 @@ final class UpdateCheck {
     static boolean newer(String tag,String current,boolean beta){
         return (tag.matches("v"+STABLE)||(beta&&tag.matches("v"+RC)))&&(current.matches(STABLE)||current.matches(RC))&&compare(tag.substring(1),current)>0;
     }
+    // This GitHub prerelease is available for manual installation only.
+    static String manualTestVersion(JSONObject release,boolean beta){
+        return beta&&Boolean.FALSE.equals(release.opt("draft"))&&Boolean.TRUE.equals(release.opt("prerelease"))
+            &&ANDROID_TEST_TAG.equals(release.optString("tag_name"))?"1.0.0-rc.35":"";
+    }
     static JSONObject select(org.json.JSONArray releases,boolean beta){
+        return select(releases,beta,false);
+    }
+    static JSONObject select(org.json.JSONArray releases,boolean beta,boolean forDisplay){
         JSONObject best=new JSONObject();String highest="";
         for(int n=0;n<Math.min(releases.length(),30);n++){
             JSONObject item=releases.optJSONObject(n);if(item==null)continue;
-            String tag=release(item,beta);if(tag.isEmpty())continue;
-            if(highest.isEmpty()||compare(tag.substring(1),highest.substring(1))>0){highest=tag;best=item;}
+            String tag=release(item,beta);
+            String version=tag.isEmpty()?(forDisplay?manualTestVersion(item,beta):""):tag.substring(1);
+            if(version.isEmpty())continue;
+            int order=highest.isEmpty()?1:compare(version,highest);
+            if(order>0||(order==0&&!tag.isEmpty()&&!manualTestVersion(best,beta).isEmpty())){
+                highest=version;best=item;
+            }
         }
         return best;
     }
     static String latest() throws Exception{return release(metadata());}
     static JSONObject metadata() throws Exception{return metadata(false);}
     static JSONObject metadata(boolean beta) throws Exception{
+        return metadata(beta,false);
+    }
+    static JSONObject metadata(boolean beta,boolean forDisplay) throws Exception{
         String raw=fetchMetadata(beta?"https://api.github.com/repos/YakeDev/Lisbook/releases?per_page=30":API,beta?1048576:262144);
         if(raw.isEmpty())return new JSONObject();
-        return beta?select(new org.json.JSONArray(raw),true):new JSONObject(raw);
+        return beta?select(new org.json.JSONArray(raw),true,forDisplay):new JSONObject(raw);
     }
     private static String fetchMetadata(String endpoint,int limit)throws Exception{
         HttpsURLConnection c=(HttpsURLConnection)new URL(endpoint).openConnection();
