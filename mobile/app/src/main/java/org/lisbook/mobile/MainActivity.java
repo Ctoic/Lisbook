@@ -29,15 +29,32 @@ public final class MainActivity extends AppearanceActivity {
     private LinearLayout shell,nav;
     private FrameLayout content;
     private View home;private ScrollView homeScroll;private LinearLayout recentPanel,shelfPanel,featuredPanel,contextPanel;private org.json.JSONObject contextBook;private final java.util.concurrent.ExecutorService catalogueWorker=java.util.concurrent.Executors.newSingleThreadExecutor();private boolean catalogueRequested=false;
-    private String selected="Home";private boolean readerImmersive=false;
+    private String selected="Home";private boolean readerImmersive=false,videoImmersive=false;
+    private int videoSystemFlags;
     private boolean readerOpenedFromSource;
     private android.window.OnBackInvokedCallback backCallback;
     private final BroadcastReceiver updates=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){mini.update(i);}};
     private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception ignored){}}
     private void library(String tab){startActivity(new Intent(this,LibraryActivity.class).putExtra("tab",tab));}
-    private void setReaderImmersive(boolean value){readerImmersive=value;if(nav!=null)nav.setVisibility(value?View.GONE:View.VISIBLE);if(mini!=null)mini.suppress(value);}
+    private void setReaderImmersive(boolean value){readerImmersive=value;updateImmersiveChrome();}
+    private void updateImmersiveChrome(){boolean hidden=readerImmersive||videoImmersive;if(nav!=null)nav.setVisibility(hidden?View.GONE:View.VISIBLE);if(mini!=null)mini.suppress(hidden);}
+    @SuppressWarnings("deprecation")
+    private void setVideoImmersive(boolean value){
+        if(videoImmersive==value)return;
+        View decor=getWindow().getDecorView();
+        videoImmersive=value;
+        if(value){
+            videoSystemFlags=decor.getSystemUiVisibility();
+            decor.setSystemUiVisibility(videoSystemFlags|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }else decor.setSystemUiVisibility(videoSystemFlags);
+        updateImmersiveChrome();decor.requestApplyInsets();
+    }
+    private void exitVideoImmersive(){
+        setVideoImmersive(false);
+        if(web!=null&&localReaderPage())web.evaluateJavascript("document.getElementById('reader-video-panel')?.dispatchEvent(new Event('lisbook-exit-video-fullscreen'))",null);
+    }
     private void route(String tab){
-        setReaderImmersive(false);
+        exitVideoImmersive();setReaderImmersive(false);
         if(tab.equals("Discover")){startActivity(new Intent(this,DiscoverActivity.class));return;}
         if(tab.equals("Library")||tab.equals("Listen")){library(tab);return;}
         readerOpenedFromSource=false;
@@ -46,7 +63,7 @@ public final class MainActivity extends AppearanceActivity {
         rebuildNav();
     }
     private void showWeb(String path){
-        setReaderImmersive(false);
+        exitVideoImmersive();setReaderImmersive(false);
         readerOpenedFromSource=false;
         selected="library.html".equals(path)?"Library":"Read";
         home.setVisibility(View.GONE);
@@ -93,7 +110,7 @@ public final class MainActivity extends AppearanceActivity {
         }else route("Read");
     }
     private String tr(int id,Object... args){return AppLanguage.text(this,id,args);}
-    private void rebuildNav(){LinearLayout previous=nav;nav=ui.nav(selected,this::route);ui.placeNav(shell,previous,nav);nav.setVisibility(readerImmersive?View.GONE:View.VISIBLE);}
+    private void rebuildNav(){LinearLayout previous=nav;nav=ui.nav(selected,this::route);ui.placeNav(shell,previous,nav);updateImmersiveChrome();}
     private View createHome(){
         ScrollView scroll=new ScrollView(this);
         homeScroll=scroll;
@@ -432,7 +449,7 @@ public final class MainActivity extends AppearanceActivity {
         s.setUserAgentString(s.getUserAgentString()+" LisbookAndroid/1.0 LisbookLocale/"+AppLanguage.locale(this));
         CookieManager.getInstance().setAcceptCookie(false);
         web.setWebViewClient(new WebViewClient(){
-            @Override public void onPageFinished(WebView v,String url){if(url==null||!"/reader.html".equals(Uri.parse(url).getPath()))setReaderImmersive(false);if(url!=null&&local(Uri.parse(url)))syncReaderAppearance();}
+            @Override public void onPageFinished(WebView v,String url){if(url==null||!"/reader.html".equals(Uri.parse(url).getPath())){setVideoImmersive(false);setReaderImmersive(false);}if(url!=null&&local(Uri.parse(url)))syncReaderAppearance();}
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){
                 if(!local(req.getUrl()))return true;
                 String path=req.getUrl().getPath();
@@ -445,7 +462,9 @@ public final class MainActivity extends AppearanceActivity {
                         else history.forgetWebDocument(key);
                         if("Home".equals(selected))renderRecent();
                     }else if(req.isForMainFrame()&&readerPage()){
-                        if("/reader-shell/focus/on".equals(path))setReaderImmersive(true);
+                        if("/reader-shell/video-fullscreen/on".equals(path))setVideoImmersive(true);
+                        else if("/reader-shell/video-fullscreen/off".equals(path))setVideoImmersive(false);
+                        else if("/reader-shell/focus/on".equals(path))setReaderImmersive(true);
                         else if("/reader-shell/focus/off".equals(path))setReaderImmersive(false);
                         else if("/reader-shell/back".equals(path))returnFromSourceDocument();
                     }
@@ -565,6 +584,7 @@ public final class MainActivity extends AppearanceActivity {
     @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();renderRecent();renderShelf();loadShelf();}
     @Override public void onBackPressed(){handleBack();}
     private void handleBack(){
+        if(videoImmersive){exitVideoImmersive();return;}
         if(readerImmersive){
             setReaderImmersive(false);
             web.evaluateJavascript("if(document.body.classList.contains('reader-focus'))document.getElementById('reader-focus').click()",null);
@@ -584,6 +604,7 @@ public final class MainActivity extends AppearanceActivity {
         else super.onBackPressed();
     }
     @Override protected void onDestroy(){
+        setVideoImmersive(false);
         if(Build.VERSION.SDK_INT>=33&&backCallback!=null){getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);backCallback=null;}
         if(pending!=null)pending.onReceiveValue(null);catalogueWorker.shutdownNow();web.destroy();super.onDestroy();
     }
