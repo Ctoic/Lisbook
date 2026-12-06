@@ -32,7 +32,16 @@ document.addEventListener("DOMContentLoaded",async()=>{
   const id=raw&&/^[1-9]\d{0,14}$/.test(raw)?Number(raw):null,invoke=(name,args={})=>core.invoke(name,args);
   let count=0,index=0,pdf=null,pdfTask=null,epub=null,book=null,busy=false,videoUrl=null,docKey="",renderedIndex=-1,pending=null,searchToken=0,tocToken=0,pdfItems=[],pdfViewport=null,epubStyles=[],epubAnchors=[],epubArt=[],imageUrls=[];
   const video=el("reader-video"),videoPanel=el("reader-video-panel"),videoStatus=el("reader-video-status");
+  const videoOptions=window.LisbookLibrary.videoOptions(video,videoPanel,videoStatus),videoSave=el("reader-save-video"),videoLibraryStatus=el("reader-video-library-status");
+  let videoFile=null;
+  videoSave.addEventListener("click",async()=>{
+    const chosen=videoFile;if(!chosen)return;videoSave.disabled=true;
+    try{await window.LisbookLibrary.videos.add(chosen);if(videoFile===chosen){videoSave.hidden=true;videoLibraryStatus.textContent=tr("video.saved");}}
+    catch(error){if(videoFile===chosen)videoLibraryStatus.textContent=tr(["video.invalid","video.library_limit"].includes(error.message)?error.message:"video.save_error");}
+    finally{videoSave.disabled=false;}
+  });
   function closeVideo(){
+    videoOptions.reset();videoFile=null;videoSave.hidden=true;videoLibraryStatus.textContent="";
     const old=videoUrl;videoUrl=null;
     video.pause();video.removeAttribute("src");video.load();
     video.hidden=true;videoPanel.hidden=true;videoStatus.textContent="";
@@ -356,7 +365,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
   async function restoreScroll(){let saved;try{saved=JSON.parse(localStorage.getItem(scrollKey())||"null");}catch{}if(!saved||saved.index!==index||!Number.isFinite(saved.ratio)||saved.ratio<0||saved.ratio>1)return;restoringScroll=true;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));if(horizontal()){const h=el("chapter-text");if(saved.horizontal)h.scrollLeft=saved.ratio*Math.max(0,h.scrollWidth-h.clientWidth);syncHorizontal();}else if(!saved.horizontal){const rect=el("reader-stage").getBoundingClientRect();window.scrollTo(0,Math.max(0,window.scrollY+rect.top+saved.ratio*Math.max(1,rect.height-120)));}restoringScroll=false;}
   function restorePosition(){try{index=Math.max(0,Math.min(count-1,Number(localStorage.getItem("lisbook-position-"+docKey))||0));}catch{index=0;}}
   async function loadPdf(bytes){pdfRotation=0;rotation.value="0";const lib=await import("./vendor/pdf.mjs");lib.GlobalWorkerOptions.workerSrc=new URL("./vendor/pdf.worker.mjs",location.href).href;pdfTask=lib.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:true,enableXfa:false,useWasm:false,maxImageSize:16000000,canvasMaxAreaInBytes:64000000});pdf=await pdfTask.promise;count=pdf.numPages;}
-  async function openFile(file,keep,savedCopy=false){
+  async function openFile(file,keep,savedCopy=false,savedVideo=false){
     if(!file||busy)return;
     saveScroll();
     searchToken++;
@@ -395,9 +404,13 @@ document.addEventListener("DOMContentLoaded",async()=>{
         epub=await window.LisbookWebReader.openEpub(file);
         count=epub.count;
       }else if(file.type.startsWith("video/")||/\.(mp4|mkv|webm|m4v)$/i.test(file.name)){
+        if(!window.LisbookLibrary.validVideo(file))throw Error(tr("video.invalid"));
+        videoFile=file;
         videoUrl=URL.createObjectURL(file);
         videoStatus.textContent=tr("common.loading");
-        videoPanel.hidden=false;video.hidden=false;
+        videoPanel.hidden=false;video.hidden=false;videoOptions.show();
+        videoSave.hidden=android||savedVideo;
+        if(!android&&!savedVideo)videoLibraryStatus.textContent=tr("video.temporary");
         video.src=videoUrl;
         status.textContent=tr("web.reader.video_prompt");
         return;
@@ -484,7 +497,13 @@ document.addEventListener("DOMContentLoaded",async()=>{
   readerFile.addEventListener("change",()=>openFile(readerFile.files[0],el("reader-keep").checked));
   el("reader-local").classList.add("reader-picker-ready");
   refreshDocuments();
-  if(hasSavedCopy)try{
+  const savedVideoId=params.get("video");
+  if(!android&&savedVideoId&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(savedVideoId))try{
+    const saved=await window.LisbookLibrary.videos.get(savedVideoId);
+    if(saved?.file)await openFile(saved.file,false,false,true);
+    else status.textContent=tr("web.reader.local_missing");
+  }catch{status.textContent=tr("web.reader.reopen_failed");}
+  if(hasSavedCopy&&!savedVideoId)try{
     const d=await window.LisbookLibrary.documents.get(savedKey);
     if(d?.file)await openFile(d.file,false,true);
     else status.textContent=tr("web.reader.local_missing");
