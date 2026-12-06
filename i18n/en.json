@@ -812,5 +812,20 @@
   "video.temporary": "Temporary playback. Save the video to find it in the library.",
   "video.track": "Track {number}",
   "video.library_intro": "Your audiobooks, PDFs, EPUBs and videos stored on this device.",
-  "video.save_error": "Could not save the video. Check available storage."
+  "video.save_error": "Could not save the video. Check available storage.",
+  "video.rewind": "Back 10 seconds",
+  "video.forward": "Forward 10 seconds",
+  "video.mute": "Mute",
+  "video.unmute": "Unmute",
+  "video.volume": "Volume",
+  "video.loop": "Loop playback",
+  "video.pip": "Picture in picture",
+  "video.pip_error": "Picture in picture unavailable.",
+  "video.progress": "Video position",
+  "video.restart": "Start over",
+  "video.history": "Recent videos",
+  "video.resume_error": "Could not save playback position.",
+  "video.resume": "Resume video",
+  "video.previous": "Previous video",
+  "video.next": "Next video"
 }
