@@ -148,7 +148,11 @@ public final class NativeSmoke extends Instrumentation {
             waitFor(()->videoState(video,false,1200),"native WebM seek");
             tapDescription(video,"Lecture");
             waitFor(()->videoState(video,true,1700),"native WebM resumes");
-            android.util.Log.i("LisbookSmoke","PASS: native WebM first frame, playback, pause, seek and resume");
+            tapText(video,"Plein écran");
+            waitFor(()->hasText(video,"Quitter le plein écran"),"native fullscreen entry");
+            runOnMainSync(video::onBackPressed);
+            waitFor(()->hasText(video,"Plein écran"),"native fullscreen Back restores controls");
+            android.util.Log.i("LisbookSmoke","PASS: native WebM first frame, playback, pause, seek, resume and fullscreen");
         }finally{
             runOnMainSync(video::finish);waitForIdleSync();clip.delete();
         }
