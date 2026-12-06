@@ -65,7 +65,23 @@
       try{work(store,v=>value=v,fail);}catch(e){fail(e);}
     });
   }
+  // Progress is small metadata, not a rewrite of the stored video Blob.
+  const videoProgressKey="lisbook.video.progress.v1";
+  function videoHistory(){
+    try{const data=JSON.parse(localStorage.getItem(videoProgressKey)||"{}");return data&&typeof data==="object"&&!Array.isArray(data)?data:{};}catch{return {};}
+  }
+  const validVideoId=id=>typeof id==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id);
+  function videoProgress(id,position,duration){
+    if(!validVideoId(id))return null;
+    const history=videoHistory();
+    if(position===undefined){const item=history[id];return item&&Number.isFinite(item.position)&&Number.isFinite(item.duration)&&Number.isFinite(item.updated)?item:null;}
+    if(!Number.isFinite(position)||!Number.isFinite(duration)||duration<=0)return null;
+    history[id]={position:Math.min(duration,Math.max(0,position)),duration,updated:Date.now()};
+    const bounded=Object.fromEntries(Object.entries(history).filter(([key,v])=>validVideoId(key)&&Number.isFinite(v?.updated)).sort((a,b)=>b[1].updated-a[1].updated).slice(0,30));
+    localStorage.setItem(videoProgressKey,JSON.stringify(bounded));return bounded[id];
+  }
   const videos=Object.freeze({
+    progress:videoProgress,history:videoHistory,
     list:()=>videoRun("readonly",(s,done)=>{s.getAll().onsuccess=e=>done(e.target.result);}),
     get:id=>videoRun("readonly",(s,done)=>{s.get(id).onsuccess=e=>done(e.target.result);}),
     add:file=>videoRun("readwrite",(s,done,fail)=>{
@@ -80,7 +96,7 @@
         }catch(error){fail(error);}
       };
     }),
-    remove:id=>videoRun("readwrite",(s,done)=>{s.delete(id).onsuccess=()=>done(true);}),
+    remove:async id=>{await videoRun("readwrite",(s,done)=>{s.delete(id).onsuccess=()=>done(true);});try{const h=videoHistory();delete h[id];localStorage.setItem(videoProgressKey,JSON.stringify(h));}catch{}return true;},
     change:(id,patch)=>videoRun("readwrite",(s,done,fail)=>{s.get(id).onsuccess=e=>{
       const item=e.target.result;if(!item){fail(Error("Missing video"));return;}
       if(Object.hasOwn(patch,"favorite"))item.favorite=!!patch.favorite;
@@ -99,6 +115,39 @@
     select.value="1";select.addEventListener("change",()=>{video.playbackRate=Number(select.value);});
     video.addEventListener("ratechange",()=>{if([...select.options].some(o=>Number(o.value)===video.playbackRate))select.value=String(video.playbackRate);});
     const button=(key,action)=>{const b=document.createElement("button");b.type="button";b.className="ui-button";b.textContent=tr(key);b.addEventListener("click",action);return b;};
+    const transport=document.createElement("div");transport.className="video-transport ui-actions";transport.hidden=true;
+    const iconButton=(key,glyph,action)=>{const b=button(key,action);b.className="ui-icon-button";b.dataset.videoAction=key;
+      window.LisbookIcons.set(b,glyph,tr(key));b.title=tr(key);return b;};
+    const toggle=()=>{if(video.paused||video.ended){if(video.ended)video.currentTime=0;video.play().catch(()=>{status.textContent=tr("web.storage.codec_error");});}else video.pause();};
+    const jump=delta=>{if(Number.isFinite(video.duration))video.currentTime=Math.max(0,Math.min(video.duration,video.currentTime+delta));};
+    const back=iconButton("video.rewind","rotate-ccw",()=>jump(-10)),play=iconButton("video.play","play",toggle),forward=iconButton("video.forward","rotate-cw",()=>jump(10));
+    const scrub=document.createElement("input");scrub.type="range";scrub.min="0";scrub.max="1000";scrub.value="0";scrub.className="video-scrub";scrub.setAttribute("aria-label",tr("video.progress"));
+    scrub.addEventListener("input",()=>{if(Number.isFinite(video.duration))video.currentTime=video.duration*Number(scrub.value)/1000;});
+    const time=document.createElement("output");time.className="micro video-clock";
+    const mute=button("video.mute",()=>{video.muted=!video.muted;});mute.dataset.videoAction="mute";
+    const volume=document.createElement("input");volume.type="range";volume.min="0";volume.max="1";volume.step=".05";volume.value="1";volume.setAttribute("aria-label",tr("video.volume"));
+    volume.addEventListener("input",()=>{video.volume=Number(volume.value);video.muted=false;});
+    const loop=button("video.loop",()=>{video.loop=!video.loop;sync();});loop.setAttribute("aria-pressed","false");
+    const pip=button("video.pip",async()=>{try{if(document.pictureInPictureElement===video)await document.exitPictureInPicture();else await video.requestPictureInPicture();}catch{status.textContent=tr("video.pip_error");}});
+    pip.hidden=!document.pictureInPictureEnabled||typeof video.requestPictureInPicture!=="function";
+    let lastPlaying=null;
+    function sync(){
+      const ready=video.readyState>=1&&!video.error,playing=!video.paused&&!video.ended,d=Number.isFinite(video.duration)?video.duration:0;
+      back.disabled=forward.disabled=scrub.disabled=!ready||d<=0;play.disabled=!ready;
+      if(playing!==lastPlaying){const key=playing?"audio.pause":"video.play";window.LisbookIcons.set(play,playing?"pause":"play",tr(key));play.title=tr(key);lastPlaying=playing;}
+      scrub.value=String(d?Math.min(1000,Math.round(video.currentTime/d*1000)):0);time.textContent=clock(video.currentTime)+" / "+clock(d);
+      volume.value=String(video.volume);mute.textContent=tr(video.muted?"video.unmute":"video.mute");mute.setAttribute("aria-pressed",String(video.muted));loop.setAttribute("aria-pressed",String(video.loop));
+    }
+    for(const event of ["loadedmetadata","timeupdate","play","pause","ended","volumechange","error","emptied"])video.addEventListener(event,sync);
+    transport.append(back,play,forward,scrub,time);
+    panel.addEventListener("keydown",event=>{
+      if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||transport.hidden||event.target.closest("input,select,button,textarea,a")||event.target===video)return;
+      if(event.key===" "){event.preventDefault();toggle();}
+      else if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();jump(event.key==="ArrowLeft"?-10:10);}
+      else if(event.key.toLowerCase()==="m"){video.muted=!video.muted;}
+      else if(event.key.toLowerCase()==="f"){event.preventDefault();full.click();}
+    });
+    panel.tabIndex=0;
     const file=document.createElement("input");file.type="file";file.accept=".vtt,text/vtt";file.hidden=true;
     let track=null,url=null,generation=0;
     function clearTrack(){generation++;if(track){track.track.mode="disabled";track.remove();track=null;}if(url){URL.revokeObjectURL(url);url=null;}file.value="";remove.hidden=true;}
@@ -125,10 +174,10 @@
       }catch{status.textContent=tr("video.fullscreen_error");}
     });
     document.addEventListener("fullscreenchange",()=>{full.textContent=tr(document.fullscreenElement===panel?"video.exit_fullscreen":"video.fullscreen");});
-    bar.append(label,add,remove,full,file);video.after(bar);
+    bar.append(mute,volume,loop,label,add,remove,full,pip,file);video.after(transport,bar);sync();
     return Object.freeze({
-      show(){bar.hidden=false;},
-      reset(){clearTrack();video.playbackRate=1;select.value="1";bar.hidden=true;if(document.fullscreenElement===panel)document.exitFullscreen().catch(()=>{});}
+      show(){bar.hidden=false;transport.hidden=false;sync();},
+      reset(){clearTrack();video.playbackRate=1;video.loop=false;select.value="1";bar.hidden=true;transport.hidden=true;if(document.pictureInPictureElement===video&&document.exitPictureInPicture)document.exitPictureInPicture().catch(()=>{});if(document.fullscreenElement===panel)document.exitFullscreen().catch(()=>{});}
     });
   }
   // Android owns its embedded reader's appearance; Web/Windows own theirs.
