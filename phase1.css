@@ -1275,3 +1275,11 @@ html body.reading-mode #reader-text[data-flow=pages]:not(.illustration-only) .ep
 .video-options .ui-button{min-height:var(--control-size);white-space:normal}
 :is(.video-panel,#native-player):fullscreen{display:flex;flex-direction:column;justify-content:center;align-items:stretch;background:var(--canvas);padding:var(--space-3);overflow:auto;max-width:none;max-height:none}
 :is(.video-panel,#native-player):fullscreen .video-stage{flex:1 1 auto;min-height:0;max-block-size:calc(100vh - 180px);aspect-ratio:auto}
+
+/* Video transport reuses the shared target size, text, accent and spacing. */
+.video-transport:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2);margin-block:var(--space-2)}
+.video-transport .ui-icon-button{flex:0 0 var(--control-size)}
+.video-transport .video-scrub{flex:1 1 100px;min-width:0;accent-color:var(--accent)}
+.video-transport .video-clock{white-space:nowrap;font-variant-numeric:tabular-nums}
+.video-options input[type=range]{max-inline-size:100px;accent-color:var(--accent)}
+.video-options button[aria-pressed=true]{color:var(--accent);background:var(--accent-soft)}
