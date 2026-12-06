@@ -163,10 +163,15 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          target: google_apis
+          # Full AOSP image: avoids NexusLauncher/Google services ANRs stealing focus.
+          target: default
           profile: pixel_6
           disable-animations: true
           script: |
+            set -e
+            adb shell input keyevent KEYCODE_WAKEUP
+            adb shell wm dismiss-keyguard
+            adb shell dumpsys webviewupdate
             adb install -r mobile/app/build/outputs/apk/debug/app-debug.apk
             adb install -r mobile/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w org.lisbook.mobile.test/org.lisbook.mobile.NativeSmoke | tee native-smoke.txt
