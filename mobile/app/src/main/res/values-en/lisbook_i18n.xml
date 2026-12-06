@@ -272,13 +272,21 @@
     <string name="l10n_settings_theme_light" formatted="false">"Light"</string>
     <string name="l10n_settings_theme_system" formatted="false">"System"</string>
     <string name="l10n_video_exit_fullscreen" formatted="false">"Exit fullscreen"</string>
+    <string name="l10n_video_forward" formatted="false">"Forward 10 seconds"</string>
     <string name="l10n_video_fullscreen" formatted="false">"Fullscreen"</string>
+    <string name="l10n_video_loop" formatted="false">"Loop playback"</string>
+    <string name="l10n_video_mute" formatted="false">"Mute"</string>
     <string name="l10n_video_no_subtitles" formatted="false">"No compatible subtitles"</string>
     <string name="l10n_video_open" formatted="false">"Open video"</string>
     <string name="l10n_video_play" formatted="false">"Play video"</string>
+    <string name="l10n_video_restart" formatted="false">"Start over"</string>
+    <string name="l10n_video_resume_error" formatted="false">"Could not save playback position."</string>
+    <string name="l10n_video_rewind" formatted="false">"Back 10 seconds"</string>
     <string name="l10n_video_subtitles" formatted="false">"Subtitles"</string>
     <string name="l10n_video_subtitles_off" formatted="false">"Off"</string>
     <string name="l10n_video_track" formatted="false">"Track {number}"</string>
+    <string name="l10n_video_unmute" formatted="false">"Unmute"</string>
+    <string name="l10n_video_volume" formatted="false">"Volume"</string>
     <string name="l10n_web_catalogue_audio_unavailable" formatted="false">"Audio unavailable"</string>
     <string name="l10n_web_catalogue_back" formatted="false">"Back to catalogue"</string>
     <string name="l10n_web_catalogue_chapter_count" formatted="false">"{count} chapters"</string>
