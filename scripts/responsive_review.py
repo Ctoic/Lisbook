@@ -70,8 +70,29 @@ try:
         startup.reload()
         assert startup.locator("#lisbook-startup").is_hidden()
         startup.close()
+        # Fresh Web/Windows profiles follow the OS; explicit choices persist and sync tabs.
+        appearance=browser.new_context(color_scheme="light")
+        settings=appearance.new_page()
+        peer=appearance.new_page()
+        base=f"http://127.0.0.1:{server.server_port}"
+        settings.goto(base+"/workspace.html")
+        peer.goto(base+"/index.html")
+        assert settings.locator("#app-theme").input_value()=="system"
+        assert settings.locator("html").get_attribute("data-app-theme")=="light"
+        settings.locator("#app-theme").select_option("dark")
+        peer.wait_for_function("document.documentElement.dataset.appTheme==='dark'")
+        settings.reload()
+        assert settings.locator("#app-theme").input_value()=="dark"
+        settings.emulate_media(color_scheme="light")
+        assert settings.locator("html").get_attribute("data-app-theme")=="dark"
+        settings.locator("#app-theme").select_option("system")
+        settings.emulate_media(color_scheme="dark")
+        settings.wait_for_function("document.documentElement.dataset.appTheme==='dark'")
+        settings.emulate_media(color_scheme="light")
+        settings.wait_for_function("document.documentElement.dataset.appTheme==='light'")
+        appearance.close()
         for width,height in [(320,720),(360,800),(599,900),(600,900),(768,1024),(900,1200),(1024,1366),(1024,768),(999,768),(1000,768),(1280,800),(1282,590),(1440,900)]:
-            page=browser.new_page(viewport={"width":width,"height":height})
+            page=browser.new_page(viewport={"width":width,"height":height},color_scheme="dark")
             def fixture(route):
                 q=parse_qs(urlparse(route.request.url).query)
                 books=[{"id":str(i),"title":"Fixture book "+str(i),"author":"Test author","language":"English","duration":"2:00"} for i in range(1,7)]
