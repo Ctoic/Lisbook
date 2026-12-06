@@ -134,6 +134,13 @@ public final class MainActivity extends Activity {
     }
     private void pinHomeHeader(ScrollView scroll){
         LinearLayout header=ui.screenHeader("Accueil");
+        if(!ui.rail()){
+            View mark=ui.icon("brand",MobileUi.ACCENT,24);
+            mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams markLayout=new LinearLayout.LayoutParams(ui.dp(24),ui.dp(24));
+            markLayout.setMarginEnd(ui.dp(MobileUi.SPACE_2));
+            header.addView(mark,0,markLayout);
+        }
         ui.action(header,ui.plainIconAction("audio","Ouvrir un audio",false,()->startActivity(new Intent(this,LibraryActivity.class)
             .putExtra("tab","Listen").putExtra("pick_audio",true))),8);
         ui.pinHeader(scroll,header);

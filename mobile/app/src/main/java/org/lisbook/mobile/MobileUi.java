@@ -288,7 +288,7 @@ final class MobileUi {
         String[] labels={"Home","Library","Discover","Read","Settings"};
         String[] captions={"Accueil","Bibliothèque","Découvrir","Lecture",side?"Paramètres":"Réglages"};
         String[] icons={"home","library","discover","book","settings"};
-        if(labelled){LinearLayout brand=row();pad(brand,8,8,4,10);brand.addView(icon("book",ACCENT,24));TextView word=heading("Lisbook",17);pad(word,8,0,0,0);brand.addView(word);bar.addView(brand,new LinearLayout.LayoutParams(-1,dp(48)));}
+        if(labelled){LinearLayout brand=row();pad(brand,8,8,4,10);brand.addView(icon("brand",ACCENT,24));TextView word=heading("Lisbook",17);pad(word,8,0,0,0);brand.addView(word);bar.addView(brand,new LinearLayout.LayoutParams(-1,dp(48)));}
         for(int i=0;i<labels.length;i++){
             String label=labels[i];
             boolean settings=label.equals("Settings"),selected=label.equals(active);

@@ -41,7 +41,7 @@ body:not(.reading-mode) .reader-hub .reader-hub-shortcuts {
 .reader-hub > #reader-local.reader-import-panel {
   background:linear-gradient(145deg,var(--accent-soft),var(--surface) 78%);
 }
-.reader-hub :is(#reader-local,#reader-saved,#reader-notebook) .reader-section-title {
+.reader-hub :is(#reader-local,#reader-saved,#reader-notebook).reader-dashboard-card .reader-section-title {
   display:flex;
   align-items:center;
   gap:var(--space-2);
@@ -155,7 +155,8 @@ body:not(.reading-mode) .reader-hub .reader-hub-shortcuts {
   grid-area:auto;
 }
 .reader-hub .reader-setting-field:has(> select[hidden]) { display:none; }
-.reader-hub .reader-field > label {
+.reader-hub #reader-notebook.ui-panel .reader-field > label,
+.reader-hub #reader-settings.ui-panel .reader-field > label {
   display:block;
   margin:0;
   color:var(--muted);
@@ -186,6 +187,7 @@ body:not(.reading-mode) .reader-hub .reader-hub-shortcuts {
 .reader-hub #reader-notebook .reader-export-copy textarea { margin:0; }
 .reader-return-link { justify-self:start; }
 
+.reading-mode .reader-hub .reader-topbar { z-index:32; }
 .reading-mode .reader-hub .reader-topbar > .ui-button,
 .reading-mode .reader-hub .reader-topbar > .ui-icon-button:not(#reader-exit) {
   min-height:var(--control-size);
@@ -247,7 +249,12 @@ body:not(.reading-mode) .reader-hub .reader-hub-shortcuts {
 .reading-mode .reader-hub #reader-panel .reader-bottom .ui-icon-button {
   background:var(--surface);
 }
-.reading-mode .reader-hub #reader-panel .reader-context-panel.ui-panel {
+.reading-mode .reader-hub #reader-panel :is(#reader-settings,#reader-sidebar,#reader-notebook).reader-context-panel {
+  top:calc(var(--reader-top-height,112px) + var(--space-2));
+  max-height:max(
+    var(--control-size),
+    calc(100dvh - var(--reader-top-height,112px) - var(--reader-footer-height,104px) - var(--space-5))
+  );
   padding:var(--space-3);
   border-radius:var(--radius-panel);
 }

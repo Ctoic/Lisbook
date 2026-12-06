@@ -456,14 +456,14 @@ document.addEventListener("DOMContentLoaded",async()=>{
   if(typeof ResizeObserver==="function"){
     const observer=new ResizeObserver(()=>{if(horizontal()&&!panel.hidden)syncHorizontal();});
     observer.observe(el("chapter-text"));
-    if(android){
-      const chromeObserver=new ResizeObserver(()=>{
-        panel.style.setProperty("--reader-top-height",Math.ceil(topbar.getBoundingClientRect().height)+"px");
-        panel.style.setProperty("--reader-footer-height",Math.ceil(footer.getBoundingClientRect().height)+"px");
-      });
-      chromeObserver.observe(topbar);
-      chromeObserver.observe(footer);
-    }
+    const chromeObserver=new ResizeObserver(()=>{
+      const topHeight=Math.ceil(topbar.getBoundingClientRect().height);
+      const footerHeight=Math.ceil(footer.getBoundingClientRect().height);
+      if(topHeight)panel.style.setProperty("--reader-top-height",topHeight+"px");
+      if(footerHeight)panel.style.setProperty("--reader-footer-height",footerHeight+"px");
+    });
+    chromeObserver.observe(topbar);
+    chromeObserver.observe(footer);
   }
   window.addEventListener("resize",()=>panelRefit());
   window.addEventListener("pagehide",()=>{saveScroll();if(pdfTask)pdfTask.destroy().catch(()=>{});if(videoUrl)URL.revokeObjectURL(videoUrl);clearImages();});
