@@ -812,5 +812,20 @@
   "video.temporary": "Lecture temporaire. Enregistrez la vidéo pour la retrouver dans la bibliothèque.",
   "video.track": "Piste {number}",
   "video.library_intro": "Vos livres audio, PDF, EPUB et vidéos conservés sur cet appareil.",
-  "video.save_error": "Impossible d’enregistrer la vidéo. Vérifiez l’espace disponible."
+  "video.save_error": "Impossible d’enregistrer la vidéo. Vérifiez l’espace disponible.",
+  "video.rewind": "Reculer de 10 secondes",
+  "video.forward": "Avancer de 10 secondes",
+  "video.mute": "Couper le son",
+  "video.unmute": "Rétablir le son",
+  "video.volume": "Volume",
+  "video.loop": "Lecture en boucle",
+  "video.pip": "Image dans l’image",
+  "video.pip_error": "Image dans l’image indisponible.",
+  "video.progress": "Position vidéo",
+  "video.restart": "Recommencer",
+  "video.history": "Vidéos récentes",
+  "video.resume_error": "Impossible de mémoriser la position.",
+  "video.resume": "Reprendre la vidéo",
+  "video.previous": "Vidéo précédente",
+  "video.next": "Vidéo suivante"
 }
