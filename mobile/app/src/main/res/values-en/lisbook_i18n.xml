@@ -262,6 +262,11 @@
     <string name="l10n_navigation_settings" formatted="false">"Settings"</string>
     <string name="l10n_settings_appearance" formatted="false">"Appearance"</string>
     <string name="l10n_settings_language" formatted="false">"Language"</string>
+    <string name="l10n_settings_language_en" formatted="false">"English"</string>
+    <string name="l10n_settings_language_fr" formatted="false">"Français"</string>
+    <string name="l10n_settings_language_notice" formatted="false">"Language is saved locally. Other tabs and already open documents use the choice the next time they are opened."</string>
+    <string name="l10n_settings_language_reader_notice" formatted="false">"Already open documents keep their language until reopened to preserve reading."</string>
+    <string name="l10n_settings_language_system" formatted="false">"System language"</string>
     <string name="l10n_settings_personalization" formatted="false">"Personalisation"</string>
     <string name="l10n_settings_theme_dark" formatted="false">"Dark"</string>
     <string name="l10n_settings_theme_light" formatted="false">"Light"</string>

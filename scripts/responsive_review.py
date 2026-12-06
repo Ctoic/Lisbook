@@ -56,13 +56,13 @@ Thread(target=server.serve_forever,daemon=True).start()
 try:
     with sync_playwright() as p:
         browser=p.chromium.launch()
-        brand_page=browser.new_page(viewport={"width":360,"height":800},reduced_motion="reduce")
+        brand_page=browser.new_page(locale="fr-FR",viewport={"width":360,"height":800},reduced_motion="reduce")
         brand_page.goto(f"http://127.0.0.1:{server.server_port}/index.html")
         assert brand_page.locator("#lisbook-startup").is_hidden()
         assert "lisbook-symbol.svg" in brand_page.locator(".brand-mark").evaluate("(e)=>getComputedStyle(e).maskImage")
         assert brand_page.request.get(f"http://127.0.0.1:{server.server_port}/branding/headphones-v1/lisbook-symbol.svg").ok
         brand_page.close()
-        startup=browser.new_page(viewport={"width":360,"height":800},reduced_motion="no-preference")
+        startup=browser.new_page(locale="fr-FR",viewport={"width":360,"height":800},reduced_motion="no-preference")
         startup.goto(f"http://127.0.0.1:{server.server_port}/index.html")
         startup.wait_for_function('sessionStorage.getItem("lisbook.brand.startup.v1") === "1"')
         assert startup.locator("#lisbook-startup .startup-wave").count()==5
@@ -71,7 +71,7 @@ try:
         assert startup.locator("#lisbook-startup").is_hidden()
         startup.close()
         # Fresh Web/Windows profiles follow the OS; explicit choices persist and sync tabs.
-        appearance=browser.new_context(color_scheme="light")
+        appearance=browser.new_context(locale="fr-FR",color_scheme="light")
         settings=appearance.new_page()
         peer=appearance.new_page()
         base=f"http://127.0.0.1:{server.server_port}"
@@ -92,9 +92,14 @@ try:
         expect(settings.locator("html")).to_have_attribute("data-app-theme","light")
         appearance.close()
         # Preview explicit English without exposing an incomplete language picker.
-        language=browser.new_context(viewport={"width":360,"height":800},reduced_motion="reduce")
+        language=browser.new_context(locale="fr-FR",viewport={"width":360,"height":800},reduced_motion="reduce")
         translated=language.new_page()
-        translated.add_init_script("localStorage.setItem('lisbook-app-language','en')")
+        translated.goto(base+"/workspace.html")
+        expect(translated.locator("#app-language")).to_have_value("system")
+        expect(translated.locator("html")).to_have_attribute("lang","fr")
+        translated.locator("#app-language").select_option("en")
+        expect(translated.locator("html")).to_have_attribute("lang","en")
+        expect(translated.locator("#app-language")).to_have_value("en")
         for route,heading in [("index.html","Your reading space"),("workspace.html","Settings"),("library.html","My library"),("reader.html","Reading")]:
             translated.goto(base+"/"+route)
             expect(translated.locator("html")).to_have_attribute("lang","en")
@@ -111,9 +116,20 @@ try:
         expect(translated.locator("#toggle-import .ui-label")).to_have_text("Import audio")
         translated.goto(base+"/player.html")
         expect(translated.locator("#queue-count")).to_have_text("0 tracks")
+        translated.goto(base+"/workspace.html")
+        translated.locator("#app-language").select_option("system")
+        expect(translated.locator("html")).to_have_attribute("lang","fr")
         language.close()
+        fallback=browser.new_page(locale="de-DE")
+        fallback.goto(base+"/workspace.html")
+        expect(fallback.locator("html")).to_have_attribute("lang","en")
+        fallback.close()
+        native_english=browser.new_page(locale="fr-FR",user_agent="LisbookAndroid/1.0 LisbookLocale/en")
+        native_english.goto(base+"/reader.html")
+        expect(native_english.locator("html")).to_have_attribute("lang","en")
+        native_english.close()
         # Embedded Android reader uses the native effective theme, not browser storage.
-        embedded=browser.new_page(user_agent="LisbookAndroid/1.0",color_scheme="light")
+        embedded=browser.new_page(locale="fr-FR",user_agent="LisbookAndroid/1.0",color_scheme="light")
         embedded.goto(base+"/reader.html")
         embedded.evaluate("() => window.LisbookAppearance.setNativeTheme('dark')")
         expect(embedded.locator("html")).to_have_attribute("data-app-theme","dark")
@@ -123,7 +139,7 @@ try:
         expect(embedded.locator("html")).to_have_attribute("data-app-theme","light")
         embedded.close()
         for width,height in [(320,720),(360,800),(599,900),(600,900),(768,1024),(900,1200),(1024,1366),(1024,768),(999,768),(1000,768),(1280,800),(1282,590),(1440,900)]:
-            page=browser.new_page(viewport={"width":width,"height":height},color_scheme="dark")
+            page=browser.new_page(locale="fr-FR",viewport={"width":width,"height":height},color_scheme="dark")
             def fixture(route):
                 q=parse_qs(urlparse(route.request.url).query)
                 books=[{"id":str(i),"title":"Fixture book "+str(i),"author":"Test author","language":"English","duration":"2:00"} for i in range(1,7)]
@@ -172,7 +188,7 @@ try:
             page.close()
         # Resize the existing page rather than reloading: navigation and playback
         # controls must reflow while retaining the current route and DOM.
-        rotation=browser.new_page(viewport={"width":768,"height":1024})
+        rotation=browser.new_page(locale="fr-FR",viewport={"width":768,"height":1024})
         rotation.goto(f"http://127.0.0.1:{server.server_port}/player.html")
         rotation.locator("#keyboard-player").wait_for()
         rotation.evaluate("document.querySelector('#keyboard-player').dataset.rotationFixture='kept'")
@@ -187,7 +203,7 @@ try:
         rotation.close()
         # Separate checks for the alternate color palette, landscape and text enlargement.
         for width,height in [(320,720),(360,800),(768,1024),(900,500),(1440,900)]:
-            page=browser.new_page(viewport={"width":width,"height":height},reduced_motion="reduce")
+            page=browser.new_page(locale="fr-FR",viewport={"width":width,"height":height},reduced_motion="reduce")
             page.route("**/api/librivox?*",fixture)
             page.add_init_script("localStorage.setItem('lisbook-app-theme','light')")
             for file in ["index.html","library.html","online.html","reader.html","workspace.html","player.html"]:

@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as tmp:
     Thread(target=server.serve_forever,daemon=True).start()
     try:
         with sync_playwright() as p:
-            browser=p.chromium.launch();context=browser.new_context();page=context.new_page()
+            browser=p.chromium.launch();context=browser.new_context(locale="fr-FR");page=context.new_page()
             base=f"http://127.0.0.1:{server.server_port}"
             page.goto(base+"/workspace.html")
             page.locator("#offline-enable").click()

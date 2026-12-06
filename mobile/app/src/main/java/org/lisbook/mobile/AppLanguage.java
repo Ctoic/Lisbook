@@ -9,11 +9,22 @@ import java.util.Locale;
 final class AppLanguage {
     private static final String FILE="lisbook-language", KEY="locale";
     private AppLanguage(){}
-    static String normalize(String value){return "en".equals(value)?"en":"fr";}
-    static String locale(Context context){
-        return normalize(context.getSharedPreferences(FILE,Context.MODE_PRIVATE).getString(KEY,"fr"));
+    static String normalize(String value){return "en".equals(value)||"fr".equals(value)?value:"system";}
+    static String mode(Context context){
+        return normalize(context.getSharedPreferences(FILE,Context.MODE_PRIVATE).getString(KEY,"system"));
     }
-    // Reserved for the later complete language settings flow and instrumented previews.
+    static String resolve(String mode,Locale system){
+        String choice=normalize(mode);
+        if(!"system".equals(choice))return choice;
+        return "fr".equals(system.getLanguage())?"fr":"en";
+    }
+    static String locale(Context context){
+        LocaleList locales=context.getResources().getConfiguration().getLocales();
+        return resolve(mode(context),locales.isEmpty()?Locale.ENGLISH:locales.get(0));
+    }
+    static String label(Context context,String value){
+        return text(context,"fr".equals(value)?R.string.l10n_settings_language_fr:"en".equals(value)?R.string.l10n_settings_language_en:R.string.l10n_settings_language_system);
+    }
     static void set(Context context,String value){
         context.getSharedPreferences(FILE,Context.MODE_PRIVATE).edit().putString(KEY,normalize(value)).apply();
     }

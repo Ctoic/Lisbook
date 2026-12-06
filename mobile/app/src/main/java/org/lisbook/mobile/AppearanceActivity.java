@@ -8,8 +8,10 @@ import android.view.Window;
 /** Rebind native screens when a locally saved appearance choice changes. */
 abstract class AppearanceActivity extends Activity {
     private boolean appliedLight;
+    private String appliedLocale;
     @Override protected void onCreate(Bundle state){
         appliedLight=AppAppearance.isLight(this);
+        appliedLocale=AppLanguage.locale(this);
         setTheme(appliedLight?android.R.style.Theme_Material_Light_NoActionBar:android.R.style.Theme_Material_NoActionBar);
         super.onCreate(state);
         applyWindowAppearance();
@@ -25,7 +27,9 @@ abstract class AppearanceActivity extends Activity {
     }
     final boolean refreshAppearance(){
         boolean light=AppAppearance.isLight(this);
-        if(light==appliedLight)return false;
+        String locale=AppLanguage.locale(this);
+        if(light==appliedLight&&locale.equals(appliedLocale))return false;
+        appliedLocale=locale;
         appliedLight=light;
         setTheme(light?android.R.style.Theme_Material_Light_NoActionBar:android.R.style.Theme_Material_NoActionBar);
         applyWindowAppearance();

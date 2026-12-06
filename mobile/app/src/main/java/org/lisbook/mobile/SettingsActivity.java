@@ -28,6 +28,7 @@ public final class SettingsActivity extends AppearanceActivity {
 
         LinearLayout appearance=section(body,tr(R.string.l10n_settings_personalization),0);
         row(appearance,"settings",tr(R.string.l10n_settings_appearance),AppAppearance.label(this,AppAppearance.mode(this)),this::chooseAppearance);
+        row(appearance,"settings",tr(R.string.l10n_settings_language),AppLanguage.label(this,AppLanguage.mode(this)),this::chooseLanguage);
         LinearLayout storage=section(body,tr(R.string.l10n_android_settings_storage),MobileUi.SPACE_5);
         row(storage,"folder",tr(R.string.l10n_android_settings_folders),tr(R.string.l10n_android_settings_authorized),()->
             startActivity(new Intent(this,LibraryActivity.class).putExtra("storage",true)));
@@ -45,6 +46,16 @@ public final class SettingsActivity extends AppearanceActivity {
         ui.add(body,ui.text(tr(R.string.l10n_android_settings_rights),12,ui.MUTED,false),MobileUi.SPACE_3);
     }
     private String tr(int id,Object... args){return AppLanguage.text(this,id,args);}
+    private void chooseLanguage(){
+        if(transferring||checking)return;
+        String[] modes={"system","fr","en"};
+        String current=AppLanguage.mode(this);
+        String[] labels=new String[modes.length];
+        for(int i=0;i<modes.length;i++)labels[i]=AppLanguage.label(this,modes[i])+(modes[i].equals(current)?"  ✓":"");
+        new LisbookDialog.Builder(this).setTitle(tr(R.string.l10n_settings_language)).setMessage(tr(R.string.l10n_settings_language_reader_notice)).setItems(labels,(d,n)->{
+            if(!modes[n].equals(current)){AppLanguage.set(this,modes[n]);AudioService.refreshLanguage();recreate();}
+        }).setNegativeButton(tr(R.string.l10n_common_cancel),null).show();
+    }
     private void chooseAppearance(){
         if(transferring||checking)return;
         final String[] modes={AppAppearance.SYSTEM,AppAppearance.LIGHT,AppAppearance.DARK};
@@ -154,7 +165,7 @@ public final class SettingsActivity extends AppearanceActivity {
     private void confirmUpdate(){
         if(transferring||checking||detectedTag.isEmpty()||!UpdateCheck.newer(detectedTag,BuildConfig.VERSION_NAME,beta))return;
         final boolean selectedBeta=beta;final String confirmedTag=detectedTag;
-        new LisbookDialog.Builder(this).setTitle(tr(R.string.l10n_web_updates_install_version,"version",confirmedTag)").setMessage((confirmedTag.contains("-rc.")?"Cette version Bêta peut présenter des anomalies. Sauvegardez vos données. ":"")+tr(R.string.l10n_android_settings_verify_file)).setNegativeButton(tr(R.string.l10n_common_cancel),null).setPositiveButton(tr(R.string.l10n_web_updates_continue),(d,w)->{
+        new LisbookDialog.Builder(this).setTitle(tr(R.string.l10n_web_updates_install_version,"version",confirmedTag)).setMessage((confirmedTag.contains("-rc.")?"Cette version Bêta peut présenter des anomalies. Sauvegardez vos données. ":"")+tr(R.string.l10n_android_settings_verify_file)).setNegativeButton(tr(R.string.l10n_common_cancel),null).setPositiveButton(tr(R.string.l10n_web_updates_continue),(d,w)->{
             if(!getPackageManager().canRequestPackageInstalls()){try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,android.net.Uri.parse("package:"+getPackageName())));updateStatus.setText(tr(R.string.l10n_android_settings_allow_install));}catch(Exception e){updateStatus.setText(tr(R.string.l10n_android_settings_permission_unavailable));}return;}
             transferring=true;channelButton.setEnabled(false);transferCancel.set(false);updateButton.setEnabled(false);installButton.setEnabled(false);cancelUpdate.setVisibility(View.VISIBLE);updateStatus.setText(tr(R.string.l10n_android_settings_verifying));
             updateStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_NONE);

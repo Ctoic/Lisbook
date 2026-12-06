@@ -791,5 +791,7 @@
   "android.service.focus_error": "Audio output unavailable",
   "android.service.player": "Audio player",
   "android.service.channel": "Audiobook playback",
-  "android.service.chapter_unavailable": "Chapter unavailable. Try again."
+  "android.service.chapter_unavailable": "Chapter unavailable. Try again.",
+  "settings.language_notice": "Language is saved locally. Other tabs and already open documents use the choice the next time they are opened.",
+  "settings.language_reader_notice": "Already open documents keep their language until reopened to preserve reading."
 }

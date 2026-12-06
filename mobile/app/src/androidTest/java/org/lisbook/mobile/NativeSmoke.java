@@ -451,7 +451,7 @@ public final class NativeSmoke extends Instrumentation {
         return visible.get();
     }
     private void reviewLanguage(Context context){
-        String saved=AppLanguage.locale(context);
+        String saved=AppLanguage.mode(context);
         try{
             AppLanguage.set(context,"en");
             require(AppLanguage.text(context,R.string.l10n_navigation_home).equals("Home"),"English native resources");
@@ -468,7 +468,9 @@ public final class NativeSmoke extends Instrumentation {
             });
             AppLanguage.set(context,"fr");
             require(AppLanguage.text(context,R.string.l10n_navigation_home).equals("Accueil"),"French native resources");
-            require(AppLanguage.normalize("unsupported").equals("fr"),"preview fallback");
+            require(AppLanguage.normalize("unsupported").equals("system"),"invalid mode fallback");
+            require(AppLanguage.resolve("system",java.util.Locale.FRANCE).equals("fr"),"French system");
+            require(AppLanguage.resolve("system",java.util.Locale.GERMANY).equals("en"),"English fallback");
         }finally{AppLanguage.set(context,saved);}
     }
     private void reviewAppearance(Context context){
@@ -492,7 +494,7 @@ public final class NativeSmoke extends Instrumentation {
         }finally{AppAppearance.set(context,saved);}
     }
     @Override public void onStart(){
-        Bundle result=new Bundle();Context c=getTargetContext();AtomicReference<Intent> latest=new AtomicReference<>();
+        Bundle result=new Bundle();Context c=getTargetContext();String savedMode=AppLanguage.mode(c);AppLanguage.set(c,"fr");AtomicReference<Intent> latest=new AtomicReference<>();
         java.util.List<String> offlinePlayback=java.util.Collections.synchronizedList(new java.util.ArrayList<>());
         BroadcastReceiver receiver=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){
             latest.set(i);
@@ -739,6 +741,6 @@ public final class NativeSmoke extends Instrumentation {
             require(c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).getInt(source.toString(),0)>0,"persisted position");require(new ReadingState(c).recent().stream().anyMatch(o->source.toString().equals(o.optString("uri"))),"recent playback persists");for(int n=123;n<=128;n++)downloads.remove(String.valueOf(n),"1");
             result.putString("stream","PASS: classification, real WAV, pause/resume, background progress and persistence\n");finish(Activity.RESULT_OK,result);
         }catch(Throwable e){result.putString("stream","FAIL: "+android.util.Log.getStackTraceString(e));finish(Activity.RESULT_CANCELED,result);}
-        finally{c.stopService(new Intent(c,AudioService.class));if(registered)c.unregisterReceiver(receiver);if(activity!=null){Activity a=activity;runOnMainSync(a::finish);}}
+        finally{AppLanguage.set(c,savedMode);c.stopService(new Intent(c,AudioService.class));if(registered)c.unregisterReceiver(receiver);if(activity!=null){Activity a=activity;runOnMainSync(a::finish);}}
     }
 }

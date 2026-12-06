@@ -262,6 +262,11 @@
     <string name="l10n_navigation_settings" formatted="false">"Paramètres"</string>
     <string name="l10n_settings_appearance" formatted="false">"Apparence"</string>
     <string name="l10n_settings_language" formatted="false">"Langue"</string>
+    <string name="l10n_settings_language_en" formatted="false">"English"</string>
+    <string name="l10n_settings_language_fr" formatted="false">"Français"</string>
+    <string name="l10n_settings_language_notice" formatted="false">"La langue est enregistrée localement. Les autres onglets et documents déjà ouverts adoptent le choix à leur prochaine ouverture."</string>
+    <string name="l10n_settings_language_reader_notice" formatted="false">"Les documents déjà ouverts gardent leur langue jusqu’à leur prochaine ouverture pour préserver la lecture."</string>
+    <string name="l10n_settings_language_system" formatted="false">"Langue du système"</string>
     <string name="l10n_settings_personalization" formatted="false">"Personnalisation"</string>
     <string name="l10n_settings_theme_dark" formatted="false">"Sombre"</string>
     <string name="l10n_settings_theme_light" formatted="false">"Clair"</string>

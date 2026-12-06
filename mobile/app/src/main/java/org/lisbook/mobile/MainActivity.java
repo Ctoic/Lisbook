@@ -42,7 +42,7 @@ public final class MainActivity extends AppearanceActivity {
         if(tab.equals("Library")||tab.equals("Listen")){library(tab);return;}
         readerOpenedFromSource=false;
         selected=tab;if(tab.equals("Home"))renderRecent();home.setVisibility(tab.equals("Home")?View.VISIBLE:View.GONE);web.setVisibility(tab.equals("Home")?View.GONE:View.VISIBLE);
-        if(tab.equals("Read"))web.loadUrl("https://"+HOST+"/reader.html");
+        if(tab.equals("Read"))loadLocalizedPage("https://"+HOST+"/reader.html");
         rebuildNav();
     }
     private void showWeb(String path){
@@ -51,8 +51,15 @@ public final class MainActivity extends AppearanceActivity {
         selected="library.html".equals(path)?"Library":"Read";
         home.setVisibility(View.GONE);
         web.setVisibility(View.VISIBLE);
-        web.loadUrl("https://"+HOST+"/"+path);
+        loadLocalizedPage("https://"+HOST+"/"+path);
         rebuildNav();
+    }
+    private void loadLocalizedPage(String url){
+        WebSettings settings=web.getSettings();
+        String current=settings.getUserAgentString();
+        String next=current.replaceAll(" LisbookLocale/(fr|en)","")+" LisbookLocale/"+AppLanguage.locale(this);
+        if(!current.equals(next))settings.setUserAgentString(next);
+        web.loadUrl(url);
     }
     private void showSourceDocument(String path){
         showWeb(path);
@@ -486,7 +493,7 @@ public final class MainActivity extends AppearanceActivity {
                 return true;
             }
         });
-        if(state==null||web.restoreState(state)==null)web.loadUrl(START);
+        if(state==null||web.restoreState(state)==null)loadLocalizedPage(START);
         String restoredTab=state==null?null:state.getString("tab");
         if("Read".equals(restoredTab)||"Library".equals(restoredTab)){selected=restoredTab;home.setVisibility(View.GONE);web.setVisibility(View.VISIBLE);rebuildNav();}
         handleIntent(getIntent());

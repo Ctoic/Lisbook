@@ -24,6 +24,15 @@ public final class AudioService extends Service {
         Runnable reply=()->{if(live!=null)live.publish(false);else app.sendBroadcast(new Intent(STATE).setPackage(app.getPackageName()).putExtra("title","Lisbook").putExtra("state","Stopped").putExtra("error",lastError),STATE_PERMISSION);};
         if(Looper.myLooper()==Looper.getMainLooper())reply.run();else new Handler(Looper.getMainLooper()).post(reply);
     }
+    static void refreshLanguage(){
+        Runnable refresh=()->{if(live!=null){
+            NotificationManager manager=live.getSystemService(NotificationManager.class);
+            NotificationChannel channel=manager.getNotificationChannel(CHANNEL);
+            if(channel!=null){channel.setName(AppLanguage.text(live,R.string.l10n_android_service_channel));manager.createNotificationChannel(channel);}
+            if(live.foreground)manager.notify(ID,live.notification());
+        }};
+        if(Looper.myLooper()==Looper.getMainLooper())refresh.run();else new Handler(Looper.getMainLooper()).post(refresh);
+    }
     private MediaPlayer player;
     private MediaSession session;
     private AudioManager audio;

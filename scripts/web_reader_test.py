@@ -30,7 +30,7 @@ try:
             z.writestr("OPS/book.opf","<package><manifest><item id='a' href='a.xhtml' media-type='application/xhtml+xml'/></manifest><spine><itemref idref='a'/></spine></package>")
             z.writestr("OPS/a.xhtml","<!DOCTYPE html [<!ENTITY bad SYSTEM 'https://invalid.example/external.dtd'>]><html><body>&bad;</body></html>")
         base=f"http://127.0.0.1:{server.server_port}"
-        browser=p.chromium.launch();context=browser.new_context(viewport={"width":360,"height":800})
+        browser=p.chromium.launch();context=browser.new_context(locale="fr-FR",viewport={"width":360,"height":800})
         page=context.new_page();external=[];errors=[]
         page.on("request",lambda r:external.append(r.url) if not r.url.startswith((base,"blob:","data:")) else None)
         page.on("pageerror",lambda e:errors.append(str(e)))
@@ -328,7 +328,7 @@ try:
             z.writestr("OPS/book.opf","<package><manifest><item id='a' href='a.xhtml' media-type='application/xhtml+xml'/><item id='b' href='b.xhtml' media-type='application/xhtml+xml'/></manifest><spine><itemref idref='a'/><itemref idref='b'/></spine></package>")
             z.writestr("OPS/a.xhtml","<html><body><h1>Long section</h1><p>"+" ".join("A line of text for pagination." for _ in range(1500))+"</p></body></html>")
             z.writestr("OPS/b.xhtml","<html><body><h1>Next section</h1><p>End.</p></body></html>")
-        tablet=browser.new_context(viewport={"width":800,"height":1100},user_agent="Mozilla/5.0 LisbookAndroid/1.0",has_touch=True)
+        tablet=browser.new_context(locale="fr-FR",viewport={"width":800,"height":1100},user_agent="Mozilla/5.0 LisbookAndroid/1.0",has_touch=True)
         tp=tablet.new_page()
         key="a"*32
         tp.route("**/linked-ebook/"+key+"/metadata",lambda route:route.fulfill(json={"title":"Tablet book","kind":"epub"}))

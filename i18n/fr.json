@@ -791,5 +791,7 @@
   "android.service.focus_error": "Sortie audio indisponible",
   "android.service.player": "Lecteur audio",
   "android.service.channel": "Lecture de livres audio",
-  "android.service.chapter_unavailable": "Chapitre indisponible. Réessayez."
+  "android.service.chapter_unavailable": "Chapitre indisponible. Réessayez.",
+  "settings.language_notice": "La langue est enregistrée localement. Les autres onglets et documents déjà ouverts adoptent le choix à leur prochaine ouverture.",
+  "settings.language_reader_notice": "Les documents déjà ouverts gardent leur langue jusqu’à leur prochaine ouverture pour préserver la lecture."
 }
