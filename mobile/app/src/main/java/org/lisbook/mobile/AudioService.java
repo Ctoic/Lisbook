@@ -18,9 +18,10 @@ public final class AudioService extends Service {
     // A read-only state request must never create/start a service: Android may
     // coalesce pending starts while a previous foreground instance is stopping.
     private static AudioService live;
+    private static String lastError="";
     static void requestState(Context context){
         Context app=context.getApplicationContext();
-        Runnable reply=()->{if(live!=null)live.publish(false);else app.sendBroadcast(new Intent(STATE).setPackage(app.getPackageName()).putExtra("title","Lisbook").putExtra("state","Stopped"),STATE_PERMISSION);};
+        Runnable reply=()->{if(live!=null)live.publish(false);else app.sendBroadcast(new Intent(STATE).setPackage(app.getPackageName()).putExtra("title","Lisbook").putExtra("state","Stopped").putExtra("error",lastError),STATE_PERMISSION);};
         if(Looper.myLooper()==Looper.getMainLooper())reply.run();else new Handler(Looper.getMainLooper()).post(reply);
     }
     private MediaPlayer player;
@@ -30,7 +31,7 @@ public final class AudioService extends Service {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private Uri source;private String chapterNumber="";private long selectionGeneration;private final java.util.concurrent.ExecutorService chapterWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private String title="Lisbook",bookId="",coverUrl="";private float speed=1f;private long sleepDeadline=0;private final Runnable sleep=()->{sleepDeadline=0;pause(false);publish(true);};
-    private boolean ready=false,foreground=false,focusHeld=false,resumeOnGain=false;
+    private boolean ready=false,foreground=false,focusHeld=false,resumeOnGain=false,offlineOnly=false;
     // Translate the notification, not the internal playback protocol.
     private static String displayState(String state){switch(state){case "Loading":return "Chargement…";case "Playing":return "En cours de lecture";case "Paused":return "En pause";case "Stopped":return "Arrêté";case "Unable to play this file":return "Impossible de lire ce fichier";case "Unable to open audio":return "Impossible d’ouvrir l’audio";case "Audio focus unavailable":return "Sortie audio indisponible";case "Playback unavailable":return "Lecture indisponible";default:return "Lecteur audio";}}
     private String state="Stopped";
@@ -73,8 +74,31 @@ public final class AudioService extends Service {
             // even when the requested source is invalid or subsequently fails.
             if(!foreground){state="Loading";startForeground(ID,notification());foreground=true;}
             Uri uri=intent.getData();
-            if(uri==null||(!"content".equals(uri.getScheme())&&!"https".equals(uri.getScheme()))){stop();return START_NOT_STICKY;}
-            selectionGeneration++;save();releasePlayer();source=uri;chapterNumber=intent.getStringExtra("chapter_number");if(!DownloadStore.valid(chapterNumber))chapterNumber="";bookId=intent.getStringExtra("book_id");coverUrl=intent.getStringExtra("cover_url");if(bookId==null)bookId="";if(coverUrl==null)coverUrl="";if(DownloadStore.AUTHORITY.equals(uri.getAuthority())&&uri.getPathSegments().size()==2){bookId=uri.getPathSegments().get(0);chapterNumber=uri.getPathSegments().get(1);for(org.json.JSONObject o:new DownloadStore(this).list())if(bookId.equals(o.optString("book"))){coverUrl=o.optString("cover");break;}}ChapterQueue.activate(this,bookId);title=intent.getStringExtra("title");if(title==null||title.isEmpty())title="Audiobook";
+            if(uri==null||(!"content".equals(uri.getScheme())&&!"https".equals(uri.getScheme()))){stop("Impossible d’ouvrir l’audio");return START_NOT_STICKY;}
+            lastError="";
+            boolean sameSource=uri.equals(source);
+            String nextBook=intent.getStringExtra("book_id"),nextChapter=intent.getStringExtra("chapter_number");
+            if(!DownloadStore.valid(nextBook))nextBook=sameSource?bookId:"";
+            if(!DownloadStore.valid(nextChapter))nextChapter=sameSource?chapterNumber:"";
+            String requestedCover=intent.getStringExtra("cover_url");
+            boolean downloaded=DownloadStore.AUTHORITY.equals(uri.getAuthority())&&uri.getPathSegments().size()==2;
+            boolean nextOffline=downloaded&&intent.getBooleanExtra("offline_only",sameSource&&offlineOnly);
+            if(downloaded){
+                nextBook=uri.getPathSegments().get(0);
+                nextChapter=uri.getPathSegments().get(1);
+                requestedCover=downloadedCover(nextBook,nextChapter,requestedCover);
+            }
+            String nextCover=CoverArt.choose(requestedCover,nextBook.equals(bookId)&&(!nextBook.isEmpty()||sameSource)?coverUrl:"");
+            selectionGeneration++;
+            if(ready&&sameSource&&nextBook.equals(bookId)&&nextChapter.equals(chapterNumber)){
+                coverUrl=nextCover;
+                offlineOnly=nextOffline;
+                if(playing())publish(true);else play();
+                return START_NOT_STICKY;
+            }
+            save();releasePlayer();source=uri;bookId=nextBook;chapterNumber=nextChapter;coverUrl=nextCover;offlineOnly=nextOffline;
+            ChapterQueue.activate(this,bookId);
+            title=intent.getStringExtra("title");if(title==null||title.isEmpty())title="Livre audio";
             state="Loading";session.setActive(true);publish(true);
             try{
                 MediaPlayer p=new MediaPlayer();player=p;
@@ -83,13 +107,13 @@ public final class AudioService extends Service {
                 if("https".equals(uri.getScheme()))p.setDataSource(this,Uri.parse(LibriVox.audioUrl(uri.toString()).toString()),java.util.Collections.singletonMap("android-allow-cross-domain-redirect","0"));else p.setDataSource(this,uri);
                 p.setOnPreparedListener(mp->{if(player!=mp)return;ready=true;new ReadingState(this).opened(source,title,bookId,coverUrl,chapterNumber);int pos=getSharedPreferences("audio-progress",MODE_PRIVATE).getInt(source.toString(),0);if(pos>0&&pos<mp.getDuration())mp.seekTo(pos);play();});
                 p.setOnCompletionListener(mp->{if(player!=mp)return;getSharedPreferences("audio-progress",MODE_PRIVATE).edit().remove(source.toString()).apply();ready=false;
-                    String next=ChapterQueue.following(bookId,chapterNumber);
+                    String next=followingChapter();
                     if(next.isEmpty()||(sleepDeadline>0&&SystemClock.elapsedRealtime()>=sleepDeadline)){stop();return;}
                     state="Loading";publish(true);selectChapter(bookId,next,true);
                 });
-                p.setOnErrorListener((mp,a,b)->{if(player==mp){state="Unable to play this file";publish(false);stop();}return true;});
+                p.setOnErrorListener((mp,a,b)->{if(player==mp)stop("Impossible de lire ce fichier");return true;});
                 p.prepareAsync();
-            }catch(Exception e){state="Unable to open audio";publish(false);stop();}
+            }catch(Exception e){stop("Impossible d’ouvrir l’audio");}
         }else if(CHAPTER.equals(action)){selectChapter(intent.getStringExtra("book_id"),intent.getStringExtra("chapter_number"),false);}
         else if(TOGGLE.equals(action)){if(playing())pause(false);else if(!ready&&"Loading".equals(state))stop();else play();}
         else if(BACK.equals(action))jump(-15000);
@@ -102,13 +126,57 @@ public final class AudioService extends Service {
         if(player==null&&!foreground)stopSelf();
         return START_NOT_STICKY;
     }
+    private String downloadedCover(String book,String chapter,String requested){
+        String bookCover="";
+        for(org.json.JSONObject item:new DownloadStore(this).list()){
+            if(!book.equals(item.optString("book")))continue;
+            String cover=CoverArt.choose(item.optString("cover"),"");
+            if(cover.isEmpty())continue;
+            if(chapter.equals(item.optString("number")))return cover;
+            if(bookCover.isEmpty())bookCover=cover;
+        }
+        return CoverArt.choose(requested,bookCover);
+    }
+    private String followingChapter(){
+        if(!offlineOnly&&!ChapterQueue.forBook(bookId).isEmpty())return ChapterQueue.following(bookId,chapterNumber);
+        if(!DownloadStore.valid(chapterNumber)||source==null||!DownloadStore.AUTHORITY.equals(source.getAuthority()))return "";
+        long current=Long.parseLong(chapterNumber),closest=Long.MAX_VALUE;
+        String next="";
+        for(org.json.JSONObject item:new DownloadStore(this).list()){
+            if(!bookId.equals(item.optString("book")))continue;
+            String number=item.optString("number");
+            if(!DownloadStore.valid(number))continue;
+            long candidate=Long.parseLong(number);
+            if(candidate>current&&candidate<closest){closest=candidate;next=number;}
+        }
+        return next;
+    }
     private void selectChapter(String book,String number,boolean automatic){
         if((!ready&&!automatic)||!bookId.equals(book)||!DownloadStore.valid(number)||number.equals(chapterNumber))return;
-        LibriVox.Chapter c=ChapterQueue.find(book,number);if(c==null){if(automatic)stop();return;}
+        LibriVox.Chapter chapter=offlineOnly?null:ChapterQueue.find(book,number);
+        boolean keepOffline=offlineOnly;
         final long request=++selectionGeneration;
         chapterWorker.execute(()->{
-            try{DownloadStore store=new DownloadStore(this);Uri uri=store.saved(c.book,c.number)?store.uri(c.book,c.number):Uri.parse(LibriVox.resolveStream(c.url));
-                handler.post(()->{if(request!=selectionGeneration||!bookId.equals(c.book)||(!ready&&!automatic))return;if(sleepDeadline>0&&SystemClock.elapsedRealtime()>=sleepDeadline){if(automatic)stop();return;}onStartCommand(new Intent(this,AudioService.class).setAction(OPEN).setData(uri).putExtra("title",c.bookTitle+" · "+c.title).putExtra("book_id",c.book).putExtra("chapter_number",c.number).putExtra("cover_url",c.cover),0,0);});
+            try{
+                DownloadStore store=new DownloadStore(this);
+                Uri uri;
+                String chapterTitle,art;
+                if(store.saved(book,number)){
+                    org.json.JSONObject metadata=store.list().stream().filter(item->book.equals(item.optString("book"))&&number.equals(item.optString("number"))).findFirst().orElseThrow(IllegalStateException::new);
+                    uri=store.uri(book,number);
+                    chapterTitle=metadata.optString("bookTitle")+" · "+metadata.optString("title");
+                    art=metadata.optString("cover");
+                }else if(chapter!=null){
+                    uri=Uri.parse(LibriVox.resolveStream(chapter.url));
+                    chapterTitle=chapter.bookTitle+" · "+chapter.title;
+                    art=chapter.cover;
+                }else throw new IllegalStateException("Chapter unavailable");
+                handler.post(()->{
+                    if(request!=selectionGeneration||!bookId.equals(book)||(!ready&&!automatic))return;
+                    if(sleepDeadline>0&&SystemClock.elapsedRealtime()>=sleepDeadline){if(automatic)stop();return;}
+                    onStartCommand(new Intent(this,AudioService.class).setAction(OPEN).setData(uri).putExtra("title",chapterTitle)
+                        .putExtra("book_id",book).putExtra("chapter_number",number).putExtra("cover_url",art).putExtra("offline_only",keepOffline),0,0);
+                });
             }catch(Exception ex){handler.post(()->{if(request==selectionGeneration){android.widget.Toast.makeText(this,"Chapitre indisponible. Réessayez.",android.widget.Toast.LENGTH_SHORT).show();if(automatic)stop();else publish(false);}});}
         });
     }
@@ -135,7 +203,8 @@ public final class AudioService extends Service {
     private void jump(int offset){seek((long)position()+offset);}
     private void save(){if(ready&&source!=null)getSharedPreferences("audio-progress",MODE_PRIVATE).edit().putInt(source.toString(),position()).putInt("duration:"+source,duration()).apply();}
     private void releasePlayer(){ready=false;if(player!=null){player.release();player=null;}abandon();resumeOnGain=false;}
-    private void stop(){selectionGeneration++;ChapterQueue.clear();chapterNumber="";handler.removeCallbacks(sleep);sleepDeadline=0;save();releasePlayer();state="Stopped";session.setActive(false);publish(false);if(foreground){stopForeground(STOP_FOREGROUND_REMOVE);foreground=false;}stopSelf();}
+    private void stop(){stop("");}
+    private void stop(String error){selectionGeneration++;ChapterQueue.clear();chapterNumber="";handler.removeCallbacks(sleep);sleepDeadline=0;save();releasePlayer();lastError=error;state="Stopped";session.setActive(false);publish(false);if(foreground){stopForeground(STOP_FOREGROUND_REMOVE);foreground=false;}stopSelf();}
     private PendingIntent action(String action,int request){return PendingIntent.getService(this,request,new Intent(this,AudioService.class).setAction(action),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
     private Notification notification(){
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,PlayerActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
@@ -150,7 +219,7 @@ public final class AudioService extends Service {
         session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,title).putLong(MediaMetadata.METADATA_KEY_DURATION,duration()).build());
         int playback=playing()?PlaybackState.STATE_PLAYING:ready?PlaybackState.STATE_PAUSED:state.equals("Loading")?PlaybackState.STATE_BUFFERING:PlaybackState.STATE_STOPPED;
         session.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|PlaybackState.ACTION_STOP|PlaybackState.ACTION_SEEK_TO|PlaybackState.ACTION_SKIP_TO_PREVIOUS|PlaybackState.ACTION_SKIP_TO_NEXT|PlaybackState.ACTION_REWIND|PlaybackState.ACTION_FAST_FORWARD).setState(playback,position(),playing()?speed:0f).build());
-        sendBroadcast(new Intent(STATE).setPackage(getPackageName()).putExtra("title",title).putExtra("state",state).putExtra("position",position()).putExtra("duration",duration()).putExtra("speed",speed).putExtra("sleep_remaining",Math.max(0L,sleepDeadline-SystemClock.elapsedRealtime())).putExtra("source",source==null?"":source.toString()).putExtra("book_id",bookId).putExtra("chapter_number",chapterNumber).putExtra("cover_url",coverUrl),STATE_PERMISSION);
+        sendBroadcast(new Intent(STATE).setPackage(getPackageName()).putExtra("title",title).putExtra("state",state).putExtra("error",lastError).putExtra("position",position()).putExtra("duration",duration()).putExtra("speed",speed).putExtra("sleep_remaining",Math.max(0L,sleepDeadline-SystemClock.elapsedRealtime())).putExtra("source",source==null?"":source.toString()).putExtra("book_id",bookId).putExtra("chapter_number",chapterNumber).putExtra("cover_url",coverUrl).putExtra("offline_only",offlineOnly),STATE_PERMISSION);
         if(notify&&foreground)getSystemService(NotificationManager.class).notify(ID,notification());
     }
     @Override public void onDestroy(){if(live==this)live=null;selectionGeneration++;chapterWorker.shutdownNow();ChapterQueue.clear();handler.removeCallbacksAndMessages(null);save();releasePlayer();unregisterReceiver(noisy);session.release();super.onDestroy();}

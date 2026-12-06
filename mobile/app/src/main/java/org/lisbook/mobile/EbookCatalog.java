@@ -8,6 +8,13 @@ import java.util.*;
 import javax.net.ssl.HttpsURLConnection;
 
 final class EbookCatalog {
+    private static final int ARCHIVE_PAGE_SIZE=20,GUTENDEX_PAGE_SIZE=32;
+
+    static final class Page {
+        final List<Entry> entries;
+        final boolean hasNext;
+        Page(List<Entry> entries,boolean hasNext){this.entries=entries;this.hasNext=hasNext;}
+    }
     static final class Entry {
         final String id,title,author;
         Entry(String i,String t,String a){id=i;title=t;author=a;}
@@ -36,25 +43,49 @@ final class EbookCatalog {
         HttpsURLConnection c=connect(raw,archive);
         try(InputStream in=c.getInputStream()){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>4*1024*1024)throw new IOException("Catalogue too large");out.write(buf,0,n);}return new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));}finally{c.disconnect();}
     }
-    static List<Entry> search(boolean archive,String q,String lang,int page)throws Exception{
+    static Page search(boolean archive,String q,String lang,int page)throws Exception{
         Uri.Builder u;
         if(archive){
             String safe=q.replaceAll("[^\\p{L}\\p{N} .,'-]"," ").trim();
             String query="mediatype:texts AND licenseurl:*publicdomain* AND -access-restricted-item:true";
             if(!safe.isEmpty())query+=" AND (title:\""+safe+"\" OR creator:\""+safe+"\")";
             if(!lang.isEmpty())query+=" AND language:"+(lang.equals("fr")?"fre":"eng");
-            u=Uri.parse("https://archive.org/advancedsearch.php").buildUpon().appendQueryParameter("q",query).appendQueryParameter("fl[]","identifier").appendQueryParameter("fl[]","title").appendQueryParameter("fl[]","creator").appendQueryParameter("rows","20").appendQueryParameter("output","json").appendQueryParameter("sort[]","downloads desc");
+            u=Uri.parse("https://archive.org/advancedsearch.php").buildUpon().appendQueryParameter("q",query).appendQueryParameter("fl[]","identifier").appendQueryParameter("fl[]","title").appendQueryParameter("fl[]","creator").appendQueryParameter("rows",String.valueOf(ARCHIVE_PAGE_SIZE)).appendQueryParameter("output","json").appendQueryParameter("sort[]","downloads desc");
         }else{
             u=Uri.parse("https://gutendex.com/books/").buildUpon().appendQueryParameter("copyright","false").appendQueryParameter("mime_type","application/epub+zip");
             if(!q.isEmpty())u.appendQueryParameter("search",q);if(!lang.isEmpty())u.appendQueryParameter("languages",lang);
         }
         JSONObject data=json(u.appendQueryParameter("page",String.valueOf(page)).build().toString(),archive);
+        return parsePage(data,archive,page);
+    }
+    static Page parsePage(JSONObject data,boolean archive,int page)throws IOException{
         JSONObject response=archive?data.optJSONObject("response"):data;
-        JSONArray arr=response==null?null:response.optJSONArray(archive?"docs":"results");List<Entry> list=new ArrayList<>();
-        if(arr!=null)for(int i=0;i<Math.min(arr.length(),32);i++){JSONObject o=arr.optJSONObject(i);if(o==null)continue;String id=o.optString(archive?"identifier":"id");if(archive?!id(id):(!DownloadStore.valid(id)||!Boolean.FALSE.equals(o.opt("copyright"))))continue;
-            JSONArray authors=o.optJSONArray("authors");String author=archive?o.optString("creator"):authors!=null&&authors.length()>0&&authors.optJSONObject(0)!=null?authors.optJSONObject(0).optString("name"):"";
-            list.add(new Entry(id,LibriVox.clean(o.optString("title","Untitled"),300),LibriVox.clean(author,150)));}
-        return list;
+        JSONArray results=response==null?null:response.optJSONArray(archive?"docs":"results");
+        if(results==null)throw new IOException("Missing catalogue results");
+        boolean hasNext;
+        if(archive){
+            long total=response.optLong("numFound",-1);
+            if(total<0)throw new IOException("Missing catalogue result count");
+            hasNext=(long)page*ARCHIVE_PAGE_SIZE<total;
+        }else{
+            Object next=data.opt("next");
+            if(next!=JSONObject.NULL&&!(next instanceof String))throw new IOException("Missing catalogue pagination");
+            // The next value indicates another page. Requests always rebuild the configured provider URL.
+            hasNext=next instanceof String&&!((String)next).isEmpty();
+        }
+        int limit=archive?ARCHIVE_PAGE_SIZE:GUTENDEX_PAGE_SIZE;
+        List<Entry> entries=new ArrayList<>();
+        for(int i=0;i<Math.min(results.length(),limit);i++){
+            JSONObject item=results.optJSONObject(i);
+            if(item==null)continue;
+            String id=item.optString(archive?"identifier":"id");
+            if(archive?!id(id):(!DownloadStore.valid(id)||!Boolean.FALSE.equals(item.opt("copyright"))))continue;
+            JSONArray authors=item.optJSONArray("authors");
+            JSONObject first=authors==null?null:authors.optJSONObject(0);
+            String author=archive?item.optString("creator"):first==null?"":first.optString("name");
+            entries.add(new Entry(id,LibriVox.clean(item.optString("title","Sans titre"),300),LibriVox.clean(author,150)));
+        }
+        return new Page(entries,hasNext);
     }
     static boolean restricted(JSONObject o){for(String k:new String[]{"access-restricted-item","is_dark","private","restricted","requires_login"}){String v=o.optString(k,"").toLowerCase(Locale.ROOT);if(!v.isEmpty()&&!Arrays.asList("false","0","no").contains(v))return true;}return false;}
     static boolean markedPublic(JSONObject m){

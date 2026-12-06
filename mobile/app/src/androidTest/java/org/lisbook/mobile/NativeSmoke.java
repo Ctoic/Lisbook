@@ -84,8 +84,22 @@ public final class NativeSmoke extends Instrumentation {
         tapDescription(activity,"Lecture");
         waitForWeb(activity,"location.pathname === '/reader.html' && document.documentElement.classList.contains('android-shell') && !!document.querySelector('#reader-open-file') && document.documentElement.scrollWidth <= innerWidth + 1","Reading hub at the Android viewport");
         saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-reading");
+        ByteArrayOutputStream epub=new ByteArrayOutputStream();
+        writeEpubFixture(epub);
+        String base64=android.util.Base64.encodeToString(epub.toByteArray(),android.util.Base64.NO_WRAP);
+        String importScript="(()=>{const file=new File([Uint8Array.from(atob('"+base64+"'),c=>c.charCodeAt(0))],'Parcours local.epub',{type:'application/epub+zip'});const transfer=new DataTransfer();transfer.items.add(file);document.getElementById('reader-keep').checked=true;const input=document.getElementById('reader-file');input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()";
+        runOnMainSync(()->visibleWebView(activity.getWindow().getDecorView()).evaluateJavascript(importScript,null));
+        waitForWeb(activity,"document.body.classList.contains('reading-mode') && document.querySelector('#chapter-title')?.textContent === 'Navigation fixture chapter'","imported EPUB is open");
+        waitFor(()->new ReadingState(c).webDocument()!=null,"saved local document is available to Home");
+        saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-epub");
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        waitForWeb(activity,"!document.body.classList.contains('reading-mode')","imported document returns to the reading tab");
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
         waitFor(()->hasText(activity,"Accueil, sélectionné"),"system Back from the reading tab returns home");
+        tapDescription(activity,"Reprendre Parcours local.epub");
+        waitForWeb(activity,"location.search.includes('from=home') && document.body.classList.contains('reading-mode') && document.querySelector('#chapter-title')?.textContent === 'Navigation fixture chapter'","Home reopens the exact IndexedDB document");
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        waitFor(()->hasText(activity,"Accueil, sélectionné"),"resuming an import from Home returns to Home");
     }
     private void waitForWeb(Activity activity,String expression,String label)throws Exception{
         AtomicReference<String> ready=new AtomicReference<>();
@@ -139,7 +153,7 @@ public final class NativeSmoke extends Instrumentation {
         runOnMainSync(()->position.set(shelf.getScrollY()));
         require(position.get()>0,"library has scrolled before opening storage");
         ActivityMonitor monitor=addMonitor(LibraryActivity.class.getName(),null,false);
-        tapText(library,"Gérer la bibliothèque");
+        tapDescription(library,"Gérer la bibliothèque");
         waitFor(()->{
             android.view.accessibility.AccessibilityNodeInfo root=getUiAutomation().getRootInActiveWindow();
             if(root==null)return false;
@@ -167,18 +181,7 @@ public final class NativeSmoke extends Instrumentation {
         String key=DocumentStore.id("test-reader-return");
         File dir=store.dir(key);
         require(dir.mkdirs()||dir.isDirectory(),"reader return fixture directory");
-        java.util.Map<String,String> files=java.util.Map.of(
-            "mimetype","application/epub+zip",
-            "META-INF/container.xml","<container><rootfile full-path='OPS/book.opf'/></container>",
-            "OPS/book.opf","<package><manifest><item id='a' href='a.xhtml' media-type='application/xhtml+xml'/></manifest><spine><itemref idref='a'/></spine></package>",
-            "OPS/a.xhtml","<html><body><h1>Navigation fixture chapter</h1><p>Sample page.</p></body></html>");
-        try(java.util.zip.ZipOutputStream epub=new java.util.zip.ZipOutputStream(new FileOutputStream(store.file(key,"epub")))){
-            for(java.util.Map.Entry<String,String> file:files.entrySet()){
-                epub.putNextEntry(new java.util.zip.ZipEntry(file.getKey()));
-                epub.write(file.getValue().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                epub.closeEntry();
-            }
-        }
+        writeEpubFixture(new FileOutputStream(store.file(key,"epub")));
         try(FileOutputStream out=new FileOutputStream(new File(dir,"metadata.json"))){
             out.write(new org.json.JSONObject().put("key",key).put("kind","epub").put("title","Navigation fixture").toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
@@ -197,6 +200,20 @@ public final class NativeSmoke extends Instrumentation {
             }
         }finally{
             store.remove(key);
+        }
+    }
+    private void writeEpubFixture(OutputStream output)throws IOException{
+        java.util.Map<String,String> files=java.util.Map.of(
+            "mimetype","application/epub+zip",
+            "META-INF/container.xml","<container><rootfile full-path='OPS/book.opf'/></container>",
+            "OPS/book.opf","<package><manifest><item id='a' href='a.xhtml' media-type='application/xhtml+xml'/></manifest><spine><itemref idref='a'/></spine></package>",
+            "OPS/a.xhtml","<html><body><h1>Navigation fixture chapter</h1><p>Sample page.</p></body></html>");
+        try(java.util.zip.ZipOutputStream epub=new java.util.zip.ZipOutputStream(output)){
+            for(java.util.Map.Entry<String,String> file:files.entrySet()){
+                epub.putNextEntry(new java.util.zip.ZipEntry(file.getKey()));
+                epub.write(file.getValue().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                epub.closeEntry();
+            }
         }
     }
     private boolean hasText(Activity activity,String expected){
@@ -434,7 +451,7 @@ public final class NativeSmoke extends Instrumentation {
             int paused=latest.get().getIntExtra("position",0);
             require(paused>0,"nonzero resume position");
             require(AudioService.validSpeed(1.25f)&&!AudioService.validSpeed(Float.NaN),"speed allowlist");
-            Activity playerScreen=startActivitySync(new Intent(c,PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(playerScreen,"lisbook.");visibleText(playerScreen,"Minuterie");runOnMainSync(()->{android.view.ViewGroup root=(android.view.ViewGroup)playerScreen.getWindow().getDecorView();java.util.ArrayList<android.view.View> matches=new java.util.ArrayList<>();root.findViewsWithText(matches,"Commandes secondaires",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);require(!matches.isEmpty(),"secondary controls");android.view.ViewGroup row=(android.view.ViewGroup)matches.get(0);require(row.getChildCount()==4,"four secondary controls");int height=row.getChildAt(0).getMeasuredHeight();require(height>0,"nonzero control height");for(int k=1;k<4;k++)require(row.getChildAt(k).getMeasuredHeight()==height,"equal control heights");});Thread.sleep(350);capture(c,playerScreen,"mobile-full-player");runOnMainSync(playerScreen::finish);waitForIdleSync();
+            Activity playerScreen=startActivitySync(new Intent(c,PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();visibleText(playerScreen,"Lecture audio");visibleText(playerScreen,"Minuterie");runOnMainSync(()->{android.view.ViewGroup root=(android.view.ViewGroup)playerScreen.getWindow().getDecorView();java.util.ArrayList<android.view.View> matches=new java.util.ArrayList<>();root.findViewsWithText(matches,"Commandes secondaires",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);require(!matches.isEmpty(),"secondary controls");android.view.ViewGroup row=(android.view.ViewGroup)matches.get(0);require(row.getChildCount()==4,"four secondary controls");int height=row.getChildAt(0).getMeasuredHeight();require(height>0,"nonzero control height");for(int k=1;k<4;k++)require(row.getChildAt(k).getMeasuredHeight()==height,"equal control heights");});Thread.sleep(350);capture(c,playerScreen,"mobile-full-player");runOnMainSync(playerScreen::finish);waitForIdleSync();
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.SPEED).putExtra("speed",1.25f)));
             waitFor(()->latest.get()!=null&&latest.get().getFloatExtra("speed",0)==1.25f&&"Paused".equals(latest.get().getStringExtra("state")),"speed change while paused");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.TIMER).putExtra("minutes",15)));
@@ -454,8 +471,15 @@ public final class NativeSmoke extends Instrumentation {
             File second=downloads.folder("123","2");require(second.mkdirs()||second.isDirectory(),"second chapter directory");wav(downloads.audio("123","2"));
             try(FileOutputStream out=new FileOutputStream(new File(second,"metadata.json"))){out.write(two.json().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}
             Activity queueScreen=startActivitySync(new Intent(c,PlayerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(downloads.uri("123","1")).putExtra("title","Offline regression book · Chapter one")));
+            String cover="https://archive.org/services/img/lisbook-fixture";
+            runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(downloads.uri("123","1")).putExtra("title","Offline regression book · Chapter one").putExtra("cover_url",cover)));
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"1".equals(latest.get().getStringExtra("chapter_number")),"queue chapter one");
+            require(cover.equals(latest.get().getStringExtra("cover_url")),"cover with older download metadata");
+            waitFor(()->hasText(queueScreen,"Afficher les chapitres"),"chapter control");
+            tapDescription(queueScreen,"Afficher les chapitres");
+            waitFor(()->hasText(queueScreen,"En cours : Chapter one"),"current chapter identified in the list");
+            capture(c,queueScreen,"mobile-audio-chapters");
+            tapDescription(queueScreen,"Retour au lecteur");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.CHAPTER).putExtra("book_id","123").putExtra("chapter_number","2")));
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"2".equals(latest.get().getStringExtra("chapter_number")),"manual chapter two");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.CHAPTER).putExtra("book_id","123").putExtra("chapter_number","1")));
@@ -464,12 +488,25 @@ public final class NativeSmoke extends Instrumentation {
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"2".equals(latest.get().getStringExtra("chapter_number")),"automatic next chapter");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.STOP)));
             waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"queue stop");
+            File otherSecond=downloads.folder("124","2");
+            require(otherSecond.mkdirs()||otherSecond.isDirectory(),"offline-only second chapter directory");
+            wav(downloads.audio("124","2"));
+            try(FileOutputStream out=new FileOutputStream(new File(otherSecond,"metadata.json"))){
+                out.write(new org.json.JSONObject().put("book","124").put("number","2").put("bookTitle","Fixture book 124").put("title","Chapter two").toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(downloads.uri("124","1")).putExtra("offline_only",true)));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"124".equals(latest.get().getStringExtra("book_id"))&&latest.get().getBooleanExtra("offline_only",false),"offline-only chapter one");
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.SEEK).putExtra("position",29950)));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"124".equals(latest.get().getStringExtra("book_id"))&&"2".equals(latest.get().getStringExtra("chapter_number"))&&latest.get().getBooleanExtra("offline_only",false),"offline-only automatic next chapter without a provider queue");
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.STOP)));
+            waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"offline-only queue stop");
+            downloads.remove("124","2");
             // Invalid foreground OPEN must still acknowledge Android's foreground contract.
             latest.set(null);
             runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(Uri.parse("file:///invalid"))));
             waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"invalid foreground open stops cleanly");
             Thread.sleep(1500);latest.set(null);runOnMainSync(()->AudioService.requestState(c));
-            waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"state query after rejected open");
+            waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state"))&&"Impossible d’ouvrir l’audio".equals(latest.get().getStringExtra("error")),"state query retains the playback error");
             runOnMainSync(queueScreen::finish);downloads.remove("123","2");c.getSharedPreferences("chapter-queue",Context.MODE_PRIVATE).edit().clear().apply();
             require(c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).getInt(source.toString(),0)>0,"persisted position");require(new ReadingState(c).recent().stream().anyMatch(o->source.toString().equals(o.optString("uri"))),"recent playback persists");for(int n=123;n<=128;n++)downloads.remove(String.valueOf(n),"1");
             result.putString("stream","PASS: classification, real WAV, pause/resume, background progress and persistence\n");finish(Activity.RESULT_OK,result);

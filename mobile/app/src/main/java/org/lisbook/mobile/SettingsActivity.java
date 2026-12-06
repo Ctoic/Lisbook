@@ -1,26 +1,77 @@
 package org.lisbook.mobile;
 import android.app.*;
 import android.content.*;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
 
 public final class SettingsActivity extends Activity {
     private MobileUi ui;private MobileUi.AuxiliaryAudio auxiliaryAudio; private boolean checking; private boolean beta; private String detectedTag=""; private TextView updateStatus; private Button channelButton,updateButton,installButton,cancelUpdate,releasesButton; private final java.util.concurrent.atomic.AtomicBoolean transferCancel=new java.util.concurrent.atomic.AtomicBoolean(); private boolean transferring; private java.io.File staged;
-    @Override public void onCreate(Bundle b){super.onCreate(b);ui=new MobileUi(this);LinearLayout root=ui.column();root.setBackgroundColor(MobileUi.BG);ui.mountShell(this,root);ui.systemInsets(root);ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));auxiliaryAudio=ui.new AuxiliaryAudio(root);ui.auxiliaryNav(this,root,"Settings");LinearLayout body=ui.column();ui.pad(body,16,14,16,24);ui.content(scroll,body);LinearLayout header=ui.row();TextView pageTitle=ui.heading("Paramètres",22);pageTitle.setSingleLine(true);pageTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);header.addView(pageTitle,new LinearLayout.LayoutParams(0,-2,1));header.addView(ui.iconAction("down","Fermer",false,this::finish));ui.pinHeader(scroll,header);ui.add(body,ui.text("Votre espace, vos préférences.",13,MobileUi.MUTED,false),8);
-        ui.add(body,ui.heading("Bibliothèque et stockage",19),22);row(body,"folder","Dossiers de la bibliothèque","Gérer les emplacements autorisés",()->startActivity(new Intent(this,LibraryActivity.class).putExtra("storage",true)));row(body,"download","Téléchargements","Contenus enregistrés sur cet appareil",()->startActivity(new Intent(this,DownloadsActivity.class)));row(body,"book","Lecteur numérique","Ouvrir un PDF ou EPUB",()->startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("tab","Read")));
-        ui.add(body,ui.heading("Confidentialité",19),22);row(body,"library","Historique local","Effacer les activités récentes sans supprimer les livres",()->new LisbookDialog.Builder(this).setTitle("Effacer l’historique récent ?").setMessage("Vos livres, favoris et positions de lecture restent conservés.").setNegativeButton("Annuler",null).setPositiveButton("Effacer",(d,w)->{getSharedPreferences("reading-state",MODE_PRIVATE).edit().remove("recent").remove("documents").apply();Toast.makeText(this,"Historique effacé",Toast.LENGTH_SHORT).show();}).show());
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);
+        ui=new MobileUi(this);
+        LinearLayout root=ui.column();
+        root.setBackgroundColor(MobileUi.BG);
+        ui.mountShell(this,root);
+        ui.systemInsets(root);
+        ScrollView scroll=new ScrollView(this);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        auxiliaryAudio=ui.new AuxiliaryAudio(root);
+        ui.auxiliaryNav(this,root,"Settings");
+        LinearLayout body=ui.column();
+        ui.pad(body,16,14,16,24);
+        ui.content(scroll,body);
+
+        LinearLayout header=ui.screenHeader("Paramètres");
+        LinearLayout.LayoutParams back=new LinearLayout.LayoutParams(-2,-2);
+        back.setMarginEnd(ui.dp(8));
+        header.addView(ui.backAction("Retour à l’écran précédent",this::finish),0,back);
+        ui.pinHeader(scroll,header);
+
+        LinearLayout storage=section(body,"Bibliothèque et stockage",0);
+        row(storage,"folder","Dossiers de la bibliothèque","Gérer les emplacements autorisés",()->
+            startActivity(new Intent(this,LibraryActivity.class).putExtra("storage",true)));
+        row(storage,"download","Téléchargements","Contenus enregistrés sur cet appareil",()->
+            startActivity(new Intent(this,DownloadsActivity.class)));
+        row(storage,"book","Lecteur numérique","Ouvrir un PDF ou EPUB",()->
+            startActivity(new Intent(this,MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("tab","Read")));
+
+        LinearLayout privacy=section(body,"Confidentialité",22);
+        row(privacy,"trash","Historique local","Effacer les activités récentes",this::clearRecentHistory);
         addUpdateSettings(body);
-        ui.add(body,ui.heading("À propos",19),22);ui.add(body,ui.text("Lisbook · "+BuildConfig.VERSION_NAME+"\n"+BuildConfig.REVISION+" · "+BuildConfig.BUILT_AT,12,MobileUi.MUTED,false),10);ui.add(body,ui.text("Application locale. Les droits des œuvres dépendent de leur source et du pays d’utilisation.",12,MobileUi.MUTED,false),12);
+        sectionHeading(body,"À propos",22);
+        ui.add(body,ui.text("Lisbook · "+BuildConfig.VERSION_NAME+"\n"+BuildConfig.REVISION+" · "+BuildConfig.BUILT_AT,12,MobileUi.MUTED,false),10);
+        ui.add(body,ui.text("Application locale. Les droits des œuvres dépendent de leur source et du pays d’utilisation.",12,MobileUi.MUTED,false),12);
     }
-    private void addUpdateSettings(LinearLayout body){
-        TextView heading=ui.heading("Mises à jour",19);
+    private void sectionHeading(LinearLayout parent,String title,int margin){
+        TextView heading=ui.heading(title,19);
         if(Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
-        ui.add(body,heading,22);
+        ui.add(parent,heading,margin);
+    }
+    private LinearLayout section(LinearLayout parent,String title,int margin){
+        sectionHeading(parent,title,margin);
         LinearLayout panel=ui.column();
         panel.setBackground(ui.shape(MobileUi.SURFACE,16,MobileUi.LINE));
+        panel.setClipToOutline(true);
+        ui.add(parent,panel,8);
+        return panel;
+    }
+    private void clearRecentHistory(){
+        new LisbookDialog.Builder(this).setTitle("Effacer l’historique récent ?")
+            .setMessage("Vos livres, favoris et positions de lecture restent conservés.")
+            .setNegativeButton("Annuler",null).setPositiveButton("Effacer",(d,w)->{
+                getSharedPreferences("reading-state",MODE_PRIVATE).edit()
+                    .remove("recent").remove("documents").remove(ReadingState.WEB_RESUME).apply();
+                Toast.makeText(this,"Historique effacé",Toast.LENGTH_SHORT).show();
+            }).show();
+    }
+    private void addUpdateSettings(LinearLayout body){
+        LinearLayout panel=section(body,"Mises à jour",22);
         ui.pad(panel,14,14,14,12);
-        ui.add(body,panel,8);
 
         beta=getPreferences(MODE_PRIVATE).getBoolean("beta-channel",false);
         ui.add(panel,ui.text("Version installée",12,MobileUi.MUTED,false),0);
@@ -35,15 +86,18 @@ public final class SettingsActivity extends Activity {
         ui.pad(updateStatus,12,10,12,10);
         ui.add(panel,updateStatus,12);
 
-        updateButton=ui.button("Vérifier les mises à jour",true,this::checkUpdates);
+        updateButton=ui.button("Vérifier les mises à jour",false,this::checkUpdates);
+        addButtonIcon(updateButton,R.drawable.lucide_rotate_cw);
         ui.add(panel,updateButton,10);
         installButton=ui.button("Télécharger et installer",true,this::confirmUpdate);
+        addButtonIcon(installButton,R.drawable.lucide_download);
         installButton.setVisibility(View.GONE);
         ui.add(panel,installButton,8);
         cancelUpdate=ui.button("Annuler le téléchargement",false,()->transferCancel.set(true));
         cancelUpdate.setVisibility(View.GONE);
         ui.add(panel,cancelUpdate,8);
         releasesButton=ui.button("Voir les versions sur GitHub",false,this::openReleases);
+        addButtonIcon(releasesButton,R.drawable.lucide_chevron_right);
         ui.add(panel,releasesButton,8);
 
         Switch automatic=new Switch(this);
@@ -51,6 +105,9 @@ public final class SettingsActivity extends Activity {
         automatic.setTextColor(MobileUi.INK);
         automatic.setMinHeight(ui.dp(48));
         automatic.setSwitchPadding(ui.dp(12));
+        int[][] checkedStates={{android.R.attr.state_checked},{}};
+        automatic.setThumbTintList(new ColorStateList(checkedStates,new int[]{MobileUi.ACCENT,MobileUi.MUTED}));
+        automatic.setTrackTintList(new ColorStateList(checkedStates,new int[]{MobileUi.SOFT,MobileUi.LINE}));
         automatic.setChecked(getPreferences(MODE_PRIVATE).getBoolean("check-updates",false));
         automatic.setOnCheckedChangeListener((v,on)->{
             getPreferences(MODE_PRIVATE).edit().putBoolean("check-updates",on).apply();
@@ -58,6 +115,14 @@ public final class SettingsActivity extends Activity {
         });
         ui.add(panel,automatic,6);
         if(automatic.isChecked())checkUpdates();
+    }
+    private void addButtonIcon(Button button,int resource){
+        Drawable icon=getDrawable(resource).mutate();
+        icon.setBounds(0,0,ui.dp(18),ui.dp(18));
+        icon.setTintList(button.getTextColors());
+        button.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        button.setCompoundDrawablesRelative(icon,null,null,null);
+        button.setCompoundDrawablePadding(ui.dp(8));
     }
     private void openReleases(){try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(detectedTag.isEmpty()?UpdateCheck.PAGE:UpdateCheck.PAGE+"/tag/"+detectedTag)));}catch(Exception e){updateStatus.setText("Navigateur indisponible.");}}
     private String channelText(){return "Canal : "+(beta?"Bêta":"Stable")+"  ▾";}
@@ -114,7 +179,30 @@ public final class SettingsActivity extends Activity {
         }).show();
     }
     @Override protected void onDestroy(){transferCancel.set(true);super.onDestroy();}
-    private void row(LinearLayout parent,String icon,String title,String detail,Runnable action){LinearLayout row=ui.row();ui.pad(row,12,12,12,12);row.setBackground(ui.ripple(MobileUi.SURFACE,14,MobileUi.LINE));row.addView(ui.tileIcon(icon,MobileUi.ACCENT,40));LinearLayout labels=ui.column();ui.pad(labels,12,0,8,0);labels.addView(ui.heading(title,15));ui.add(labels,ui.text(detail,12,MobileUi.MUTED,false),5);row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));row.addView(ui.icon("chevron",MobileUi.MUTED,20));row.setFocusable(true);row.setOnClickListener(v->action.run());ui.add(parent,row,8);}
+    private void row(LinearLayout parent,String icon,String title,String detail,Runnable action){
+        if(parent.getChildCount()>0){
+            View divider=new View(this);
+            divider.setBackgroundColor(MobileUi.LINE);
+            LinearLayout.LayoutParams dividerParams=new LinearLayout.LayoutParams(-1,ui.dp(1));
+            dividerParams.setMarginStart(ui.dp(60));
+            parent.addView(divider,dividerParams);
+        }
+        LinearLayout row=ui.row();
+        ui.pad(row,12,10,12,10);
+        row.setMinimumHeight(ui.dp(56));
+        row.setBackground(ui.ripple(Color.TRANSPARENT,0,0));
+        row.addView(ui.tileIcon(icon,MobileUi.ACCENT,36));
+        LinearLayout labels=ui.column();
+        ui.pad(labels,12,0,8,0);
+        labels.addView(ui.heading(title,15));
+        ui.add(labels,ui.text(detail,12,MobileUi.MUTED,false),4);
+        row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+        if(!"trash".equals(icon))row.addView(ui.icon("chevron",MobileUi.MUTED,20));
+        row.setContentDescription(title+". "+detail);
+        row.setFocusable(true);
+        row.setOnClickListener(v->action.run());
+        ui.add(parent,row,0);
+    }
     @Override protected void onStart(){super.onStart();auxiliaryAudio.start();}
     @Override protected void onStop(){auxiliaryAudio.stop();super.onStop();}
 
