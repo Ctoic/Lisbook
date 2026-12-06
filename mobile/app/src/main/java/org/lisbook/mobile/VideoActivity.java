@@ -35,7 +35,8 @@ public final class VideoActivity extends AppearanceActivity {
     private PlayerView surface;
     private ExoPlayer player;
     private TextView status, times;
-    private View play, pause, rewind, forward, subtitles, headerView, titleView, external;
+    private View play, pause, rewind, forward, subtitles, headerView, titleView, external, controlPane;
+    private boolean wide;
     private android.widget.Button mute, loop;
     private String historyKey;
     private long lastHistoryWrite;
@@ -77,23 +78,40 @@ public final class VideoActivity extends AppearanceActivity {
         title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         ui.add(root,title,MobileUi.SPACE_1);titleView=title;
 
+        android.content.res.Configuration cfg=getResources().getConfiguration();
+        wide=cfg.screenWidthDp>cfg.screenHeightDp&&cfg.screenWidthDp>=600;
+        LinearLayout stage=wide?ui.row():ui.column();
+        root.addView(stage,new LinearLayout.LayoutParams(-1,0,1));
         surface=new PlayerView(this);
         surface.setUseController(false);
         surface.setShutterBackgroundColor(Color.BLACK);
         surface.setBackgroundColor(Color.BLACK);
-        LinearLayout.LayoutParams videoSize=new LinearLayout.LayoutParams(-1,0,1);
+        LinearLayout.LayoutParams videoSize=wide?new LinearLayout.LayoutParams(0,-1,3):new LinearLayout.LayoutParams(-1,0,1);
         videoSize.topMargin=ui.dp(MobileUi.SPACE_2);
-        root.addView(surface,videoSize);
+        stage.addView(surface,videoSize);
+        LinearLayout commandPanel=ui.column();
+        if(wide){
+            android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+            scroll.setFillViewport(false);scroll.addView(commandPanel,new android.widget.ScrollView.LayoutParams(-1,-2));
+            LinearLayout.LayoutParams side=new LinearLayout.LayoutParams(0,-1,2);side.setMarginStart(ui.dp(MobileUi.SPACE_3));stage.addView(scroll,side);controlPane=scroll;
+        }else{
+            // On compact portrait phones allow controls to scroll rather than shrinking the video to zero.
+            android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+            scroll.addView(commandPanel,new android.widget.ScrollView.LayoutParams(-1,-2));
+            int height=cfg.screenHeightDp<650?Math.max(160,cfg.screenHeightDp/3):Math.min(340,cfg.screenHeightDp/2);
+            stage.addView(scroll,new LinearLayout.LayoutParams(-1,ui.dp(height)));controlPane=scroll;
+        }
+        surface.setOnClickListener(v->{if(expanded)controlPane.setVisibility(controlPane.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);});
 
         status=ui.text(tr(R.string.l10n_common_loading),13,ui.MUTED,false);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        ui.add(root,status,MobileUi.SPACE_2);
+        ui.add(commandPanel,status,MobileUi.SPACE_2);
         seek=new SeekBar(this);seek.setMax(1000);
         seek.setContentDescription(tr(R.string.l10n_web_copy_playback_position));
         seek.setProgressTintList(ColorStateList.valueOf(ui.ACCENT));
         seek.setThumbTintList(ColorStateList.valueOf(ui.ACCENT));
         seek.setMinimumHeight(ui.dp(MobileUi.TARGET));
-        ui.add(root,seek,0);
+        ui.add(commandPanel,seek,0);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onStartTrackingTouch(SeekBar bar){dragging=true;}
             public void onProgressChanged(SeekBar bar,int value,boolean user){
@@ -120,21 +138,21 @@ public final class VideoActivity extends AppearanceActivity {
         times=ui.text("0:00 / 0:00",13,ui.INK,false);
         times.setGravity(android.view.Gravity.END|android.view.Gravity.CENTER_VERTICAL);
         controls.addView(times,new LinearLayout.LayoutParams(0,-2,1));
-        ui.add(root,controls,0);
+        ui.add(commandPanel,controls,0);
         LinearLayout options=ui.row();
         speed=ui.button(rate+"×",false,this::chooseSpeed);
         speed.setContentDescription(tr(R.string.l10n_web_copy_speed));
         subtitles=ui.button(tr(R.string.l10n_video_subtitles),false,this::chooseSubtitles);
         ui.weight(options,speed,0);ui.weight(options,subtitles,MobileUi.SPACE_2);
-        ui.add(root,options,0);
+        ui.add(commandPanel,options,0);
         LinearLayout soundOptions=ui.row();
         mute=ui.button(tr(R.string.l10n_video_mute),false,()->{muted=!muted;if(player!=null)player.setVolume(muted?0f:1f);refresh();});
         loop=ui.button(tr(R.string.l10n_video_loop),false,()->{looping=!looping;if(player!=null)player.setRepeatMode(looping?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF);refresh();});
-        ui.weight(soundOptions,mute,0);ui.weight(soundOptions,loop,MobileUi.SPACE_2);ui.add(root,soundOptions,0);
+        ui.weight(soundOptions,mute,0);ui.weight(soundOptions,loop,MobileUi.SPACE_2);ui.add(commandPanel,soundOptions,0);
         fullscreen=ui.button(tr(R.string.l10n_video_fullscreen),false,()->setFullscreen(!expanded));
-        ui.add(root,fullscreen,MobileUi.SPACE_1);
+        ui.add(commandPanel,fullscreen,MobileUi.SPACE_1);
         external=ui.button(tr(R.string.l10n_web_copy_external_app),false,this::confirmExternal);
-        ui.add(root,external,MobileUi.SPACE_1);
+        ui.add(commandPanel,external,MobileUi.SPACE_1);
         refresh();
     }
     @Override protected void onStart(){
@@ -246,7 +264,7 @@ public final class VideoActivity extends AppearanceActivity {
     @SuppressWarnings("deprecation")
     private void setFullscreen(boolean value){
         if(expanded==value)return;
-        expanded=value;
+        expanded=value;controlPane.setVisibility(View.VISIBLE);
         View decor=getWindow().getDecorView();
         if(value){originalFlags=decor.getSystemUiVisibility();decor.setSystemUiVisibility(originalFlags|
             View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);}
