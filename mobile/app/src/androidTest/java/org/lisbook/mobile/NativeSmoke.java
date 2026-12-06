@@ -473,6 +473,32 @@ public final class NativeSmoke extends Instrumentation {
             require(AppLanguage.resolve("system",java.util.Locale.GERMANY).equals("en"),"English fallback");
         }finally{AppLanguage.set(context,saved);}
     }
+    private void reviewPersonalizationMatrix(Context context){
+        String oldLanguage=AppLanguage.mode(context),oldAppearance=AppAppearance.mode(context);
+        try{
+            runOnMainSync(()->{
+                for(String language:new String[]{"fr","en","system"}){
+                    AppLanguage.set(context,language);
+                    String effective=AppLanguage.locale(context);
+                    require(language.equals(AppLanguage.mode(context)),"saved language mode");
+                    for(String mode:new String[]{"light","dark","system"}){
+                        AppAppearance.set(context,mode);
+                        require(mode.equals(AppAppearance.mode(context)),"saved appearance mode");
+                        MobileUi ui=new MobileUi(context);
+                        boolean light=AppAppearance.isLight(context);
+                        require(ui.BG==(light?DesignTokens.LIGHT_CANVAS:DesignTokens.DARK_CANVAS),"matrix palette");
+                        require(ui.INK==(light?DesignTokens.LIGHT_TEXT:DesignTokens.DARK_TEXT),"matrix foreground");
+                        android.widget.LinearLayout nav=ui.nav("Library",tab->{},false);
+                        require(contains(nav,"fr".equals(effective)?"Accueil":"Home"),"matrix home label");
+                        require(contains(nav,"fr".equals(effective)?"Bibliothèque":"Library"),"matrix library label");
+                    }
+                }
+                AppLanguage.set(context,"invalid");AppAppearance.set(context,"invalid");
+                require(AppLanguage.mode(context).equals("system"),"invalid language recovery");
+                require(AppAppearance.mode(context).equals("system"),"invalid appearance recovery");
+            });
+        }finally{AppLanguage.set(context,oldLanguage);AppAppearance.set(context,oldAppearance);}
+    }
     private void reviewAppearance(Context context){
         require(AppAppearance.resolve("light",android.content.res.Configuration.UI_MODE_NIGHT_YES),"explicit light overrides dark system");
         require(!AppAppearance.resolve("dark",android.content.res.Configuration.UI_MODE_NIGHT_NO),"explicit dark overrides light system");
@@ -508,6 +534,7 @@ public final class NativeSmoke extends Instrumentation {
         try{
             reviewAppearance(c);
             reviewLanguage(c);
+            reviewPersonalizationMatrix(c);
             {byte[] pk=UpdateCheck.unhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"),sig=UpdateCheck.unhex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b");require(UpdateCheck.verifyEd25519(pk,new byte[0],sig),"RFC8032 Ed25519 vector");require(!UpdateCheck.verifyEd25519(pk,new byte[]{1},sig),"reject modified manifest");}
             require(!UpdateProvider.name("../secret.apk")&&!UpdateProvider.name("x.apk"),"reject update path traversal");
             require(!UpdateCheck.mirror(new java.net.URL("https://release-assets.githubusercontent.com.evil.example/x")),"reject spoofed asset mirror");

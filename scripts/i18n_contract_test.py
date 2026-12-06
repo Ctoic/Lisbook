@@ -55,3 +55,9 @@ for dictionary, folder in ((fr, "values"), (en, "values-en")):
     expected = "\n".join(lines + ['</resources>', ''])
     assert (ROOT / "mobile/app/src/main/res" / folder / "lisbook_i18n.xml").read_text(encoding="utf-8") == expected, folder
 print(f"Native resource contract: {len(keys)} matching FR/EN strings")
+
+# Prevent duplicate controls or misplaced settings in the sidebar.
+workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+for id in ("app-language", "language-status", "app-theme", "appearance-status"):
+    assert len(re.findall(r'\bid="' + id + '"', workspace)) == 1, id
+    assert workspace.index('id="' + id + '"') > workspace.index('<main id="main"'), id

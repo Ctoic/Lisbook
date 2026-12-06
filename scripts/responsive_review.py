@@ -91,7 +91,7 @@ try:
         settings.emulate_media(color_scheme="light")
         expect(settings.locator("html")).to_have_attribute("data-app-theme","light")
         appearance.close()
-        # Preview explicit English without exposing an incomplete language picker.
+        # Exercise the public language picker and its persistence.
         language=browser.new_context(locale="fr-FR",viewport={"width":360,"height":800},reduced_motion="reduce")
         translated=language.new_page()
         translated.goto(base+"/workspace.html")
@@ -138,6 +138,48 @@ try:
         embedded.evaluate("() => window.LisbookAppearance.setNativeTheme('light')")
         expect(embedded.locator("html")).to_have_attribute("data-app-theme","light")
         embedded.close()
+        # Six effective combinations of locale and appearance, plus independent
+        # system resolution, in representative mobile/tablet/desktop layouts.
+        for width,height in [(360,800),(800,1100),(1100,800),(1440,900)]:
+            matrix=browser.new_context(locale="fr-FR",viewport={"width":width,"height":height},color_scheme="light",reduced_motion="reduce")
+            settings=matrix.new_page()
+            peer=matrix.new_page()
+            settings.goto(base+"/workspace.html")
+            peer.goto(base+"/index.html")
+            for choice,effective in [("fr","fr"),("en","en"),("system","fr")]:
+                settings.locator("#app-language").select_option(choice)
+                expect(settings.locator("html")).to_have_attribute("lang",effective)
+                expect(settings.locator("#app-language")).to_have_value(choice)
+                for mode,theme in [("light","light"),("dark","dark"),("system","light")]:
+                    settings.locator("#app-theme").select_option(mode)
+                    expect(settings.locator("html")).to_have_attribute("data-app-theme",theme)
+                    # Retain the open peer DOM; language changes must not reload it.
+                    expect(peer.locator("html")).to_have_attribute("data-app-theme",theme)
+                    settings.reload()
+                    expect(settings.locator("#app-language")).to_have_value(choice)
+                    expect(settings.locator("#app-theme")).to_have_value(mode)
+                    expect(settings.locator("html")).to_have_attribute("lang",effective)
+                    expect(settings.locator("html")).to_have_attribute("data-app-theme",theme)
+                    assert all(x["ratio"]>=x["min"] for x in contrast(settings))
+                    for route in ("index.html","library.html","reader.html","player.html"):
+                        peer.goto(base+"/"+route)
+                        expect(peer.locator("html")).to_have_attribute("lang",effective)
+                        expect(peer.locator("html")).to_have_attribute("data-app-theme",theme)
+                        assert peer.evaluate("document.documentElement.scrollWidth <= innerWidth+2"),(route,width,height,choice,mode)
+                    checks.append({"check":"language and appearance matrix","width":width,"height":height,"language":choice,"appearance":mode})
+            # Verify persistence across replacement pages and corrupted preference recovery.
+            state=matrix.storage_state()
+            matrix.close()
+            reopened=browser.new_context(locale="fr-FR",storage_state=state)
+            page=reopened.new_page()
+            page.goto(base+"/workspace.html")
+            expect(page.locator("#app-language")).to_have_value("system")
+            expect(page.locator("#app-theme")).to_have_value("system")
+            page.evaluate("() => {localStorage.setItem('lisbook-app-language','invalid');localStorage.setItem('lisbook-app-theme','invalid');}")
+            page.reload()
+            expect(page.locator("#app-language")).to_have_value("system")
+            expect(page.locator("#app-theme")).to_have_value("system")
+            reopened.close()
         for width,height in [(320,720),(360,800),(599,900),(600,900),(768,1024),(900,1200),(1024,1366),(1024,768),(999,768),(1000,768),(1280,800),(1282,590),(1440,900)]:
             page=browser.new_page(locale="fr-FR",viewport={"width":width,"height":height},color_scheme="dark")
             def fixture(route):
