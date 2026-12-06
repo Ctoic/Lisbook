@@ -41,7 +41,7 @@ public final class NativeSmoke extends Instrumentation {
     private void visibleText(Activity a,String expected){
         runOnMainSync(()->require(contains(a.getWindow().getDecorView(),expected),"Missing UI element: "+expected));
     }
-    private void tapNav(Activity activity,String caption){
+    private void tapDescription(Activity activity,String caption){
         runOnMainSync(()->{
             android.view.View root=activity.getWindow().getDecorView();
             java.util.ArrayList<android.view.View> matches=new java.util.ArrayList<>();
@@ -53,6 +53,19 @@ public final class NativeSmoke extends Instrumentation {
                 }
             }
             throw new AssertionError("Missing navigation tab: "+caption);
+        });
+    }
+    private void tapText(Activity activity,String text){
+        runOnMainSync(()->{
+            java.util.ArrayList<android.view.View> matches=new java.util.ArrayList<>();
+            activity.getWindow().getDecorView().findViewsWithText(matches,text,android.view.View.FIND_VIEWS_WITH_TEXT);
+            for(android.view.View view:matches){
+                if(!(view instanceof android.widget.TextView)
+                    ||!text.contentEquals(((android.widget.TextView)view).getText())||!view.isShown())continue;
+                while(!view.isClickable()&&view.getParent() instanceof android.view.View)view=(android.view.View)view.getParent();
+                if(view.isClickable()&&view.performClick())return;
+            }
+            throw new AssertionError("Missing action: "+text);
         });
     }
     private static android.webkit.WebView visibleWebView(android.view.View view){
@@ -68,18 +81,21 @@ public final class NativeSmoke extends Instrumentation {
         return null;
     }
     private void reviewReadingHub(Context c,Activity activity)throws Exception{
-        tapNav(activity,"Lecture");
+        tapDescription(activity,"Lecture");
+        waitForWeb(activity,"location.pathname === '/reader.html' && document.documentElement.classList.contains('android-shell') && !!document.querySelector('#reader-open-file') && document.documentElement.scrollWidth <= innerWidth + 1","Reading hub at the Android viewport");
+        saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-reading");
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        waitFor(()->hasText(activity,"Accueil, sélectionné"),"system Back from the reading tab returns home");
+    }
+    private void waitForWeb(Activity activity,String expression,String label)throws Exception{
         AtomicReference<String> ready=new AtomicReference<>();
         waitFor(()->{
             runOnMainSync(()->{
                 android.webkit.WebView web=visibleWebView(activity.getWindow().getDecorView());
-                if(web!=null)web.evaluateJavascript("location.pathname === '/reader.html' && document.documentElement.classList.contains('android-shell') && !!document.querySelector('#reader-file') && document.documentElement.scrollWidth <= innerWidth + 1",ready::set);
+                if(web!=null)web.evaluateJavascript(expression,ready::set);
             });
             return "true".equals(ready.get());
-        },"Reading hub at the Android viewport");
-        saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-reading");
-        tapNav(activity,"Accueil");
-        waitForIdleSync();
+        },label);
     }
     private void reviewLibraryScroll(Context c,DownloadStore downloads)throws Exception{
         for(int id=200;id<222;id++){
@@ -96,6 +112,7 @@ public final class NativeSmoke extends Instrumentation {
             waitForIdleSync();
             waitFor(()->hasText(library,"28 éléments"),"large library fixture");
             require(!hasText(library,"ZZ Livre 221"),"library starts with a bounded batch");
+            AtomicReference<android.widget.ScrollView> shelfRef=new AtomicReference<>();
             runOnMainSync(()->{
                 android.view.View root=library.getWindow().getDecorView();
                 java.util.ArrayList<android.view.View> matches=new java.util.ArrayList<>();
@@ -105,13 +122,81 @@ public final class NativeSmoke extends Instrumentation {
                 while(parent!=null&&!(parent instanceof android.widget.ScrollView))parent=parent.getParent();
                 require(parent instanceof android.widget.ScrollView,"scrolling library");
                 android.widget.ScrollView shelf=(android.widget.ScrollView)parent;
+                shelfRef.set(shelf);
                 shelf.scrollTo(0,shelf.getChildAt(0).getHeight());
             });
             waitFor(()->hasText(library,"ZZ Livre 221"),"library appends books at the end of a scroll");
+            reviewStorageBack(library,shelfRef.get());
+            reviewSourceReaderReturn(c,library);
         }finally{
             runOnMainSync(library::finish);
             waitForIdleSync();
             for(int id=200;id<222;id++)downloads.remove(String.valueOf(id),"1");
+        }
+    }
+    private void reviewStorageBack(Activity library,android.widget.ScrollView shelf)throws Exception{
+        java.util.concurrent.atomic.AtomicInteger position=new java.util.concurrent.atomic.AtomicInteger();
+        runOnMainSync(()->position.set(shelf.getScrollY()));
+        require(position.get()>0,"library has scrolled before opening storage");
+        ActivityMonitor monitor=addMonitor(LibraryActivity.class.getName(),null,false);
+        tapText(library,"Gérer la bibliothèque");
+        waitFor(()->{
+            android.view.accessibility.AccessibilityNodeInfo root=getUiAutomation().getRootInActiveWindow();
+            if(root==null)return false;
+            for(android.view.accessibility.AccessibilityNodeInfo node:root.findAccessibilityNodeInfosByText("Gérer les dossiers")){
+                if(node.getText()!=null&&"Gérer les dossiers".contentEquals(node.getText())
+                    &&node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))return true;
+            }
+            return false;
+        },"storage action in the library menu");
+        Activity storage=waitForMonitorWithTimeout(monitor,8000);
+        require(storage!=null&&storage!=library,"storage is a separate screen");
+        waitFor(()->hasText(storage,"Dossiers de la bibliothèque"),"storage screen title");
+        visibleText(storage,"Lier un dossier");
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        waitFor(()->hasWindowFocus(library),"system Back restores the same library activity");
+        runOnMainSync(()->require(shelf.getScrollY()==position.get(),"back preserves library scroll position"));
+    }
+    private boolean hasWindowFocus(Activity activity){
+        java.util.concurrent.atomic.AtomicBoolean focused=new java.util.concurrent.atomic.AtomicBoolean();
+        runOnMainSync(()->focused.set(activity.hasWindowFocus()));
+        return focused.get();
+    }
+    private void reviewSourceReaderReturn(Context c,Activity library)throws Exception{
+        DocumentStore store=new DocumentStore(c);
+        String key=DocumentStore.id("test-reader-return");
+        File dir=store.dir(key);
+        require(dir.mkdirs()||dir.isDirectory(),"reader return fixture directory");
+        java.util.Map<String,String> files=java.util.Map.of(
+            "mimetype","application/epub+zip",
+            "META-INF/container.xml","<container><rootfile full-path='OPS/book.opf'/></container>",
+            "OPS/book.opf","<package><manifest><item id='a' href='a.xhtml' media-type='application/xhtml+xml'/></manifest><spine><itemref idref='a'/></spine></package>",
+            "OPS/a.xhtml","<html><body><h1>Navigation fixture chapter</h1><p>Sample page.</p></body></html>");
+        try(java.util.zip.ZipOutputStream epub=new java.util.zip.ZipOutputStream(new FileOutputStream(store.file(key,"epub")))){
+            for(java.util.Map.Entry<String,String> file:files.entrySet()){
+                epub.putNextEntry(new java.util.zip.ZipEntry(file.getKey()));
+                epub.write(file.getValue().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                epub.closeEntry();
+            }
+        }
+        try(FileOutputStream out=new FileOutputStream(new File(dir,"metadata.json"))){
+            out.write(new org.json.JSONObject().put("key",key).put("kind","epub").put("title","Navigation fixture").toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        try{
+            for(boolean toolbar:new boolean[]{true,false}){
+                ActivityMonitor monitor=addMonitor(MainActivity.class.getName(),null,false);
+                runOnMainSync(()->EbookActivity.open(library,key));
+                Activity reader=waitForMonitorWithTimeout(monitor,8000);
+                require(reader!=null,"dedicated native reader opens");
+                waitForWeb(reader,"document.body.classList.contains('reading-mode') && document.querySelector('#chapter-title')?.textContent === 'Navigation fixture chapter'","native document is open");
+                if(toolbar){
+                    waitForWeb(reader,"document.querySelector('#reader-exit')?.textContent.trim() === 'Retour'","reader shows a labelled return");
+                    runOnMainSync(()->visibleWebView(reader.getWindow().getDecorView()).evaluateJavascript("document.getElementById('reader-exit').click()",null));
+                }else sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+                waitFor(()->hasWindowFocus(library),"reader return restores its source library");
+            }
+        }finally{
+            store.remove(key);
         }
     }
     private boolean hasText(Activity activity,String expected){
@@ -151,6 +236,42 @@ public final class NativeSmoke extends Instrumentation {
             return hasText(discover,"21 livres audio vérifiés · Fin des résultats");
         },"catalogue scroll loads and deduplicates the last page");
         require(requests.get()==2,"catalogue stops requesting pages at the end");
+        reviewCatalogueBack(discover,list.get(),last);
+    }
+    private void reviewCatalogueBack(DiscoverActivity discover,android.widget.ListView list,LibriVox.Book book)throws Exception{
+        java.util.concurrent.atomic.AtomicInteger position=new java.util.concurrent.atomic.AtomicInteger();
+        runOnMainSync(()->{
+            position.set(list.getFirstVisiblePosition());
+            discover.setDetailLoaderForTest(id->new DiscoverActivity.BookDetail(book,java.util.Collections.emptyList()));
+        });
+        tapText(discover,book.title);
+        waitFor(()->hasText(discover,"Aucun chapitre disponible"),"book details load");
+        tapDescription(discover,"Retour au catalogue");
+        waitFor(()->catalogueAt(list,position.get()),"visible Back restores catalogue scroll position");
+
+        java.util.concurrent.CountDownLatch started=new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch reply=new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch completed=new java.util.concurrent.CountDownLatch(1);
+        runOnMainSync(()->discover.setDetailLoaderForTest(id->{
+            started.countDown();
+            try{reply.await(5,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException ignored){}
+            completed.countDown();
+            return new DiscoverActivity.BookDetail(book,java.util.Collections.emptyList());
+        }));
+        tapText(discover,book.title);
+        try{
+            require(started.await(5,java.util.concurrent.TimeUnit.SECONDS),"detail request is pending");
+            sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+            waitFor(()->catalogueAt(list,position.get()),"system Back returns while a detail request is pending");
+        }finally{reply.countDown();}
+        require(completed.await(5,java.util.concurrent.TimeUnit.SECONDS),"late detail response returned");
+        waitForIdleSync();
+        runOnMainSync(()->require(list.isShown()&&list.getFirstVisiblePosition()==position.get(),"late response cannot reopen the book or reset the catalogue"));
+    }
+    private boolean catalogueAt(android.widget.ListView list,int position){
+        java.util.concurrent.atomic.AtomicBoolean visible=new java.util.concurrent.atomic.AtomicBoolean();
+        runOnMainSync(()->visible.set(list.isShown()&&list.getFirstVisiblePosition()==position));
+        return visible.get();
     }
     @Override public void onStart(){
         Bundle result=new Bundle();Context c=getTargetContext();AtomicReference<Intent> latest=new AtomicReference<>();
@@ -259,8 +380,7 @@ public final class NativeSmoke extends Instrumentation {
             IntentFilter filter=new IntentFilter(AudioService.STATE);
             if(Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null);registered=true;
             activity=startActivitySync(new Intent(c,MainActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(activity,"À la une · Livre audio");visibleText(activity,"Explorer le catalogue");visibleText(activity,"Continuer l’écoute");visibleText(activity,"Découvrir des livres");visibleText(activity,"Accueil, sélectionné");Thread.sleep(500);capture(c,activity,"mobile-home");
-            Activity homeScreen=activity;runOnMainSync(()->{android.view.ViewGroup root=(android.view.ViewGroup)homeScreen.getWindow().getDecorView();java.util.ArrayList<android.view.View> buttons=new java.util.ArrayList<>();root.findViewsWithText(buttons,"Rechercher",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);require(!buttons.isEmpty(),"home search action");});
+            visibleText(activity,"Accueil");visibleText(activity,"Ouvrir un audio");visibleText(activity,"À la une · Livre audio");visibleText(activity,"Explorer le catalogue");visibleText(activity,"Continuer l’écoute");visibleText(activity,"Découvrir des livres");visibleText(activity,"Accueil, sélectionné");Thread.sleep(500);capture(c,activity,"mobile-home");
             reviewReadingHub(c,activity);
             Activity settings=startActivitySync(new Intent(c,SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             waitForIdleSync();
@@ -296,6 +416,7 @@ public final class NativeSmoke extends Instrumentation {
             visibleText(lib,"Ma bibliothèque");visibleText(lib,"Bibliothèque, sélectionné");Thread.sleep(1200);visibleText(lib,"Offline regression book");visibleText(lib,"6 éléments");visibleText(lib,"Affichage grille");visibleText(lib,"Affichage liste");capture(c,lib,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
             DiscoverActivity discover=(DiscoverActivity)startActivitySync(new Intent(c,DiscoverActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
             visibleText(discover,"Découvrir, sélectionné");visibleText(discover,"Livres audio, ebooks et documents.");
+            visibleText(discover,"Téléchargements");visibleText(discover,"Filtres");
             waitFor(()->hasText(discover,"Offline regression book"),"cached catalogue covers");
             capture(c,discover,"mobile-discover");
             reviewCatalogueScroll(discover,catalogue);

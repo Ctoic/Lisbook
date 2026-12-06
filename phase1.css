@@ -355,7 +355,7 @@ html body.reading-mode #reader-text[data-flow=pages]:not(.illustration-only) .ep
 @media(max-width:600px){.reading-mode #reader-settings{top:112px;max-height:calc(100dvh - 210px)}}
 
 /* Android reading hub. The active document keeps its own layout. */
-.reader-hub-mark{display:none}
+.reader-hub-mark,.reader-hub-shortcuts,#reader-open-file,.reader-exit-label{display:none}
 .android-shell body:has(>.reader-hub):not(.reading-mode)>.reader-hub{
   max-width:760px;
   padding:clamp(20px,5vw,32px) clamp(16px,4vw,28px) 32px;
@@ -364,6 +364,29 @@ html body.reading-mode #reader-text[data-flow=pages]:not(.illustration-only) .ep
 .android-shell .reader-hub-heading .eyebrow{display:none}
 .android-shell .reader-hub-heading h1{margin:0;font-size:clamp(2rem,7vw,2.65rem);line-height:1.06;letter-spacing:-.045em;overflow-wrap:anywhere}
 .android-shell .reader-hub-heading #reader-status{margin:8px 0 0;color:var(--muted);font-size:.9375rem;line-height:1.5}
+.android-shell body:not(.reading-mode) .reader-hub-shortcuts{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin:0 0 16px;
+}
+.android-shell .reader-hub-shortcuts a{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  min-height:44px;
+  padding:8px 12px;
+  border:1px solid var(--border);
+  border-radius:100px;
+  background:var(--surface);
+  color:var(--text);
+  font-size:.875rem;
+  font-weight:600;
+}
+.android-shell .reader-hub-shortcuts svg,
+.android-shell .reader-hub #reader-open-file svg{width:18px;height:18px}
+.android-shell .reader-hub-shortcuts svg{color:var(--accent)}
+.android-shell .reader-hub>.reader-return-link{display:none}
 .android-shell .reader-hub>#reader-local,
 .android-shell .reader-hub>#reader-saved,
 .android-shell .reader-hub>#reader-notebook{
@@ -400,28 +423,17 @@ html body.reading-mode #reader-text[data-flow=pages]:not(.illustration-only) .ep
   color:var(--accent);
 }
 .android-shell .reader-hub-mark svg{width:19px;height:19px}
-.android-shell .reader-hub #reader-local label[for=reader-file]{
-  position:absolute;
-  width:1px;
-  height:1px;
-  margin:-1px;
-  overflow:hidden;
-  clip-path:inset(50%);
-  white-space:nowrap;
-}
-.android-shell .reader-hub #reader-file{
+.android-shell .reader-hub #reader-local label[for=reader-file],
+.android-shell .reader-hub #reader-file{display:none}
+.android-shell .reader-hub #reader-open-file{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
   width:100%;
-  min-width:0;
   min-height:48px;
   margin-top:16px;
-  padding:4px;
-  border-radius:12px;
-  background:var(--canvas);
-}
-.android-shell .reader-hub #reader-file::file-selector-button{
-  min-height:44px;
-  padding-inline:12px;
-  border-radius:8px;
+  white-space:normal;
 }
 .android-shell .reader-hub #reader-local .micro,
 .android-shell .reader-hub>#reader-notebook>.micro,
@@ -511,6 +523,19 @@ html body.reading-mode #reader-text[data-flow=pages]:not(.illustration-only) .ep
 }
 .android-shell .reader-hub>#reader-notebook>details{padding:10px 0 0}
 .android-shell .reader-hub>#reader-notebook>details summary{padding:8px 0}
+.android-shell .reader-topbar #reader-exit{
+  flex:0 0 auto;
+  padding:8px 10px;
+  border-color:var(--border);
+  border-radius:12px;
+  background:var(--surface);
+  color:var(--text);
+}
+.android-shell #reader-exit svg{width:19px;height:19px}
+.android-shell #reader-exit .reader-exit-label{display:inline;font-size:.875rem;font-weight:650}
+@media(max-width:600px){
+  .android-shell .reader-topbar .reader-current{flex:1 1 calc(100% - 104px)}
+}
 @media(max-width:330px){
   .android-shell .reader-hub>#reader-notebook .reader-note-filters{
     grid-template-columns:minmax(0,1fr);

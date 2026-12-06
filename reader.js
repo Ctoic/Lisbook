@@ -8,6 +8,13 @@ document.addEventListener("DOMContentLoaded",async()=>{
   const raw=new URLSearchParams(location.search).get("id");
   const android=navigator.userAgent.includes("LisbookAndroid/"),linked=android?new URLSearchParams(location.search).get("linked"):null;
   const localdoc=android?new URLSearchParams(location.search).get("localdoc"):null;
+  const nativeKey=linked||localdoc;
+  const nativeBack=/^[a-f0-9]{32}$/.test(nativeKey||"")&&location.origin==="https://appassets.androidplatform.net";
+  const readerExit=el("reader-exit"),readerFile=el("reader-file"),chooseFile=el("reader-open-file");
+  if(nativeBack){
+    readerExit.setAttribute("aria-label","Retour à l’écran précédent");
+    readerExit.title="Retour à l’écran précédent";
+  }
   const id=raw&&/^[1-9]\d{0,14}$/.test(raw)?Number(raw):null,invoke=(name,args={})=>core.invoke(name,args);
   let count=0,index=0,pdf=null,pdfTask=null,epub=null,book=null,busy=false,videoUrl=null,docKey="",renderedIndex=-1,pending=null,searchToken=0,tocToken=0,pdfItems=[],pdfViewport=null,epubStyles=[],epubAnchors=[],epubArt=[],imageUrls=[];
   const prev=el("reader-prev"),next=el("reader-next");
@@ -82,7 +89,26 @@ document.addEventListener("DOMContentLoaded",async()=>{
     if(on){clearTimeout(panelFitTimer);renderedGeometry="";deferredRefit=false;el("reader-saved").hidden=true;layout.append(settings,notebook);showNotes(false,false);el("reader-notes-filter").value="current";el("reader-book-name").textContent=(book.relative||"Document").replace(/\.(epub|pdf)$/i,"").replace(/\s*\([^)]*(?:z-library|z-lib|1lib)[^)]*\)/gi,"").replace(/_/g," ").trim();renderNotebook();window.scrollTo(0,0);}
     else{el("reader-saved").hidden=false;focus(false);settingsHome.after(settings);noteHome.after(notebook);notebook.hidden=false;el("reader-notes-filter").value="all";el("reader-sidebar").hidden=true;buttonState("reader-toc-toggle",false);buttonState("reader-search-toggle",false);el("reader-settings").hidden=true;buttonState("reader-settings-toggle",false);renderNotebook();}
   }
-  el("reader-exit").addEventListener("click",()=>{if(busy)return;saveScroll();searchToken++;tocToken++;readingMode(false);panel.hidden=true;el("reader-local").hidden=false;if(android){el("reader-title").textContent=hubTitle;status.textContent=hubStatus;}refreshDocuments();window.scrollTo(0,0);});
+  readerExit.addEventListener("click",()=>{
+    if(busy||panel.hidden)return;
+    saveScroll();
+    searchToken++;
+    tocToken++;
+    if(nativeBack){
+      location.assign(location.origin+"/reader-shell/back");
+      return;
+    }
+    panel.hidden=true;
+    readingMode(false);
+    el("reader-local").hidden=false;
+    if(android){
+      el("reader-title").textContent=hubTitle;
+      status.textContent=hubStatus;
+      el("reader-title").focus({preventScroll:true});
+    }
+    refreshDocuments();
+    window.scrollTo(0,0);
+  });
   async function jump(n,anchor=""){if(busy||!book||!Number.isInteger(n)||n<0||n>=count)return;if(n!==index||renderedIndex!==index){saveScroll();clearTimeout(scrollTimer);index=n;await render();}const target=anchor?[...el("chapter-text").querySelectorAll("[data-anchor]")].find(x=>x.dataset.anchor===anchor):null;if(target)target.scrollIntoView({block:"nearest",inline:"start"});else if(!horizontal())el("reader-stage").scrollIntoView({block:"start"});else window.scrollTo(0,0);if(innerWidth<1051){el("reader-sidebar").hidden=true;buttonState("reader-toc-toggle",false);buttonState("reader-search-toggle",false);}}
   el("reader-jump-go").addEventListener("click",()=>jump(Number(el("reader-jump").value)-1));
   el("reader-jump").addEventListener("keydown",e=>{if(e.key==="Enter")el("reader-jump-go").click();});
@@ -216,7 +242,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
   async function restoreScroll(){let saved;try{saved=JSON.parse(localStorage.getItem(scrollKey())||"null");}catch{}if(!saved||saved.index!==index||!Number.isFinite(saved.ratio)||saved.ratio<0||saved.ratio>1)return;restoringScroll=true;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));if(horizontal()){const h=el("chapter-text");if(saved.horizontal)h.scrollLeft=saved.ratio*Math.max(0,h.scrollWidth-h.clientWidth);syncHorizontal();}else if(!saved.horizontal){const rect=el("reader-stage").getBoundingClientRect();window.scrollTo(0,Math.max(0,window.scrollY+rect.top+saved.ratio*Math.max(1,rect.height-120)));}restoringScroll=false;}
   function restorePosition(){try{index=Math.max(0,Math.min(count-1,Number(localStorage.getItem("lisbook-position-"+docKey))||0));}catch{index=0;}}
   async function loadPdf(bytes){pdfRotation=0;rotation.value="0";const lib=await import("./vendor/pdf.mjs");lib.GlobalWorkerOptions.workerSrc=new URL("./vendor/pdf.worker.mjs",location.href).href;pdfTask=lib.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:true,enableXfa:false,useWasm:false,maxImageSize:16000000,canvasMaxAreaInBytes:64000000});pdf=await pdfTask.promise;count=pdf.numPages;}
-  async function openFile(file,keep){if(!file||busy)return;saveScroll();searchToken++;tocToken++;el("reader-search-results").replaceChildren();el("reader-search-status").textContent="";el("reader-search-stop").hidden=true;el("reader-search-more").hidden=true;searchDocument="";readingMode(false);busy=true;el("reader-file").disabled=true;const video=el("reader-video");try{if(pdfTask){await pdfTask.destroy();pdfTask=null;pdf=null;}epub=null;clearImages();epubStyles=[];epubAnchors=[];epubArt=[];book=null;docKey="";renderedIndex=-1;hideEditor();index=0;count=0;renderNotebook();canvas.hidden=true;el("reader-text").hidden=true;el("reader-panel").hidden=true;video.pause();video.removeAttribute("src");video.load();video.hidden=true;if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=null;el("reader-title").textContent=file.name;status.textContent="Chargement…";if(/\.pdf$/i.test(file.name)){if(file.size>32*1024*1024)throw Error("Le PDF dépasse 32 Mio.");const bytes=await file.arrayBuffer();docKey=await fingerprint(bytes);await loadPdf(bytes);}else if(/\.epub$/i.test(file.name)){if(file.size>64*1024*1024)throw Error("L’EPUB dépasse 64 Mio.");docKey=await fingerprint(await file.arrayBuffer());epub=await window.LisbookWebReader.openEpub(file);count=epub.count;}else if(file.type.startsWith("video/")||/\.(mp4|mkv|webm|m4v)$/i.test(file.name)){videoUrl=URL.createObjectURL(file);video.src=videoUrl;video.hidden=false;status.textContent="Appuyez sur Lecture. La compatibilité dépend de l’appareil.";return;}else throw Error("Type de fichier non pris en charge.");book={relative:file.name};if(keep)try{let coverBlob=null;try{if(epub)coverBlob=await epub.cover();else if(pdf){const p=await pdf.getPage(1),v=p.getViewport({scale:1}),view=p.getViewport({scale:Math.min(240/v.width,360/v.height)}),thumb=document.createElement("canvas");thumb.width=Math.max(1,Math.ceil(view.width));thumb.height=Math.max(1,Math.ceil(view.height));await p.render({canvas:thumb,canvasContext:thumb.getContext("2d"),viewport:view}).promise;coverBlob=await new Promise(resolve=>thumb.toBlob(resolve,"image/png"));}}catch{}await storeDocument(file,docKey,coverBlob);refreshDocuments();}catch(e){el("reader-saved-status").textContent="Copie hors ligne non enregistrée : "+String(e.message||e);}restorePosition();el("reader-default").hidden=true;el("reader-panel").hidden=false;busy=false;readingMode(true);await render();await restoreScroll();makeToc();}catch(e){status.textContent="Impossible d’ouvrir : "+String(e);}finally{busy=false;el("reader-file").disabled=false;}}
+  async function openFile(file,keep){if(!file||busy)return;saveScroll();searchToken++;tocToken++;el("reader-search-results").replaceChildren();el("reader-search-status").textContent="";el("reader-search-stop").hidden=true;el("reader-search-more").hidden=true;searchDocument="";readingMode(false);busy=true;readerFile.disabled=chooseFile.disabled=true;const video=el("reader-video");try{if(pdfTask){await pdfTask.destroy();pdfTask=null;pdf=null;}epub=null;clearImages();epubStyles=[];epubAnchors=[];epubArt=[];book=null;docKey="";renderedIndex=-1;hideEditor();index=0;count=0;renderNotebook();canvas.hidden=true;el("reader-text").hidden=true;el("reader-panel").hidden=true;video.pause();video.removeAttribute("src");video.load();video.hidden=true;if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=null;el("reader-title").textContent=file.name;status.textContent="Chargement…";if(/\.pdf$/i.test(file.name)){if(file.size>32*1024*1024)throw Error("Le PDF dépasse 32 Mio.");const bytes=await file.arrayBuffer();docKey=await fingerprint(bytes);await loadPdf(bytes);}else if(/\.epub$/i.test(file.name)){if(file.size>64*1024*1024)throw Error("L’EPUB dépasse 64 Mio.");docKey=await fingerprint(await file.arrayBuffer());epub=await window.LisbookWebReader.openEpub(file);count=epub.count;}else if(file.type.startsWith("video/")||/\.(mp4|mkv|webm|m4v)$/i.test(file.name)){videoUrl=URL.createObjectURL(file);video.src=videoUrl;video.hidden=false;status.textContent="Appuyez sur Lecture. La compatibilité dépend de l’appareil.";return;}else throw Error("Type de fichier non pris en charge.");book={relative:file.name};if(keep)try{let coverBlob=null;try{if(epub)coverBlob=await epub.cover();else if(pdf){const p=await pdf.getPage(1),v=p.getViewport({scale:1}),view=p.getViewport({scale:Math.min(240/v.width,360/v.height)}),thumb=document.createElement("canvas");thumb.width=Math.max(1,Math.ceil(view.width));thumb.height=Math.max(1,Math.ceil(view.height));await p.render({canvas:thumb,canvasContext:thumb.getContext("2d"),viewport:view}).promise;coverBlob=await new Promise(resolve=>thumb.toBlob(resolve,"image/png"));}}catch{}await storeDocument(file,docKey,coverBlob);refreshDocuments();}catch(e){el("reader-saved-status").textContent="Copie hors ligne non enregistrée : "+String(e.message||e);}restorePosition();el("reader-default").hidden=true;el("reader-panel").hidden=false;busy=false;readingMode(true);await render();await restoreScroll();makeToc();}catch(e){status.textContent="Impossible d’ouvrir : "+String(e);}finally{busy=false;readerFile.disabled=chooseFile.disabled=false;}}
   let documentDb;
   function openDocuments(){if(!documentDb)documentDb=new Promise((resolve,reject)=>{const r=indexedDB.open("lisbook.documents",1);r.onupgradeneeded=()=>r.result.createObjectStore("documents",{keyPath:"key"});r.onsuccess=()=>{r.result.onversionchange=()=>{r.result.close();documentDb=null;};resolve(r.result);};r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("Bibliothèque occupée"));}).catch(e=>{documentDb=null;throw e;});return documentDb;}
   async function documentTransaction(mode,work){const db=await openDocuments();return new Promise((resolve,reject)=>{const tx=db.transaction("documents",mode),store=tx.objectStore("documents");let result,reason;tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(reason||tx.error);tx.onabort=()=>reject(reason||tx.error||Error("Stockage indisponible"));try{const r=work(store,tx,e=>{reason=e;tx.abort();});if(r)r.onsuccess=()=>{result=r.result;};}catch(e){reason=e;tx.abort();}});}
@@ -261,11 +287,12 @@ document.addEventListener("DOMContentLoaded",async()=>{
       if(!docs.length)list.textContent="Aucun document importé.";
     }catch{el("reader-saved-status").textContent="Bibliothèque locale indisponible dans cet environnement.";}
   }
-  el("reader-file").addEventListener("change",()=>openFile(el("reader-file").files[0],el("reader-keep").checked));refreshDocuments();const savedKey=new URLSearchParams(location.search).get("saved");if(savedKey&&/^sha256:[a-f0-9]{64}$/.test(savedKey)){try{const d=await window.LisbookLibrary.documents.get(savedKey);if(d?.file)await openFile(d.file,false);else status.textContent="Document local introuvable."; }catch{status.textContent="Impossible de rouvrir le document local.";}}
+  chooseFile.addEventListener("click",()=>readerFile.click());
+  readerFile.addEventListener("change",()=>openFile(readerFile.files[0],el("reader-keep").checked));refreshDocuments();const savedKey=new URLSearchParams(location.search).get("saved");if(savedKey&&/^sha256:[a-f0-9]{64}$/.test(savedKey)){try{const d=await window.LisbookLibrary.documents.get(savedKey);if(d?.file)await openFile(d.file,false);else status.textContent="Document local introuvable."; }catch{status.textContent="Impossible de rouvrir le document local.";}}
   if(typeof ResizeObserver==="function"){const observer=new ResizeObserver(()=>{if(horizontal()&&!panel.hidden)syncHorizontal();});observer.observe(el("chapter-text"));}
   window.addEventListener("resize",()=>panelRefit());
   window.addEventListener("pagehide",()=>{saveScroll();if(pdfTask)pdfTask.destroy().catch(()=>{});if(videoUrl)URL.revokeObjectURL(videoUrl);clearImages();});
-  const nativeKey=linked||localdoc;if(nativeKey&&/^[a-f0-9]{32}$/.test(nativeKey)){
+  if(nativeKey&&/^[a-f0-9]{32}$/.test(nativeKey)){
     el("reader-local").hidden=true;el("reader-default").hidden=true;
     try{
       const base=(linked?"/linked-ebook/":"/saved-ebook/")+nativeKey;

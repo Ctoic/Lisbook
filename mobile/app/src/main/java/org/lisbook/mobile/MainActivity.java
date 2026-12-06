@@ -29,6 +29,7 @@ public final class MainActivity extends Activity {
     private FrameLayout content;
     private View home;private LinearLayout recentPanel,shelfPanel,featuredPanel,contextPanel;private org.json.JSONObject contextBook;private final java.util.concurrent.ExecutorService catalogueWorker=java.util.concurrent.Executors.newSingleThreadExecutor();private boolean catalogueRequested=false;
     private String selected="Home";private boolean readerImmersive=false;
+    private boolean readerOpenedFromSource;
     private final BroadcastReceiver updates=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){mini.update(i);}};
     private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception ignored){}}
     private void library(String tab){startActivity(new Intent(this,LibraryActivity.class).putExtra("tab",tab));}
@@ -37,51 +38,86 @@ public final class MainActivity extends Activity {
         setReaderImmersive(false);
         if(tab.equals("Discover")){startActivity(new Intent(this,DiscoverActivity.class));return;}
         if(tab.equals("Library")||tab.equals("Listen")){library(tab);return;}
+        readerOpenedFromSource=false;
         selected=tab;if(tab.equals("Home"))renderRecent();home.setVisibility(tab.equals("Home")?View.VISIBLE:View.GONE);web.setVisibility(tab.equals("Home")?View.GONE:View.VISIBLE);
         if(tab.equals("Read"))web.loadUrl("https://"+HOST+"/reader.html");
         rebuildNav();
     }
-    private void showWeb(String path){setReaderImmersive(false);selected="Read";home.setVisibility(View.GONE);web.setVisibility(View.VISIBLE);web.loadUrl("https://"+HOST+"/"+path);rebuildNav();}
+    private void showWeb(String path){
+        setReaderImmersive(false);
+        readerOpenedFromSource=false;
+        selected="library.html".equals(path)?"Library":"Read";
+        home.setVisibility(View.GONE);
+        web.setVisibility(View.VISIBLE);
+        web.loadUrl("https://"+HOST+"/"+path);
+        rebuildNav();
+    }
+    private void showSourceDocument(String path){
+        showWeb(path);
+        readerOpenedFromSource=true;
+    }
+    private boolean readerPage(){
+        String url=web.getUrl();
+        if(web.getVisibility()!=View.VISIBLE||url==null)return false;
+        Uri current=Uri.parse(url);
+        return local(current)&&"/reader.html".equals(current.getPath());
+    }
+    private void returnFromSourceDocument(){
+        if(readerOpenedFromSource){
+            finish();
+            return;
+        }
+        WebBackForwardList history=web.copyBackForwardList();
+        WebHistoryItem item=history.getItemAtIndex(history.getCurrentIndex()-1);
+        Uri previous=item==null?null:Uri.parse(item.getUrl());
+        if(previous!=null&&local(previous)&&("/library.html".equals(previous.getPath())
+            ||("/reader.html".equals(previous.getPath())&&previous.getQuery()==null))){
+            web.goBack();
+        }else route("Read");
+    }
     private void rebuildNav(){LinearLayout previous=nav;nav=ui.nav(selected,this::route);ui.placeNav(shell,previous,nav);nav.setVisibility(readerImmersive?View.GONE:View.VISIBLE);}
     private View createHome(){
         EditorialUi e=new EditorialUi(this,ui);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);LinearLayout page=ui.column();page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout body=ui.column();ui.pad(body,ui.rail()?24:16,16,ui.rail()?24:16,24);ui.content(scroll,body);
         contextPanel=null;featuredPanel=null;if(ui.rail())return createLandscapeHome(page,scroll,body,e);
-        LinearLayout brand=e.brand();brand.addView(ui.iconAction("search","Rechercher",false,()->route("Discover")));final FrameLayout menu=ui.iconAction("more","Menu",false,()->{});menu.setOnClickListener(v->e.menu(menu,new String[]{"Ouvrir un audio","Gérer les dossiers","Bibliothèque web","Paramètres"},i->{if(i==0)startActivity(new Intent(this,LibraryActivity.class).putExtra("tab","Listen").putExtra("pick_audio",true));else if(i==1)startActivity(new Intent(this,LibraryActivity.class).putExtra("storage",true));else if(i==2)showWeb("library.html");else startActivity(new Intent(this,SettingsActivity.class));}));ui.action(brand,menu,8);ui.pinHeader(scroll,brand);
-        ui.add(body,ui.heading("Accueil",30),0);
+        pinHomeHeader(scroll);
         featuredPanel=ui.column();
         featuredPanel.setBackground(e.gradient());
         ui.pad(featuredPanel,16,16,16,14);
         ui.add(body,featuredPanel,12);
         recentPanel=ui.column();ui.add(body,recentPanel,20);
         LinearLayout shortcuts=ui.row();ui.weight(shortcuts,e.shortcut("folder","Dossiers",()->startActivity(new Intent(this,LibraryActivity.class).putExtra("storage",true))),0);ui.weight(shortcuts,e.shortcut("download","Hors ligne",()->startActivity(new Intent(this,DownloadsActivity.class))),8);ui.weight(shortcuts,e.shortcut("heart","Favoris",()->startActivity(new Intent(this,LibraryActivity.class).putExtra("favorites",true))),8);ui.weight(shortcuts,e.shortcut("book","Documents",()->route("Read")),8);ui.add(body,shortcuts,14);
-        ui.add(body,discoveryHeading("Découvrir des livres",22),16);
+        ui.add(body,ui.heading("Découvrir des livres",22),22);
         shelfPanel=ui.column();ui.add(body,shelfPanel,4);
         ui.add(body,ui.button("Explorer les ebooks · PDF / EPUB",false,()->startActivity(new Intent(this,EbookActivity.class))),18);
+        ui.add(body,ui.button("Bibliothèque web",false,()->showWeb("library.html")),8);
         renderRecent();renderShelf();return page;
     }
     /** Desktop-inspired home: useful information, no promotional hero on tablets. */
     private View createLandscapeHome(LinearLayout page,ScrollView scroll,LinearLayout body,EditorialUi e){
-        LinearLayout toolbar=ui.row();
-        LinearLayout search=ui.row();search.setBackground(ui.ripple(MobileUi.ELEVATED,12,MobileUi.LINE));ui.pad(search,12,0,8,0);search.setMinimumHeight(ui.dp(48));search.addView(ui.icon("search",MobileUi.MUTED,20));TextView prompt=ui.text("Rechercher un livre ou un auteur",13,MobileUi.MUTED,false);prompt.setSingleLine(true);prompt.setEllipsize(android.text.TextUtils.TruncateAt.END);ui.pad(prompt,8,0,0,0);search.addView(prompt,new LinearLayout.LayoutParams(0,-2,1));search.setFocusable(true);search.setContentDescription("Rechercher un livre ou un auteur");search.setOnClickListener(v->route("Discover"));toolbar.addView(search,new LinearLayout.LayoutParams(0,ui.dp(48),1));
-        ui.action(toolbar,ui.iconAction("settings","Paramètres",false,()->startActivity(new Intent(this,SettingsActivity.class))),8);
-        ui.pinHeader(scroll,toolbar);ui.add(body,ui.heading("Accueil",30),0);
+        pinHomeHeader(scroll);
         LinearLayout panes=ui.row();panes.setGravity(Gravity.TOP);LinearLayout main=ui.column();panes.addView(main,new LinearLayout.LayoutParams(0,-2,1));
         if(MobileUi.contextPaneFor(ui.contentWidth())){
             contextPanel=ui.column();contextPanel.setBackground(ui.shape(MobileUi.SURFACE,14,MobileUi.LINE));ui.pad(contextPanel,12,12,12,12);
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(ui.dp(ui.contentWidth()>=900?270:220),-2);cp.leftMargin=ui.dp(12);panes.addView(contextPanel,cp);
         }
         ui.add(main,ui.heading("Reprendre",18),0);recentPanel=ui.column();ui.add(main,recentPanel,8);
-        ui.add(main,discoveryHeading("Découvrir des livres",20),14);shelfPanel=ui.column();main.addView(shelfPanel);
+        LinearLayout catalogueHeading=ui.row();
+        catalogueHeading.addView(ui.heading("Découvrir des livres",20),new LinearLayout.LayoutParams(0,-2,1));
+        catalogueHeading.addView(ui.button("Voir le catalogue",false,()->route("Discover")),new LinearLayout.LayoutParams(-2,-2));
+        ui.add(main,catalogueHeading,14);
+        shelfPanel=ui.column();main.addView(shelfPanel);
         LinearLayout shortcuts=ui.row();ui.weight(shortcuts,e.shortcut("folder","Dossiers",()->startActivity(new Intent(this,LibraryActivity.class).putExtra("storage",true))),0);ui.weight(shortcuts,e.shortcut("download","Hors ligne",()->startActivity(new Intent(this,DownloadsActivity.class))),8);ui.weight(shortcuts,e.shortcut("heart","Favoris",()->startActivity(new Intent(this,LibraryActivity.class).putExtra("favorites",true))),8);ui.add(main,shortcuts,12);ui.add(main,ui.button("Explorer les PDF et EPUB",false,()->startActivity(new Intent(this,EbookActivity.class))),8);
         ui.add(body,panes,16);renderRecent();renderShelf();return page;
     }
-    private LinearLayout discoveryHeading(String title,int size){
-        LinearLayout section=ui.row();
-        section.addView(ui.heading(title,size),new LinearLayout.LayoutParams(0,-2,1));
-        Button all=ui.button("Voir tout",false,()->route("Discover"));
-        all.setContentDescription("Voir tous les livres du catalogue");
-        section.addView(all,new LinearLayout.LayoutParams(-2,-2));
-        return section;
+    private void pinHomeHeader(ScrollView scroll){
+        LinearLayout header=ui.screenHeader("Accueil");
+        Button openAudio=ui.button("Ouvrir un audio",false,()->startActivity(new Intent(this,LibraryActivity.class)
+            .putExtra("tab","Listen").putExtra("pick_audio",true)));
+        openAudio.setMaxWidth(ui.dp(Math.min(220,Math.max(96,(ui.contentWidth()-32)*45/100))));
+        LinearLayout.LayoutParams action=new LinearLayout.LayoutParams(-2,-2);
+        action.leftMargin=ui.dp(8);
+        header.addView(openAudio,action);
+        ui.pinHeader(scroll,header);
     }
     private void selectContext(org.json.JSONObject book){
         contextBook=book;renderContext();
@@ -234,7 +270,7 @@ public final class MainActivity extends Activity {
             hasAudio=true;
             break;
         }
-        if(!hasAudio)ui.add(listening,ui.button("Trouver un livre audio",false,()->route("Discover")),10);
+        if(!hasAudio)ui.add(listening,ui.text("Aucune écoute récente.",13,MobileUi.MUTED,false),8);
 
         LinearLayout reading=resumePanel("Continuer la lecture");
         boolean hasDoc=false;
@@ -269,7 +305,7 @@ public final class MainActivity extends Activity {
             ui.add(recentPanel,reading,8);
         }
     }
-    static void openLinked(Context c,LibraryStore.Item item){c.startActivity(new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("linked_key",LinkedDocuments.key(item.uri)));}
+    static void openLinked(Context c,LibraryStore.Item item){c.startActivity(new Intent(c,MainActivity.class).putExtra("linked_key",LinkedDocuments.key(item.uri)));}
     private static boolean local(Uri u){
         return "https".equals(u.getScheme())&&HOST.equals(u.getHost())&&u.getPort()==-1&&u.getUserInfo()==null;
     }
@@ -305,7 +341,23 @@ public final class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(false);
         web.setWebViewClient(new WebViewClient(){
             @Override public void onPageFinished(WebView v,String url){if(url==null||!"/reader.html".equals(Uri.parse(url).getPath()))setReaderImmersive(false);if(url!=null&&local(Uri.parse(url)))v.evaluateJavascript("document.documentElement.classList.add(\'android-shell\')",null);}
-            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){if(!local(req.getUrl()))return true;String path=req.getUrl().getPath();if(path!=null&&path.startsWith("/reader-shell/")){if(req.isForMainFrame()&&web.getVisibility()==View.VISIBLE&&"Read".equals(selected)&&v.getUrl()!=null&&local(Uri.parse(v.getUrl()))&&"/reader.html".equals(Uri.parse(v.getUrl()).getPath())){if("/reader-shell/focus/on".equals(path))setReaderImmersive(true);else if("/reader-shell/focus/off".equals(path))setReaderImmersive(false);}return true;}if(req.isForMainFrame()&&("/online.html".equals(req.getUrl().getPath())||"/explore.html".equals(req.getUrl().getPath()))){route("Discover");return true;}return false;}
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){
+                if(!local(req.getUrl()))return true;
+                String path=req.getUrl().getPath();
+                if(path!=null&&path.startsWith("/reader-shell/")){
+                    if(req.isForMainFrame()&&readerPage()){
+                        if("/reader-shell/focus/on".equals(path))setReaderImmersive(true);
+                        else if("/reader-shell/focus/off".equals(path))setReaderImmersive(false);
+                        else if("/reader-shell/back".equals(path))returnFromSourceDocument();
+                    }
+                    return true;
+                }
+                if(req.isForMainFrame()&&("/online.html".equals(path)||"/explore.html".equals(path))){
+                    route("Discover");
+                    return true;
+                }
+                return false;
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
                 Uri uri=req.getUrl();
                 if(!local(uri)||!"GET".equals(req.getMethod()))return blocked(403);
@@ -359,12 +411,30 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onStart(){super.onStart();IntentFilter f=new IntentFilter(AudioService.STATE);if(android.os.Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f,AudioService.STATE_PERMISSION,null);AudioService.requestState(this);}
     @Override protected void onStop(){unregisterReceiver(updates);super.onStop();}
-    private void handleIntent(Intent intent){if(intent!=null&&DocumentStore.key(intent.getStringExtra("linked_key"))){String key=intent.getStringExtra("linked_key");if(LinkedDocuments.find(this,key)!=null){new ReadingState(this).openedDocument(key);showWeb("reader.html?linked="+key);}else Toast.makeText(this,"Document lié indisponible",Toast.LENGTH_SHORT).show();return;}if(intent!=null&&DocumentStore.key(intent.getStringExtra("document_key"))&&new DocumentStore(this).get(intent.getStringExtra("document_key"))!=null){new ReadingState(this).openedDocument(intent.getStringExtra("document_key"));showWeb("reader.html?localdoc="+intent.getStringExtra("document_key"));return;}if(intent!=null&&java.util.Arrays.asList("Home","Read","Library","Listen","Discover").contains(intent.getStringExtra("tab")))route(intent.getStringExtra("tab"));}
+    private void handleIntent(Intent intent){if(intent!=null&&DocumentStore.key(intent.getStringExtra("linked_key"))){String key=intent.getStringExtra("linked_key");if(LinkedDocuments.find(this,key)!=null){new ReadingState(this).openedDocument(key);showSourceDocument("reader.html?linked="+key);}else Toast.makeText(this,"Document lié indisponible",Toast.LENGTH_SHORT).show();return;}if(intent!=null&&DocumentStore.key(intent.getStringExtra("document_key"))&&new DocumentStore(this).get(intent.getStringExtra("document_key"))!=null){new ReadingState(this).openedDocument(intent.getStringExtra("document_key"));showSourceDocument("reader.html?localdoc="+intent.getStringExtra("document_key"));return;}if(intent!=null&&java.util.Arrays.asList("Home","Read","Library","Listen","Discover").contains(intent.getStringExtra("tab")))route(intent.getStringExtra("tab"));}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);handleIntent(intent);}
     @Override protected void onSaveInstanceState(Bundle state){state.putString("tab",selected);web.saveState(state);super.onSaveInstanceState(state);}
     @Override protected void onPause(){super.onPause();if(!choosing){web.evaluateJavascript("document.querySelectorAll('audio,video').forEach(m=>m.pause())",null);web.onPause();}}
     @Override public void onConfigurationChanged(android.content.res.Configuration config){super.onConfigurationChanged(config);if(content!=null&&home!=null){boolean visible=home.getVisibility()==View.VISIBLE;content.removeView(home);home=createHome();content.addView(home,new FrameLayout.LayoutParams(-1,-1));home.setVisibility(visible?View.VISIBLE:View.GONE);rebuildNav();}}
     @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();renderRecent();renderShelf();loadShelf();}
-    @Override public void onBackPressed(){if(readerImmersive){setReaderImmersive(false);web.evaluateJavascript("if(document.body.classList.contains('reader-focus'))document.getElementById('reader-focus').click()",null);return;}if(!"Home".equals(selected)){if(web.canGoBack()&&web.getUrl()!=null&&!web.getUrl().endsWith("/reader.html"))web.goBack();else route("Home");}else super.onBackPressed();}
+    @Override public void onBackPressed(){
+        if(readerImmersive){
+            setReaderImmersive(false);
+            web.evaluateJavascript("if(document.body.classList.contains('reader-focus'))document.getElementById('reader-focus').click()",null);
+            return;
+        }
+        if(readerPage()){
+            web.evaluateJavascript("(function(){const exit=document.getElementById('reader-exit');if(!exit||!document.body.classList.contains('reading-mode'))return false;exit.click();return true;})()",handled->{
+                if(isFinishing()||isDestroyed()||!readerPage()||"true".equals(handled))return;
+                if(readerOpenedFromSource)finish();
+                else if("Library".equals(selected)&&web.canGoBack())web.goBack();
+                else route("Home");
+            });
+            return;
+        }
+        if(readerOpenedFromSource)finish();
+        else if(!"Home".equals(selected))route("Home");
+        else super.onBackPressed();
+    }
     @Override protected void onDestroy(){if(pending!=null)pending.onReceiveValue(null);catalogueWorker.shutdownNow();web.destroy();super.onDestroy();}
 }
