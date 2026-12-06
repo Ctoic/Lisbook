@@ -4,7 +4,7 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from threading import Thread
 from functools import partial
 from urllib.parse import urlparse, parse_qs
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 root=Path(__file__).resolve().parents[1]
 out=root/"responsive-review";out.mkdir(exist_ok=True)
@@ -80,17 +80,27 @@ try:
         assert settings.locator("#app-theme").input_value()=="system"
         assert settings.locator("html").get_attribute("data-app-theme")=="light"
         settings.locator("#app-theme").select_option("dark")
-        peer.wait_for_function("document.documentElement.dataset.appTheme==='dark'")
+        expect(peer.locator("html")).to_have_attribute("data-app-theme","dark")
         settings.reload()
         assert settings.locator("#app-theme").input_value()=="dark"
         settings.emulate_media(color_scheme="light")
         assert settings.locator("html").get_attribute("data-app-theme")=="dark"
         settings.locator("#app-theme").select_option("system")
         settings.emulate_media(color_scheme="dark")
-        settings.wait_for_function("document.documentElement.dataset.appTheme==='dark'")
+        expect(settings.locator("html")).to_have_attribute("data-app-theme","dark")
         settings.emulate_media(color_scheme="light")
-        settings.wait_for_function("document.documentElement.dataset.appTheme==='light'")
+        expect(settings.locator("html")).to_have_attribute("data-app-theme","light")
         appearance.close()
+        # Embedded Android reader uses the native effective theme, not browser storage.
+        embedded=browser.new_page(user_agent="LisbookAndroid/1.0",color_scheme="light")
+        embedded.goto(base+"/reader.html")
+        embedded.evaluate("() => window.LisbookAppearance.setNativeTheme('dark')")
+        expect(embedded.locator("html")).to_have_attribute("data-app-theme","dark")
+        embedded.emulate_media(color_scheme="light")
+        expect(embedded.locator("html")).to_have_attribute("data-app-theme","dark")
+        embedded.evaluate("() => window.LisbookAppearance.setNativeTheme('light')")
+        expect(embedded.locator("html")).to_have_attribute("data-app-theme","light")
+        embedded.close()
         for width,height in [(320,720),(360,800),(599,900),(600,900),(768,1024),(900,1200),(1024,1366),(1024,768),(999,768),(1000,768),(1280,800),(1282,590),(1440,900)]:
             page=browser.new_page(viewport={"width":width,"height":height},color_scheme="dark")
             def fixture(route):
