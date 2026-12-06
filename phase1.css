@@ -1305,5 +1305,8 @@ body.video-fullscreen-active{overflow:hidden;overscroll-behavior:none}
 :is(.video-panel,#native-player):is(.video-viewport-fullscreen,:fullscreen) .video-panel-header{flex:none}
 :is(.video-panel,#native-player):is(.video-viewport-fullscreen,:fullscreen) :is(.video-options,.video-transport){flex:none}
 :is(.video-panel,#native-player):is(.video-viewport-fullscreen,:fullscreen) :is(#reader-save-video,#reader-video-library-status){display:none!important}
-@media(max-width:480px){.video-volume-group input[type=range]{display:none}.video-options:not([hidden]){justify-content:space-evenly}.video-options .video-speed select{padding-inline:4px}}
+@media(max-width:480px){.video-volume-group input[type=range]{inline-size:56px}.video-options:not([hidden]){justify-content:space-evenly}.video-options .video-speed select{padding-inline:4px}}
 @media(orientation:landscape) and (max-height:600px){:is(.video-panel,#native-player):is(.video-viewport-fullscreen,:fullscreen) .video-panel-header{display:none}:is(.video-panel,#native-player):is(.video-viewport-fullscreen,:fullscreen) .video-stage{min-block-size:80px}:is(.video-panel,#native-player):is(.video-viewport-fullscreen,:fullscreen) .video-transport{grid-template-columns:minmax(0,1fr) auto;align-items:center}:is(.video-panel,#native-player):is(.video-viewport-fullscreen,:fullscreen) .ui-status{margin:0;min-height:0}}
+
+/* Keep mobile fullscreen chrome above ordinary reading navigation. */
+body.video-fullscreen-active .video-viewport-fullscreen{isolation:isolate}
