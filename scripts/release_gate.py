@@ -19,7 +19,7 @@ assert next(p for p in tomllib.loads(read("desktop/src-tauri/Cargo.lock"))["pack
 assert f"versionName '{VERSION}'" in read("mobile/app/build.gradle")
 code=int(re.search(r"versionCode (\d+)",read("mobile/app/build.gradle")).group(1))
 if CHANNEL=="stable":
-    assert code>38
+    assert code>39
 else:
     assert code>=34 and code>=int(rc)
 nsi=read("desktop/installer/lisbook.nsi")

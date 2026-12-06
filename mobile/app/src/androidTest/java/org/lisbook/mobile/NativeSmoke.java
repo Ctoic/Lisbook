@@ -12,7 +12,10 @@ public final class NativeSmoke extends Instrumentation {
     private static void require(boolean ok,String reason){if(!ok)throw new AssertionError(reason);}
     private static void le(DataOutputStream d,int value,int bytes)throws IOException{for(int i=0;i<bytes;i++)d.writeByte(value>>(8*i));}
     private void wav(File path)throws IOException{
-        int bytes=8000*2*30;
+        wav(path,30);
+    }
+    private void wav(File path,int seconds)throws IOException{
+        int bytes=8000*2*seconds;
         try(DataOutputStream d=new DataOutputStream(new FileOutputStream(path))){
             d.writeBytes("RIFF");le(d,36+bytes,4);d.writeBytes("WAVEfmt ");le(d,16,4);le(d,1,2);le(d,1,2);le(d,8000,4);le(d,16000,4);le(d,2,2);le(d,16,2);d.writeBytes("data");le(d,bytes,4);d.write(new byte[bytes]);
         }
@@ -43,16 +46,50 @@ public final class NativeSmoke extends Instrumentation {
     }
     private void tapDescription(Activity activity,String caption){
         runOnMainSync(()->{
-            android.view.View root=activity.getWindow().getDecorView();
-            java.util.ArrayList<android.view.View> matches=new java.util.ArrayList<>();
-            root.findViewsWithText(matches,caption,android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
-            for(android.view.View item:matches){
-                if(caption.contentEquals(item.getContentDescription())&&item.isShown()&&item.isClickable()){
-                    require(item.performClick(),"Navigation tap: "+caption);
-                    return;
-                }
+            android.view.View item=describedAction(activity,caption);
+            require(item!=null&&item.performClick(),"Missing action: "+caption);
+        });
+    }
+    private android.view.View describedAction(Activity activity,String caption){
+        java.util.ArrayList<android.view.View> matches=new java.util.ArrayList<>();
+        activity.getWindow().getDecorView().findViewsWithText(matches,caption,android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        for(android.view.View item:matches){
+            if(caption.contentEquals(item.getContentDescription())&&item.isShown()&&item.isClickable())return item;
+        }
+        return null;
+    }
+    private boolean hasSelectedTab(Activity activity,String caption){
+        java.util.concurrent.atomic.AtomicBoolean selected=new java.util.concurrent.atomic.AtomicBoolean();
+        runOnMainSync(()->{
+            android.view.View item=describedAction(activity,caption);
+            selected.set(item!=null&&item.isSelected());
+        });
+        return selected.get();
+    }
+    private void reviewBottomNav(Activity activity){
+        runOnMainSync(()->{
+            android.content.res.Configuration largerText=new android.content.res.Configuration(activity.getResources().getConfiguration());
+            largerText.fontScale=1.4f;
+            MobileUi ui=new MobileUi(activity.createConfigurationContext(largerText));
+            android.widget.LinearLayout bar=ui.nav("Read",tab->{},false);
+            int width=ui.dp(320);
+            bar.measure(android.view.View.MeasureSpec.makeMeasureSpec(width,android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(0,android.view.View.MeasureSpec.UNSPECIFIED));
+            bar.layout(0,0,width,bar.getMeasuredHeight());
+            require(bar.getChildCount()==5,"five bottom navigation destinations");
+            int previousRight=0,iconTop=-1;
+            for(int i=0;i<bar.getChildCount();i++){
+                android.view.ViewGroup tab=(android.view.ViewGroup)bar.getChildAt(i);
+                require(tab.getWidth()>=ui.dp(48)&&tab.getHeight()>=ui.dp(48),"48 dp bottom tab touch target");
+                require(tab.getLeft()>=previousRight&&tab.getRight()<=width,"tab targets do not overlap");
+                require(tab.isSelected()==(i==3),"one programmatically selected tab");
+                android.view.View icon=tab.getChildAt(0);
+                if(iconTop<0)iconTop=tab.getTop()+icon.getTop();
+                require(iconTop==tab.getTop()+icon.getTop(),"bottom icons align with larger text");
+                android.text.Layout label=((android.widget.TextView)tab.getChildAt(1)).getLayout();
+                for(int line=0;line<label.getLineCount();line++)require(label.getEllipsisCount(line)==0,"larger navigation label fits");
+                previousRight=tab.getRight();
             }
-            throw new AssertionError("Missing navigation tab: "+caption);
         });
     }
     private void tapText(Activity activity,String text){
@@ -95,11 +132,11 @@ public final class NativeSmoke extends Instrumentation {
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
         waitForWeb(activity,"!document.body.classList.contains('reading-mode')","imported document returns to the reading tab");
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
-        waitFor(()->hasText(activity,"Accueil, sélectionné"),"system Back from the reading tab returns home");
+        waitFor(()->hasSelectedTab(activity,"Accueil"),"system Back from the reading tab returns home");
         tapDescription(activity,"Reprendre Parcours local.epub");
         waitForWeb(activity,"location.search.includes('from=home') && document.body.classList.contains('reading-mode') && document.querySelector('#chapter-title')?.textContent === 'Navigation fixture chapter'","Home reopens the exact IndexedDB document");
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
-        waitFor(()->hasText(activity,"Accueil, sélectionné"),"resuming an import from Home returns to Home");
+        waitFor(()->hasSelectedTab(activity,"Accueil"),"resuming an import from Home returns to Home");
     }
     private void waitForWeb(Activity activity,String expression,String label)throws Exception{
         AtomicReference<String> ready=new AtomicReference<>();
@@ -299,6 +336,29 @@ public final class NativeSmoke extends Instrumentation {
         require(requests.get()==2,"catalogue stops requesting pages at the end");
         reviewCatalogueBack(discover,list.get(),last);
     }
+    private void reviewAudioDetails(Context context,DiscoverActivity discover,LibriVox.Book book)throws Exception{
+        java.util.List<LibriVox.Chapter> chapters=new java.util.ArrayList<>();
+        String[] names={"Chapter one","Chapter two","The old harbour","The letter","Nightfall","A new departure"};
+        for(int i=0;i<names.length;i++){
+            chapters.add(new LibriVox.Chapter(book,new org.json.JSONObject().put("title",names[i])
+                .put("listen_url","https://archive.org/download/test/chapter"+(i+1)+".mp3"),i));
+        }
+        runOnMainSync(()->discover.setDetailLoaderForTest(id->new DiscoverActivity.BookDetail(book,chapters)));
+        tapText(discover,book.title);
+        waitFor(()->hasText(discover,"6 chapitres"),"audiobook chapters are displayed");
+        waitForIdleSync();
+        runOnMainSync(()->{
+            MobileUi ui=new MobileUi(discover);
+            android.view.View play=describedAction(discover,"Écouter en ligne Chapter two");
+            android.view.View download=describedAction(discover,"Télécharger Chapter two");
+            require(play!=null&&download!=null,"separate chapter actions");
+            require(play.getWidth()>=ui.dp(48)&&download.getWidth()>=ui.dp(48),"48 dp chapter action targets");
+            require(play.getRight()<=download.getLeft(),"chapter actions have separate targets");
+        });
+        capture(context,discover,"mobile-audio-detail");
+        tapDescription(discover,"Retour au catalogue");
+        waitFor(()->hasText(discover,"Livres audio, ebooks et documents."),"audiobook details return to the catalogue");
+    }
     private void reviewCatalogueBack(DiscoverActivity discover,android.widget.ListView list,LibriVox.Book book)throws Exception{
         java.util.concurrent.atomic.AtomicInteger position=new java.util.concurrent.atomic.AtomicInteger();
         runOnMainSync(()->{
@@ -336,7 +396,15 @@ public final class NativeSmoke extends Instrumentation {
     }
     @Override public void onStart(){
         Bundle result=new Bundle();Context c=getTargetContext();AtomicReference<Intent> latest=new AtomicReference<>();
-        BroadcastReceiver receiver=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){latest.set(i);}};
+        java.util.List<String> offlinePlayback=java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        BroadcastReceiver receiver=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){
+            latest.set(i);
+            if("124".equals(i.getStringExtra("book_id"))&&offlinePlayback.size()<25){
+                offlinePlayback.add(i.getStringExtra("state")+" chapter "+i.getStringExtra("chapter_number")
+                    +" at "+i.getIntExtra("position",0)+"/"+i.getIntExtra("duration",0)+" ms"
+                    +" error="+i.getStringExtra("error"));
+            }
+        }};
         Activity activity=null;boolean registered=false;
         try{
             {byte[] pk=UpdateCheck.unhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"),sig=UpdateCheck.unhex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b");require(UpdateCheck.verifyEd25519(pk,new byte[0],sig),"RFC8032 Ed25519 vector");require(!UpdateCheck.verifyEd25519(pk,new byte[]{1},sig),"reject modified manifest");}
@@ -390,7 +458,7 @@ public final class NativeSmoke extends Instrumentation {
             require(MobileUi.contentWidth(360)==360&&MobileUi.contentWidth(1400)==1280,"bounded tablet content");
             require(!MobileUi.expandedDockFor(599,600)&&MobileUi.expandedDockFor(640,450)&&!MobileUi.expandedDockFor(900,399)&&!MobileUi.expandedDockFor(600,900),"dock width breakpoint");
             require(!MobileUi.railFor(599,900)&&!MobileUi.railFor(600,900)&&!MobileUi.railFor(800,1200)&&MobileUi.railFor(1200,800)&&!MobileUi.railFor(900,399)&&MobileUi.railFor(900,400)&&MobileUi.contentLimit(800,1200)==720&&MobileUi.contentLimit(1200,800)==1280,"adaptive navigation by window dimensions");
-            runOnMainSync(()->{MobileUi ui=new MobileUi(c);for(boolean side:new boolean[]{false,true}){android.widget.LinearLayout nav=ui.nav("Home",tab->{},side);int width=ui.dp(side?88:320),height=ui.dp(side?350:64);nav.measure(android.view.View.MeasureSpec.makeMeasureSpec(width,android.view.View.MeasureSpec.EXACTLY),android.view.View.MeasureSpec.makeMeasureSpec(height,android.view.View.MeasureSpec.EXACTLY));nav.layout(0,0,width,height);android.view.View settings=null;for(int n=0;n<nav.getChildCount();n++){android.view.View child=nav.getChildAt(n);if("Paramètres".contentEquals(child.getContentDescription()==null?"":child.getContentDescription()))settings=child;}require(settings!=null&&settings.isClickable()&&settings.getMeasuredHeight()>=ui.dp(48)&&settings.getBottom()<=height&&settings.getRight()<=width,"visible settings action in both layouts");}});
+            runOnMainSync(()->{MobileUi ui=new MobileUi(c);for(boolean side:new boolean[]{false,true}){android.widget.LinearLayout nav=ui.nav("Home",tab->{},side);int width=ui.dp(side?88:320),height=ui.dp(side?350:64);nav.measure(android.view.View.MeasureSpec.makeMeasureSpec(width,android.view.View.MeasureSpec.EXACTLY),android.view.View.MeasureSpec.makeMeasureSpec(height,android.view.View.MeasureSpec.EXACTLY));nav.layout(0,0,width,height);android.view.View settings=null;for(int n=0;n<nav.getChildCount();n++){android.view.View child=nav.getChildAt(n);if((side?"Paramètres":"Réglages").equals(child.getContentDescription()))settings=child;}require(settings!=null&&settings.isClickable()&&settings.getMeasuredHeight()>=ui.dp(48)&&settings.getBottom()<=height&&settings.getRight()<=width,"visible settings action in both layouts");}});
             require(MobileUi.railWidthFor(899)==88&&MobileUi.railWidthFor(900)==148&&MobileUi.railWidthFor(1100)==172&&MobileUi.contextPaneFor(640)&&!MobileUi.contextPaneFor(639),"desktop layout width rules");
             runOnMainSync(()->{MobileUi ui=new MobileUi(c);for(int width:new int[]{360,900}){android.widget.LinearLayout root=ui.column();android.widget.ScrollView scroll=new android.widget.ScrollView(c);root.addView(scroll,new android.widget.LinearLayout.LayoutParams(-1,0,1));android.widget.LinearLayout body=ui.column();android.view.View tall=new android.view.View(c);body.addView(tall,new android.widget.LinearLayout.LayoutParams(-1,ui.dp(1400)));ui.content(scroll,body);android.widget.LinearLayout header=ui.row();header.addView(ui.heading("Sticky header",18));header.setMinimumHeight(ui.dp(48));ui.pinHeader(scroll,header);int w=ui.dp(width),h=ui.dp(500);root.measure(android.view.View.MeasureSpec.makeMeasureSpec(w,android.view.View.MeasureSpec.EXACTLY),android.view.View.MeasureSpec.makeMeasureSpec(h,android.view.View.MeasureSpec.EXACTLY));root.layout(0,0,w,h);int[] before=new int[2],after=new int[2];header.getLocationInWindow(before);scroll.scrollTo(0,ui.dp(300));header.getLocationInWindow(after);require(scroll.getScrollY()>0&&before[1]==after[1]&&scroll.getTop()>=header.getBottom(),"sticky toolbar outside scroll viewport");}});
             require(MobileUi.boundedWidth(620,920)==620&&MobileUi.boundedWidth(1400,920)==920,"actual viewport clamp");
@@ -441,7 +509,7 @@ public final class NativeSmoke extends Instrumentation {
             IntentFilter filter=new IntentFilter(AudioService.STATE);
             if(Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else c.registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null);registered=true;
             activity=startActivitySync(new Intent(c,MainActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(activity,"Accueil");visibleText(activity,"Ouvrir un audio");visibleText(activity,"À la une · Livre audio");visibleText(activity,"Explorer le catalogue");visibleText(activity,"Continuer l’écoute");visibleText(activity,"Découvrir des livres");visibleText(activity,"Accueil, sélectionné");Thread.sleep(500);capture(c,activity,"mobile-home");
+            visibleText(activity,"Accueil");visibleText(activity,"Ouvrir un audio");visibleText(activity,"À la une · Livre audio");visibleText(activity,"Explorer le catalogue");visibleText(activity,"Continuer l’écoute");visibleText(activity,"Découvrir des livres");require(hasSelectedTab(activity,"Accueil"),"Home tab is selected");reviewBottomNav(activity);Thread.sleep(500);capture(c,activity,"mobile-home");
             reviewReadingHub(c,activity);
             Activity settings=startActivitySync(new Intent(c,SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             waitForIdleSync();
@@ -474,12 +542,14 @@ public final class NativeSmoke extends Instrumentation {
             runOnMainSync(settings::finish);
             waitForIdleSync();
             Activity lib=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("tab","Library").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(lib,"Ma bibliothèque");visibleText(lib,"Bibliothèque, sélectionné");Thread.sleep(1200);visibleText(lib,"Offline regression book");visibleText(lib,"6 éléments");visibleText(lib,"Affichage grille");visibleText(lib,"Affichage liste");capture(c,lib,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
+            visibleText(lib,"Ma bibliothèque");require(hasSelectedTab(lib,"Bibliothèque"),"Library tab is selected");Thread.sleep(1200);visibleText(lib,"Offline regression book");visibleText(lib,"6 éléments");visibleText(lib,"Affichage grille");visibleText(lib,"Affichage liste");capture(c,lib,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
             DiscoverActivity discover=(DiscoverActivity)startActivitySync(new Intent(c,DiscoverActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
-            visibleText(discover,"Découvrir, sélectionné");visibleText(discover,"Livres audio, ebooks et documents.");
+            require(hasSelectedTab(discover,"Découvrir"),"Discover tab is selected");visibleText(discover,"Livres audio, ebooks et documents.");
             visibleText(discover,"Téléchargements");visibleText(discover,"Filtres");
             waitFor(()->hasText(discover,"Offline regression book"),"cached catalogue covers");
             capture(c,discover,"mobile-discover");
+            reviewAudioDetails(c,discover,catalogue.get(0));
+            ChapterQueue.remember("123",java.util.Arrays.asList(one,two));
             reviewCatalogueScroll(discover,catalogue);
             runOnMainSync(discover::finish);waitForIdleSync();Thread.sleep(400);
             reviewEbookSearch(c);
@@ -505,9 +575,14 @@ public final class NativeSmoke extends Instrumentation {
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.TIMER).putExtra("minutes",0)));
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.TOGGLE)));
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state")),"resume");
+            int seekTarget=12000;
+            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.SEEK).putExtra("position",seekTarget)));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))
+                &&latest.get().getIntExtra("position",0)>=seekTarget,"seek within a playing chapter");
+            int beforeBackground=latest.get().getIntExtra("position",0);
             // Background the activity, verify progress continues with the foreground service.
             getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
-            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&latest.get().getIntExtra("position",0)>paused+1000,"background progress");
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&latest.get().getIntExtra("position",0)>beforeBackground+1000,"background progress");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.STOP)));
             waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"stop");
             // Reproduce the stop/state-query/reopen race without starting a service for STATE.
@@ -528,22 +603,28 @@ public final class NativeSmoke extends Instrumentation {
             tapDescription(queueScreen,"Retour au lecteur");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.CHAPTER).putExtra("book_id","123").putExtra("chapter_number","2")));
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"2".equals(latest.get().getStringExtra("chapter_number")),"manual chapter two");
+            // Use a short first chapter to exercise completion after manual navigation.
+            wav(downloads.audio("123","1"),4);
+            c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).edit().remove(downloads.uri("123","1").toString()).commit();
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.CHAPTER).putExtra("book_id","123").putExtra("chapter_number","1")));
-            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"1".equals(latest.get().getStringExtra("chapter_number")),"manual previous chapter");
-            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.SEEK).putExtra("position",29950)));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))
+                &&"1".equals(latest.get().getStringExtra("chapter_number"))&&latest.get().getIntExtra("duration",0)==4000,"manual previous chapter");
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"2".equals(latest.get().getStringExtra("chapter_number")),"automatic next chapter");
-            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.STOP)));
-            waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"queue stop");
             File otherSecond=downloads.folder("124","2");
             require(otherSecond.mkdirs()||otherSecond.isDirectory(),"offline-only second chapter directory");
+            // Exercise natural completion independently of an asynchronous seek near EOF.
+            wav(downloads.audio("124","1"),3);
             wav(downloads.audio("124","2"));
             try(FileOutputStream out=new FileOutputStream(new File(otherSecond,"metadata.json"))){
                 out.write(new org.json.JSONObject().put("book","124").put("number","2").put("bookTitle","Fixture book 124").put("title","Chapter two").toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             }
-            runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN).setData(downloads.uri("124","1")).putExtra("offline_only",true)));
-            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"124".equals(latest.get().getStringExtra("book_id"))&&latest.get().getBooleanExtra("offline_only",false),"offline-only chapter one");
-            runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.SEEK).putExtra("position",29950)));
-            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"124".equals(latest.get().getStringExtra("book_id"))&&"2".equals(latest.get().getStringExtra("chapter_number"))&&latest.get().getBooleanExtra("offline_only",false),"offline-only automatic next chapter without a provider queue");
+            require(downloads.list().stream().anyMatch(item->"124".equals(item.optString("book"))&&"2".equals(item.optString("number"))),"the next downloaded chapter is present in the offline index");
+            runOnMainSync(()->c.startForegroundService(new Intent(c,AudioService.class).setAction(AudioService.OPEN)
+                .setData(downloads.uri("124","1")).putExtra("title","Fixture book 124 · Chapter one").putExtra("offline_only",true)));
+            waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"124".equals(latest.get().getStringExtra("book_id"))&&"1".equals(latest.get().getStringExtra("chapter_number"))&&latest.get().getBooleanExtra("offline_only",false),"offline-only chapter one");
+            try{
+                waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"124".equals(latest.get().getStringExtra("book_id"))&&"2".equals(latest.get().getStringExtra("chapter_number"))&&latest.get().getBooleanExtra("offline_only",false),"offline-only automatic next chapter without a provider queue");
+            }catch(AssertionError failure){throw new AssertionError(failure.getMessage()+"; states: "+offlinePlayback,failure);}
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.STOP)));
             waitFor(()->latest.get()!=null&&"Stopped".equals(latest.get().getStringExtra("state")),"offline-only queue stop");
             downloads.remove("124","2");

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-rc.39 — Android test prerelease
+
+- Space out audio transport controls and remove borders around the player actions.
+- Simplify audiobook details and chapter lists with separate play and download controls.
+- Align the bottom navigation tabs and separate the mini-player from the tab bar.
+- Verify larger navigation labels on narrow screens, chapter progression and offline playback.
+
 ## 1.0.0-rc.38 — Android test prerelease
 
 - Bring reading and listening resume actions to the top of Home and streamline Library, Discover and Settings controls.
