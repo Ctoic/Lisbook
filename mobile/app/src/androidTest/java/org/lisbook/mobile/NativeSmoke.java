@@ -118,6 +118,7 @@ public final class NativeSmoke extends Instrumentation {
         return null;
     }
     private void reviewReadingHub(Context c,Activity activity)throws Exception{
+        waitForReaderWindow(c,activity,"reader host receives window focus before opening EPUB");
         tapDescription(activity,"Lecture");
         waitForWeb(activity,"location.pathname === '/reader.html' && document.documentElement.classList.contains('android-shell') && !!document.querySelector('#reader-open-file') && document.documentElement.scrollWidth <= innerWidth + 1","Reading hub at the Android viewport");
         saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-reading");
@@ -129,7 +130,7 @@ public final class NativeSmoke extends Instrumentation {
         waitForWeb(activity,"document.body.classList.contains('reading-mode') && document.querySelector('#chapter-title')?.textContent === 'Navigation fixture chapter'","imported EPUB is open");
         waitFor(()->new ReadingState(c).webDocument()!=null,"saved local document is available to Home");
         saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-epub");
-        waitFor(()->hasWindowFocus(activity),"reader window receives system Back");
+        waitForReaderWindow(c,activity,"reader window receives system Back");
         // Keep the real hardware-Back assertion; capture the actual reader state
         // if Android or WebView consumes the event instead of closing the book.
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
@@ -227,6 +228,37 @@ public final class NativeSmoke extends Instrumentation {
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
         waitFor(()->hasWindowFocus(library),"system Back restores the same library activity");
         runOnMainSync(()->require(shelf.getScrollY()==position.get(),"back preserves library scroll position"));
+    }
+    private void waitForReaderWindow(Context c,Activity activity,String label)throws Exception{
+        try{
+            waitFor(()->hasWindowFocus(activity),label);
+        }catch(AssertionError failure){
+            try{saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-reader-back-failure");}
+            catch(Exception captureError){failure.addSuppressed(captureError);}
+            try{
+                AtomicReference<String> state=new AtomicReference<>();
+                runOnMainSync(()->state.set("finishing="+activity.isFinishing()+", destroyed="+activity.isDestroyed()
+                    +", decorShown="+activity.getWindow().getDecorView().isShown()
+                    +", flags="+activity.getWindow().getAttributes().flags
+                    +", windowFocus="+activity.hasWindowFocus()));
+                StringBuilder diagnostic=new StringBuilder(state.get());
+                try(android.os.ParcelFileDescriptor.AutoCloseInputStream in=
+                        new android.os.ParcelFileDescriptor.AutoCloseInputStream(getUiAutomation().executeShellCommand("dumpsys window"));
+                    BufferedReader reader=new BufferedReader(new InputStreamReader(in,java.nio.charset.StandardCharsets.UTF_8))){
+                    String line;
+                    while((line=reader.readLine())!=null){
+                        if(line.contains("mCurrentFocus")||line.contains("mFocusedApp")||line.contains("mTopFocusedDisplayId")
+                            ||line.contains("mObscuringWindow")||line.contains("mShowingLockscreen")||line.contains("mKeyguardShowing")){
+                            if(diagnostic.length()<4096)diagnostic.append("\n").append(line.trim());
+                        }
+                    }
+                }
+                throw new AssertionError(failure.getMessage()+"; "+diagnostic,failure);
+            }catch(IOException|RuntimeException diagnosticError){
+                failure.addSuppressed(diagnosticError);
+                throw failure;
+            }
+        }
     }
     private boolean hasWindowFocus(Activity activity){
         java.util.concurrent.atomic.AtomicBoolean focused=new java.util.concurrent.atomic.AtomicBoolean();
