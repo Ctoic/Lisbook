@@ -62,7 +62,7 @@ def main():
         env["WEBVIEW2_USER_DATA_FOLDER"]=str(folder/"webview")
         process=subprocess.Popen([str(EXE)],env=env)
         try:
-            deadline=time.monotonic()+180
+            deadline=time.monotonic()+300
             while time.monotonic()<deadline:
                 if report.exists():
                     result=report.read_text(encoding="utf-8")

@@ -1,7 +1,7 @@
 "use strict";
 const fs=require("node:fs"),path=require("node:path"),zlib=require("node:zlib"),crypto=require("node:crypto");
 const root=path.resolve(__dirname,".."),out=path.join(root,"web-dist");
-const names=["index.html","workspace.html","library.html","explore.html","player.html","reader.html","faq.html","about.html","contact.html","profile.html","scan.html","gd.html","pbd.html","fs.html","adventures.html","rdpd.html","pages/login.html","pages/signup.html","phase1.css","reader-atomic.css","branding/headphones-v1/lisbook-symbol.svg","lisbook-icons.js","lucide-LICENSE.txt","LICENSE","home.js","workspace.js","offline.js","library.js","library-store.js","explore.js","player.js","reader.js","web-reader.js","data/books.json","service-worker.js","manifest.webmanifest","online.html","online.js"];
+const names=["index.html","workspace.html","library.html","explore.html","player.html","reader.html","faq.html","about.html","contact.html","profile.html","scan.html","gd.html","pbd.html","fs.html","adventures.html","rdpd.html","pages/login.html","pages/signup.html","phase1.css","reader-atomic.css","branding/headphones-v1/lisbook-symbol.svg","i18n-catalogue.js","i18n.js","lisbook-icons.js","lucide-LICENSE.txt","LICENSE","home.js","workspace.js","offline.js","library.js","library-store.js","explore.js","player.js","reader.js","web-reader.js","data/books.json","service-worker.js","manifest.webmanifest","online.html","online.js"];
 function put(name,bytes){const dst=path.join(out,name);fs.mkdirSync(path.dirname(dst),{recursive:true});fs.writeFileSync(dst,bytes);}
 if(fs.existsSync(out))fs.rmSync(out,{recursive:true});fs.mkdirSync(out);
 for(const name of names)put(name,fs.readFileSync(path.join(root,name)));

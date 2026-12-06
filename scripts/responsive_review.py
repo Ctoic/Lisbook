@@ -4,7 +4,7 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from threading import Thread
 from functools import partial
 from urllib.parse import urlparse, parse_qs
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 root=Path(__file__).resolve().parents[1]
 out=root/"responsive-review";out.mkdir(exist_ok=True)
@@ -56,13 +56,13 @@ Thread(target=server.serve_forever,daemon=True).start()
 try:
     with sync_playwright() as p:
         browser=p.chromium.launch()
-        brand_page=browser.new_page(viewport={"width":360,"height":800},reduced_motion="reduce")
+        brand_page=browser.new_page(locale="fr-FR",viewport={"width":360,"height":800},reduced_motion="reduce")
         brand_page.goto(f"http://127.0.0.1:{server.server_port}/index.html")
         assert brand_page.locator("#lisbook-startup").is_hidden()
         assert "lisbook-symbol.svg" in brand_page.locator(".brand-mark").evaluate("(e)=>getComputedStyle(e).maskImage")
         assert brand_page.request.get(f"http://127.0.0.1:{server.server_port}/branding/headphones-v1/lisbook-symbol.svg").ok
         brand_page.close()
-        startup=browser.new_page(viewport={"width":360,"height":800},reduced_motion="no-preference")
+        startup=browser.new_page(locale="fr-FR",viewport={"width":360,"height":800},reduced_motion="no-preference")
         startup.goto(f"http://127.0.0.1:{server.server_port}/index.html")
         startup.wait_for_function('sessionStorage.getItem("lisbook.brand.startup.v1") === "1"')
         assert startup.locator("#lisbook-startup .startup-wave").count()==5
@@ -70,8 +70,118 @@ try:
         startup.reload()
         assert startup.locator("#lisbook-startup").is_hidden()
         startup.close()
+        # Fresh Web/Windows profiles follow the OS; explicit choices persist and sync tabs.
+        appearance=browser.new_context(locale="fr-FR",color_scheme="light")
+        settings=appearance.new_page()
+        peer=appearance.new_page()
+        base=f"http://127.0.0.1:{server.server_port}"
+        settings.goto(base+"/workspace.html")
+        peer.goto(base+"/index.html")
+        assert settings.locator("#app-theme").input_value()=="system"
+        assert settings.locator("html").get_attribute("data-app-theme")=="light"
+        settings.locator("#app-theme").select_option("dark")
+        expect(peer.locator("html")).to_have_attribute("data-app-theme","dark")
+        settings.reload()
+        assert settings.locator("#app-theme").input_value()=="dark"
+        settings.emulate_media(color_scheme="light")
+        assert settings.locator("html").get_attribute("data-app-theme")=="dark"
+        settings.locator("#app-theme").select_option("system")
+        settings.emulate_media(color_scheme="dark")
+        expect(settings.locator("html")).to_have_attribute("data-app-theme","dark")
+        settings.emulate_media(color_scheme="light")
+        expect(settings.locator("html")).to_have_attribute("data-app-theme","light")
+        appearance.close()
+        # Exercise the public language picker and its persistence.
+        language=browser.new_context(locale="fr-FR",viewport={"width":360,"height":800},reduced_motion="reduce")
+        translated=language.new_page()
+        translated.goto(base+"/workspace.html")
+        expect(translated.locator("#app-language")).to_have_value("system")
+        expect(translated.locator("html")).to_have_attribute("lang","fr")
+        translated.locator("#app-language").select_option("en")
+        expect(translated.locator("html")).to_have_attribute("lang","en")
+        expect(translated.locator("#app-language")).to_have_value("en")
+        for route,heading in [("index.html","Your reading space"),("workspace.html","Settings"),("library.html","My library"),("reader.html","Reading")]:
+            translated.goto(base+"/"+route)
+            expect(translated.locator("html")).to_have_attribute("lang","en")
+            expect(translated.locator(".app-nav a").first).to_have_text("Home")
+            assert translated.evaluate("document.documentElement.scrollWidth <= innerWidth+2"),route
+            if route in ("index.html","workspace.html"):
+                expect(translated.locator("h1")).to_have_text(heading)
+        assert translated.evaluate("() => window.LisbookI18n.t('reader.page_count',{current:2,total:9})")=="Page 2 of 9"
+        assert translated.evaluate("() => window.LisbookI18n.t('navigation.home')")=="Home"
+        translated.goto(base+"/library.html")
+        translated.locator("#toggle-import").click()
+        expect(translated.locator("#toggle-import .ui-label")).to_have_text("Close")
+        translated.locator("#toggle-import").click()
+        expect(translated.locator("#toggle-import .ui-label")).to_have_text("Import audio")
+        translated.goto(base+"/player.html")
+        expect(translated.locator("#queue-count")).to_have_text("0 tracks")
+        translated.goto(base+"/workspace.html")
+        translated.locator("#app-language").select_option("system")
+        expect(translated.locator("html")).to_have_attribute("lang","fr")
+        language.close()
+        fallback=browser.new_page(locale="de-DE")
+        fallback.goto(base+"/workspace.html")
+        expect(fallback.locator("html")).to_have_attribute("lang","en")
+        fallback.close()
+        native_english=browser.new_page(locale="fr-FR",user_agent="LisbookAndroid/1.0 LisbookLocale/en")
+        native_english.goto(base+"/reader.html")
+        expect(native_english.locator("html")).to_have_attribute("lang","en")
+        native_english.close()
+        # Embedded Android reader uses the native effective theme, not browser storage.
+        embedded=browser.new_page(locale="fr-FR",user_agent="LisbookAndroid/1.0",color_scheme="light")
+        embedded.goto(base+"/reader.html")
+        embedded.evaluate("() => window.LisbookAppearance.setNativeTheme('dark')")
+        expect(embedded.locator("html")).to_have_attribute("data-app-theme","dark")
+        embedded.emulate_media(color_scheme="light")
+        expect(embedded.locator("html")).to_have_attribute("data-app-theme","dark")
+        embedded.evaluate("() => window.LisbookAppearance.setNativeTheme('light')")
+        expect(embedded.locator("html")).to_have_attribute("data-app-theme","light")
+        embedded.close()
+        # Six effective combinations of locale and appearance, plus independent
+        # system resolution, in representative mobile/tablet/desktop layouts.
+        for width,height in [(360,800),(800,1100),(1100,800),(1440,900)]:
+            matrix=browser.new_context(locale="fr-FR",viewport={"width":width,"height":height},color_scheme="light",reduced_motion="reduce")
+            settings=matrix.new_page()
+            peer=matrix.new_page()
+            settings.goto(base+"/workspace.html")
+            peer.goto(base+"/index.html")
+            for choice,effective in [("fr","fr"),("en","en"),("system","fr")]:
+                settings.locator("#app-language").select_option(choice)
+                expect(settings.locator("html")).to_have_attribute("lang",effective)
+                expect(settings.locator("#app-language")).to_have_value(choice)
+                for mode,theme in [("light","light"),("dark","dark"),("system","light")]:
+                    settings.locator("#app-theme").select_option(mode)
+                    expect(settings.locator("html")).to_have_attribute("data-app-theme",theme)
+                    # Retain the open peer DOM; language changes must not reload it.
+                    expect(peer.locator("html")).to_have_attribute("data-app-theme",theme)
+                    settings.reload()
+                    expect(settings.locator("#app-language")).to_have_value(choice)
+                    expect(settings.locator("#app-theme")).to_have_value(mode)
+                    expect(settings.locator("html")).to_have_attribute("lang",effective)
+                    expect(settings.locator("html")).to_have_attribute("data-app-theme",theme)
+                    assert all(x["ratio"]>=x["min"] for x in contrast(settings))
+                    for route in ("index.html","library.html","reader.html","player.html"):
+                        peer.goto(base+"/"+route)
+                        expect(peer.locator("html")).to_have_attribute("lang",effective)
+                        expect(peer.locator("html")).to_have_attribute("data-app-theme",theme)
+                        assert peer.evaluate("document.documentElement.scrollWidth <= innerWidth+2"),(route,width,height,choice,mode)
+                    checks.append({"check":"language and appearance matrix","width":width,"height":height,"language":choice,"appearance":mode})
+            # Verify persistence across replacement pages and corrupted preference recovery.
+            state=matrix.storage_state()
+            matrix.close()
+            reopened=browser.new_context(locale="fr-FR",storage_state=state)
+            page=reopened.new_page()
+            page.goto(base+"/workspace.html")
+            expect(page.locator("#app-language")).to_have_value("system")
+            expect(page.locator("#app-theme")).to_have_value("system")
+            page.evaluate("() => {localStorage.setItem('lisbook-app-language','invalid');localStorage.setItem('lisbook-app-theme','invalid');}")
+            page.reload()
+            expect(page.locator("#app-language")).to_have_value("system")
+            expect(page.locator("#app-theme")).to_have_value("system")
+            reopened.close()
         for width,height in [(320,720),(360,800),(599,900),(600,900),(768,1024),(900,1200),(1024,1366),(1024,768),(999,768),(1000,768),(1280,800),(1282,590),(1440,900)]:
-            page=browser.new_page(viewport={"width":width,"height":height})
+            page=browser.new_page(locale="fr-FR",viewport={"width":width,"height":height},color_scheme="dark")
             def fixture(route):
                 q=parse_qs(urlparse(route.request.url).query)
                 books=[{"id":str(i),"title":"Fixture book "+str(i),"author":"Test author","language":"English","duration":"2:00"} for i in range(1,7)]
@@ -120,7 +230,7 @@ try:
             page.close()
         # Resize the existing page rather than reloading: navigation and playback
         # controls must reflow while retaining the current route and DOM.
-        rotation=browser.new_page(viewport={"width":768,"height":1024})
+        rotation=browser.new_page(locale="fr-FR",viewport={"width":768,"height":1024})
         rotation.goto(f"http://127.0.0.1:{server.server_port}/player.html")
         rotation.locator("#keyboard-player").wait_for()
         rotation.evaluate("document.querySelector('#keyboard-player').dataset.rotationFixture='kept'")
@@ -135,7 +245,7 @@ try:
         rotation.close()
         # Separate checks for the alternate color palette, landscape and text enlargement.
         for width,height in [(320,720),(360,800),(768,1024),(900,500),(1440,900)]:
-            page=browser.new_page(viewport={"width":width,"height":height},reduced_motion="reduce")
+            page=browser.new_page(locale="fr-FR",viewport={"width":width,"height":height},reduced_motion="reduce")
             page.route("**/api/librivox?*",fixture)
             page.add_init_script("localStorage.setItem('lisbook-app-theme','light')")
             for file in ["index.html","library.html","online.html","reader.html","workspace.html","player.html"]:

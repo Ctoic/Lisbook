@@ -15,6 +15,10 @@ jobs:
           persist-credentials: false
       - name: Check catalogue and security baseline
         run: python3 scripts/audit.py
+      - name: Validate shared design tokens and contrast
+        run: python3 scripts/design_tokens.py
+      - name: Validate shared translation catalogue
+        run: python3 scripts/i18n_contract_test.py
       - name: Validate JavaScript syntax
         run: |
           for file in *.js; do

@@ -44,9 +44,27 @@
   function documentsOpen(){if(!documentsDb)documentsDb=new Promise((resolve,reject)=>{const r=indexedDB.open("lisbook.documents",1);r.onupgradeneeded=()=>r.result.createObjectStore("documents",{keyPath:"key"});r.onsuccess=()=>{r.result.onversionchange=()=>{r.result.close();documentsDb=null;};resolve(r.result);};r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("Bibliothèque occupée"));}).catch(e=>{documentsDb=null;throw e;});return documentsDb;}
   async function documentsRun(mode,work){const db=await documentsOpen();return new Promise((resolve,reject)=>{const tx=db.transaction("documents",mode),s=tx.objectStore("documents");let value;tx.oncomplete=()=>resolve(value);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error("Transaction interrompue"));try{work(s,v=>value=v);}catch(e){tx.abort();reject(e);}});}
   const documents=Object.freeze({list:()=>documentsRun("readonly",(s,done)=>{s.getAll().onsuccess=e=>done(e.target.result);}),get:key=>documentsRun("readonly",(s,done)=>{s.get(key).onsuccess=e=>done(e.target.result);}),change:(key,patch)=>documentsRun("readwrite",(s,done)=>{s.get(key).onsuccess=e=>{const d=e.target.result;if(!d){if(patch.opened===true)return;tx.abort();return;}if(Object.hasOwn(patch,"favorite"))d.favorite=!!patch.favorite;if(Object.hasOwn(patch,"collection"))d.collection=String(patch.collection).trim().slice(0,80);if(patch.opened===true)d.lastRead=Date.now();if(validCover(patch.coverBlob))d.coverBlob=patch.coverBlob;s.put(d);done(d);};}),position:key=>{try{return Math.max(0,Number(localStorage.getItem("lisbook-position-"+key))||0);}catch{return 0;}}});
-  function theme(value){if(!["dark","light","system"].includes(value))value="dark";document.documentElement.dataset.appTheme=value==="system"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):value;}
-  let appearance="dark";try{appearance=localStorage.getItem("lisbook-app-theme")||"dark";}catch{}theme(appearance);matchMedia("(prefers-color-scheme: light)").addEventListener("change",()=>theme(appearance));
-  document.addEventListener("DOMContentLoaded",()=>{const picker=document.getElementById("app-theme");if(picker){picker.value=["dark","light","system"].includes(appearance)?appearance:"dark";picker.addEventListener("change",()=>{appearance=picker.value;theme(appearance);try{localStorage.setItem("lisbook-app-theme",appearance);}catch{document.getElementById("appearance-status").textContent="Préférence non enregistrée.";} });}});
+  // Android owns its embedded reader's appearance; Web/Windows own theirs.
+  const nativeShell=navigator.userAgent.includes("LisbookAndroid/"),appearanceKey="lisbook-app-theme",appearanceDefault="system";
+  let nativeTheme=null;
+  const systemAppearance=matchMedia("(prefers-color-scheme: light)");
+  const normalizeAppearance=value=>["dark","light","system"].includes(value)?value:appearanceDefault;
+  let appearance=appearanceDefault;
+  try{appearance=normalizeAppearance(localStorage.getItem(appearanceKey));}catch{}
+  function applyAppearance(value){
+    appearance=normalizeAppearance(value);
+    document.documentElement.dataset.appTheme=nativeTheme||(appearance==="system"?(systemAppearance.matches?"light":"dark"):appearance);
+    const picker=document.getElementById("app-theme");if(picker)picker.value=appearance;
+  }
+  if(nativeShell)window.LisbookAppearance=Object.freeze({setNativeTheme:value=>{if(value==="light"||value==="dark"){nativeTheme=value;applyAppearance(appearance);}}});
+  applyAppearance(appearance);
+  systemAppearance.addEventListener("change",()=>{if(appearance==="system")applyAppearance(appearance);});
+  window.addEventListener("storage",event=>{if(event.key===appearanceKey||event.key===null){let value;try{value=localStorage.getItem(appearanceKey);}catch{}applyAppearance(value);}});
+  document.addEventListener("DOMContentLoaded",()=>{
+    const picker=document.getElementById("app-theme");if(!picker)return;
+    picker.value=appearance;
+    picker.addEventListener("change",()=>{applyAppearance(picker.value);try{localStorage.setItem(appearanceKey,appearance);}catch{document.getElementById("appearance-status").textContent=window.LisbookI18n?.t("settings.save_error")||"Préférence non enregistrée."; }});
+  });
   window.LisbookLibrary=Object.freeze({
     documents,
     activity,clock,

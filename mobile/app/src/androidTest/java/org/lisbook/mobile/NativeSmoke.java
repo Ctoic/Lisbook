@@ -450,8 +450,77 @@ public final class NativeSmoke extends Instrumentation {
         runOnMainSync(()->visible.set(list.isShown()&&list.getFirstVisiblePosition()==position));
         return visible.get();
     }
+    private void reviewLanguage(Context context){
+        String saved=AppLanguage.mode(context);
+        try{
+            AppLanguage.set(context,"en");
+            require(AppLanguage.text(context,R.string.l10n_navigation_home).equals("Home"),"English native resources");
+            require(AppLanguage.locale(context).equals("en"),"persisted locale");
+            require(AppLanguage.text(context,R.string.l10n_android_player_chapter_progress,"current",2,"total",9).equals("Chapter 2 of 9"),"parameterized native translation");
+            require(AudioService.displayError(context,"Impossible de lire ce fichier").equals("Unable to play this file"),"localized service error");
+            require(AppLanguage.format("{title}","title","$5 {current}").equals("$5 {current}"),"user text is not reinterpreted");
+            require(AppLanguage.text(context,R.string.l10n_android_settings_downloads).equals("Downloads"),"English downloads label");
+            require(AppLanguage.text(context,R.string.l10n_android_player_no_audio).equals("No audio playing"),"English player state");
+            runOnMainSync(()->{
+                MobileUi ui=new MobileUi(context);
+                android.widget.LinearLayout bar=ui.nav("Library",tab->{},false);
+                require(contains(bar,"Home")&&contains(bar,"Library")&&contains(bar,"Settings"),"English shared navigation");
+            });
+            AppLanguage.set(context,"fr");
+            require(AppLanguage.text(context,R.string.l10n_navigation_home).equals("Accueil"),"French native resources");
+            require(AppLanguage.normalize("unsupported").equals("system"),"invalid mode fallback");
+            require(AppLanguage.resolve("system",java.util.Locale.FRANCE).equals("fr"),"French system");
+            require(AppLanguage.resolve("system",java.util.Locale.GERMANY).equals("en"),"English fallback");
+        }finally{AppLanguage.set(context,saved);}
+    }
+    private void reviewPersonalizationMatrix(Context context){
+        String oldLanguage=AppLanguage.mode(context),oldAppearance=AppAppearance.mode(context);
+        try{
+            runOnMainSync(()->{
+                for(String language:new String[]{"fr","en","system"}){
+                    AppLanguage.set(context,language);
+                    String effective=AppLanguage.locale(context);
+                    require(language.equals(AppLanguage.mode(context)),"saved language mode");
+                    for(String mode:new String[]{"light","dark","system"}){
+                        AppAppearance.set(context,mode);
+                        require(mode.equals(AppAppearance.mode(context)),"saved appearance mode");
+                        MobileUi ui=new MobileUi(context);
+                        boolean light=AppAppearance.isLight(context);
+                        require(ui.BG==(light?DesignTokens.LIGHT_CANVAS:DesignTokens.DARK_CANVAS),"matrix palette");
+                        require(ui.INK==(light?DesignTokens.LIGHT_TEXT:DesignTokens.DARK_TEXT),"matrix foreground");
+                        android.widget.LinearLayout nav=ui.nav("Library",tab->{},false);
+                        require(contains(nav,"fr".equals(effective)?"Accueil":"Home"),"matrix home label");
+                        require(contains(nav,"fr".equals(effective)?"Bibliothèque":"Library"),"matrix library label");
+                    }
+                }
+                AppLanguage.set(context,"invalid");AppAppearance.set(context,"invalid");
+                require(AppLanguage.mode(context).equals("system"),"invalid language recovery");
+                require(AppAppearance.mode(context).equals("system"),"invalid appearance recovery");
+            });
+        }finally{AppLanguage.set(context,oldLanguage);AppAppearance.set(context,oldAppearance);}
+    }
+    private void reviewAppearance(Context context){
+        require(AppAppearance.resolve("light",android.content.res.Configuration.UI_MODE_NIGHT_YES),"explicit light overrides dark system");
+        require(!AppAppearance.resolve("dark",android.content.res.Configuration.UI_MODE_NIGHT_NO),"explicit dark overrides light system");
+        require(!AppAppearance.resolve("system",android.content.res.Configuration.UI_MODE_NIGHT_YES),"system dark");
+        require(AppAppearance.resolve("system",android.content.res.Configuration.UI_MODE_NIGHT_NO),"system light");
+        require(AppAppearance.normalize("invalid").equals("system"),"invalid mode fallback");
+        String saved=AppAppearance.mode(context);
+        try{
+            runOnMainSync(()->{
+                AppAppearance.set(context,"light");
+                MobileUi light=new MobileUi(context);
+                require(light.BG==DesignTokens.LIGHT_CANVAS&&light.INK==DesignTokens.LIGHT_TEXT,"native light palette");
+                require(AppAppearance.mode(context).equals("light"),"saved light choice");
+                AppAppearance.set(context,"dark");
+                MobileUi dark=new MobileUi(context);
+                require(dark.BG==DesignTokens.DARK_CANVAS&&dark.INK==DesignTokens.DARK_TEXT,"native dark palette");
+                require(light.BG==DesignTokens.LIGHT_CANVAS,"palette instances do not mutate");
+            });
+        }finally{AppAppearance.set(context,saved);}
+    }
     @Override public void onStart(){
-        Bundle result=new Bundle();Context c=getTargetContext();AtomicReference<Intent> latest=new AtomicReference<>();
+        Bundle result=new Bundle();Context c=getTargetContext();String savedMode=AppLanguage.mode(c);AppLanguage.set(c,"fr");AtomicReference<Intent> latest=new AtomicReference<>();
         java.util.List<String> offlinePlayback=java.util.Collections.synchronizedList(new java.util.ArrayList<>());
         BroadcastReceiver receiver=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){
             latest.set(i);
@@ -463,6 +532,9 @@ public final class NativeSmoke extends Instrumentation {
         }};
         Activity activity=null;boolean registered=false;
         try{
+            reviewAppearance(c);
+            reviewLanguage(c);
+            reviewPersonalizationMatrix(c);
             {byte[] pk=UpdateCheck.unhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"),sig=UpdateCheck.unhex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b");require(UpdateCheck.verifyEd25519(pk,new byte[0],sig),"RFC8032 Ed25519 vector");require(!UpdateCheck.verifyEd25519(pk,new byte[]{1},sig),"reject modified manifest");}
             require(!UpdateProvider.name("../secret.apk")&&!UpdateProvider.name("x.apk"),"reject update path traversal");
             require(!UpdateCheck.mirror(new java.net.URL("https://release-assets.githubusercontent.com.evil.example/x")),"reject spoofed asset mirror");
@@ -696,6 +768,6 @@ public final class NativeSmoke extends Instrumentation {
             require(c.getSharedPreferences("audio-progress",Context.MODE_PRIVATE).getInt(source.toString(),0)>0,"persisted position");require(new ReadingState(c).recent().stream().anyMatch(o->source.toString().equals(o.optString("uri"))),"recent playback persists");for(int n=123;n<=128;n++)downloads.remove(String.valueOf(n),"1");
             result.putString("stream","PASS: classification, real WAV, pause/resume, background progress and persistence\n");finish(Activity.RESULT_OK,result);
         }catch(Throwable e){result.putString("stream","FAIL: "+android.util.Log.getStackTraceString(e));finish(Activity.RESULT_CANCELED,result);}
-        finally{c.stopService(new Intent(c,AudioService.class));if(registered)c.unregisterReceiver(receiver);if(activity!=null){Activity a=activity;runOnMainSync(a::finish);}}
+        finally{AppLanguage.set(c,savedMode);c.stopService(new Intent(c,AudioService.class));if(registered)c.unregisterReceiver(receiver);if(activity!=null){Activity a=activity;runOnMainSync(a::finish);}}
     }
 }

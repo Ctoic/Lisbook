@@ -5,118 +5,118 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>Lecteur audio | Lisbook</title>
+  <title data-i18n-text="web.title.player">Lecteur audio | Lisbook</title>
   <link rel="stylesheet" href="phase1.css">
-  <script src="lisbook-icons.js" defer></script><script src="library-store.js" defer></script><script src="player.js" defer></script>
+  <script src="i18n-catalogue.js" defer></script><script src="i18n.js" defer></script><script src="lisbook-icons.js" defer></script><script src="library-store.js" defer></script><script src="player.js" defer></script>
 <link rel="icon" type="image/svg+xml" href="branding/headphones-v1/lisbook-symbol.svg"></head>
 <body>
-  <a class="skip-link" href="#main">Aller au contenu</a>
-  <header class="site-header app-header ui-navigation"><a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"></span>Lisbook<span class="brand-dot">.</span></a><p class="nav-group-label primary-nav-label">ESPACE DE LECTURE</p><nav class="app-nav" aria-label="Navigation principale"><a href="index.html"><span data-lucide="house"></span><span>Accueil</span></a><a href="library.html" aria-current="page"><span data-lucide="library-big"></span><span>Bibliothèque</span></a><a href="online.html"><span data-lucide="compass"></span><span>Découvrir</span></a><a href="reader.html"><span data-lucide="book-open"></span><span>Lecture</span></a></nav><nav class="personal-nav" aria-label="Mon espace"><p class="nav-group-label">MON ESPACE</p><a href="library.html?filter=favorites"><span data-lucide="heart"></span><span>Favoris</span></a><a href="library.html"><span data-lucide="download"></span><span>Audio hors ligne</span></a><a href="reader.html#reader-saved"><span data-lucide="folder"></span><span>Mes documents</span></a><a href="reader.html#reader-notebook"><span data-lucide="bookmark"></span><span>Mes notes</span></a></nav><a class="app-settings" href="workspace.html" aria-label="Paramètres de stockage et hors ligne"><span class="settings-glyph" data-lucide="settings"></span><span>Paramètres</span></a></header>
+  <a class="skip-link" href="#main"><!--i18n:web.copy.skip-->Aller au contenu</a>
+  <header class="site-header app-header ui-navigation"><a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"></span>Lisbook<span class="brand-dot">.</span></a><p class="nav-group-label primary-nav-label"><!--i18n:web.copy.nav_group-->ESPACE DE LECTURE</p><nav class="app-nav" aria-label="Navigation principale" data-i18n-aria-label="web.copy.nav_main"><a href="index.html"><span data-lucide="house"></span><span><!--i18n:navigation.home-->Accueil</span></a><a href="library.html" aria-current="page"><span data-lucide="library-big"></span><span><!--i18n:navigation.library-->Bibliothèque</span></a><a href="online.html"><span data-lucide="compass"></span><span><!--i18n:navigation.discover-->Découvrir</span></a><a href="reader.html"><span data-lucide="book-open"></span><span><!--i18n:navigation.reader-->Lecture</span></a></nav><nav class="personal-nav" aria-label="Mon espace" data-i18n-aria-label="web.copy.personal_nav"><p class="nav-group-label"><!--i18n:web.copy.personal_group-->MON ESPACE</p><a href="library.html?filter=favorites"><span data-lucide="heart"></span><span><!--i18n:navigation.favorites-->Favoris</span></a><a href="library.html"><span data-lucide="download"></span><span><!--i18n:navigation.offline_audio-->Audio hors ligne</span></a><a href="reader.html#reader-saved"><span data-lucide="folder"></span><span><!--i18n:navigation.documents-->Mes documents</span></a><a href="reader.html#reader-notebook"><span data-lucide="bookmark"></span><span><!--i18n:navigation.notes-->Mes notes</span></a></nav><a class="app-settings" href="workspace.html" aria-label="Paramètres de stockage et hors ligne" data-i18n-aria-label="web.copy.storage_settings"><span class="settings-glyph" data-lucide="settings"></span><span><!--i18n:navigation.settings-->Paramètres</span></a></header>
   <main id="main" class="audio-workspace">
-    <div class="page-heading"><h1>Écouter</h1></div>
+    <div class="page-heading"><h1><!--i18n:audio.play-->Écouter</h1></div>
     <div class="player-grid">
       <section class="player-panel ui-panel" id="keyboard-player" tabindex="0" aria-labelledby="now-playing" aria-describedby="keyboard-help">
         <div class="player-art" id="player-cover" aria-hidden="true">
           <span data-lucide="headphones"></span>
         </div>
         <div class="audio-track-meta">
-          <h2 id="now-playing" class="ui-section-title">Audio local</h2>
-          <p id="player-status" role="status" class="track-status ui-status">Aucun audio sélectionné.</p>
+          <h2 id="now-playing" class="ui-section-title"><!--i18n:web.copy.local_audio-->Audio local</h2>
+          <p id="player-status" role="status" class="track-status ui-status"><!--i18n:web.copy.no_audio-->Aucun audio sélectionné.</p>
           <div class="audio-track-detail">
             <p id="player-chapter-position" class="micro" aria-live="polite"></p>
-            <p id="playback-state" class="micro ui-status" role="status">Inactif</p>
+            <p id="playback-state" class="micro ui-status" role="status"><!--i18n:web.copy.idle-->Inactif</p>
           </div>
         </div>
         <button id="choose-player-files" type="button" class="ui-button ui-button--primary">
-          <span data-lucide="folder"></span>Choisir des fichiers audio
+          <span data-lucide="folder"></span><!--i18n:web.copy.choose_audio-->Choisir des fichiers audio
         </button>
-        <audio id="audio" preload="metadata" aria-label="Lecture audio"></audio>
+        <audio id="audio" preload="metadata" aria-label="Lecture audio" data-i18n-aria-label="web.copy.audio_reading"></audio>
         <div id="player-controls" hidden>
           <div class="audio-progress">
-            <input id="player-seek" type="range" min="0" max="1000" value="0" aria-label="Position de lecture" disabled>
+            <input id="player-seek" type="range" min="0" max="1000" value="0" aria-label="Position de lecture" data-i18n-aria-label="web.copy.playback_position" disabled>
             <span id="playback-time" class="audio-times">
               <span id="player-elapsed">0:00</span><span class="audio-time-separator"> / </span><span id="player-duration">0:00</span>
             </span>
           </div>
-          <div class="transport premium-transport audio-transport" role="group" aria-label="Commandes de lecture">
-            <button id="previous" type="button" disabled aria-label="Chapitre précédent" data-lucide="skip-back" class="ui-icon-button"></button>
+          <div class="transport premium-transport audio-transport" role="group" aria-label="Commandes de lecture" data-i18n-aria-label="web.copy.playback_controls">
+            <button id="previous" type="button" disabled aria-label="Chapitre précédent" data-i18n-aria-label="web.copy.prev_chapter" data-lucide="skip-back" class="ui-icon-button"></button>
             <div class="audio-jump-actions">
-              <button id="rewind" type="button" disabled aria-label="Reculer de 15 secondes" data-lucide="rotate-ccw" class="ui-icon-button"></button>
-              <button id="player-toggle" type="button" class="ui-icon-button ui-button--primary" disabled aria-label="Écouter" data-lucide="play"></button>
-              <button id="forward" type="button" disabled aria-label="Avancer de 30 secondes" data-lucide="rotate-cw" class="ui-icon-button"></button>
+              <button id="rewind" type="button" disabled aria-label="Reculer de 15 secondes" data-i18n-aria-label="web.copy.rewind" data-lucide="rotate-ccw" class="ui-icon-button"></button>
+              <button id="player-toggle" type="button" class="ui-icon-button ui-button--primary" disabled aria-label="Écouter" data-i18n-aria-label="audio.play" data-lucide="play"></button>
+              <button id="forward" type="button" disabled aria-label="Avancer de 30 secondes" data-i18n-aria-label="web.copy.forward" data-lucide="rotate-cw" class="ui-icon-button"></button>
             </div>
-            <button id="next" type="button" disabled aria-label="Chapitre suivant" data-lucide="skip-forward" class="ui-icon-button"></button>
+            <button id="next" type="button" disabled aria-label="Chapitre suivant" data-i18n-aria-label="web.copy.next_chapter" data-lucide="skip-forward" class="ui-icon-button"></button>
           </div>
         </div>
         <div class="audio-secondary">
           <div class="audio-speed">
-            <label for="speed">Vitesse</label>
+            <label for="speed"><!--i18n:web.copy.speed_short-->Vitesse</label>
             <select id="speed" class="ui-field">
               <option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option>
             </select>
           </div>
           <details class="sleep-panel">
-            <summary>Minuterie de veille</summary>
-            <label for="sleep-minutes">Durée avant la pause</label>
+            <summary><!--i18n:web.copy.sleep_timer-->Minuterie de veille</summary>
+            <label for="sleep-minutes"><!--i18n:web.copy.pause_after-->Durée avant la pause</label>
             <div class="sleep-controls">
               <select id="sleep-minutes" class="ui-field">
                 <option value="5">5 minutes</option><option value="15" selected>15 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option>
               </select>
-              <button id="sleep-start" type="button" disabled class="ui-button">Démarrer</button>
-              <button id="sleep-cancel" type="button" disabled class="ui-button">Annuler</button>
+              <button id="sleep-start" type="button" disabled class="ui-button"><!--i18n:web.copy.start-->Démarrer</button>
+              <button id="sleep-cancel" type="button" disabled class="ui-button"><!--i18n:common.cancel-->Annuler</button>
             </div>
-            <p id="sleep-status" class="micro ui-status" role="status">Minuterie arrêtée</p>
+            <p id="sleep-status" class="micro ui-status" role="status"><!--i18n:web.copy.timer_stopped-->Minuterie arrêtée</p>
             <p id="sleep-countdown" class="micro"></p>
           </details>
           <details class="player-options">
-            <summary>Options de lecture</summary>
-            <p id="keyboard-help" class="micro">Clavier. Avec le focus sur le lecteur, K commande la lecture ou la pause, J recule de 15 secondes et L avance de 30 secondes.</p>
-            <label class="check-label media-label"><input id="media-controls" type="checkbox" checked> Activer les commandes multimédias système</label>
-            <p class="micro">Votre appareil peut afficher le nom du fichier en cours sur l’écran de verrouillage.</p>
+            <summary><!--i18n:web.copy.playback_options-->Options de lecture</summary>
+            <p id="keyboard-help" class="micro"><!--i18n:web.copy.keyboard_help-->Clavier. Avec le focus sur le lecteur, K commande la lecture ou la pause, J recule de 15 secondes et L avance de 30 secondes.</p>
+            <label class="check-label media-label"><input id="media-controls" type="checkbox" checked><!--i18n:web.copy.system_media--> Activer les commandes multimédias système</label>
+            <p class="micro"><!--i18n:web.copy.lock_screen-->Votre appareil peut afficher le nom du fichier en cours sur l’écran de verrouillage.</p>
             <div class="audio-session-links">
-              <a href="reader.html" target="_blank" rel="noopener" aria-label="Ouvrir la lecture dans un autre onglet sans interrompre cet audio">Lire dans un autre onglet</a>
-              <a href="online.html" target="_blank" rel="noopener">Explorer dans un autre onglet</a>
+              <a href="reader.html" target="_blank" rel="noopener" aria-label="Ouvrir la lecture dans un autre onglet sans interrompre cet audio" data-i18n-aria-label="web.copy.other_tab_uninterrupted"><!--i18n:web.copy.read_other_tab-->Lire dans un autre onglet</a>
+              <a href="online.html" target="_blank" rel="noopener"><!--i18n:web.copy.explore_other_tab-->Explorer dans un autre onglet</a>
             </div>
           </details>
         </div>
       </section>
 
       <section class="import-panel ui-panel" aria-labelledby="import-heading">
-        <h2 id="import-heading" class="ui-section-title"><span data-lucide="folder"></span>Fichiers audio</h2>
+        <h2 id="import-heading" class="ui-section-title"><span data-lucide="folder"></span><!--i18n:web.copy.audio_files-->Fichiers audio</h2>
         <p id="library-open-status" class="micro ui-status" role="status"></p>
-        <label for="files">Choisir les chapitres</label>
+        <label for="files"><!--i18n:web.copy.choose_chapters-->Choisir les chapitres</label>
         <input id="files" type="file" accept="audio/*,.m4b,.m4a" multiple class="ui-field">
-        <p class="micro">MP3, WAV, M4A, M4B, OGG et autres formats pris en charge.</p>
-        <a href="library.html" class="ui-button"><span data-lucide="library-big"></span>Ma bibliothèque</a>
+        <p class="micro"><!--i18n:web.copy.audio_formats-->MP3, WAV, M4A, M4B, OGG et autres formats pris en charge.</p>
+        <a href="library.html" class="ui-button"><span data-lucide="library-big"></span><!--i18n:web.copy.my_library-->Ma bibliothèque</a>
       </section>
 
       <section class="queue-panel ui-panel" aria-labelledby="queue-heading">
         <div class="audio-panel-heading">
-          <h2 id="queue-heading" class="ui-section-title"><span data-lucide="list-tree"></span>Chapitres</h2>
-          <p id="queue-count" class="micro ui-status" role="status">0 pistes</p>
+          <h2 id="queue-heading" class="ui-section-title"><span data-lucide="list-tree"></span><!--i18n:web.copy.chapters-->Chapitres</h2>
+          <p id="queue-count" class="micro ui-status" role="status"><!--i18n:web.copy.zero_tracks-->0 pistes</p>
         </div>
-        <label for="tracks">Chapitre / piste</label>
+        <label for="tracks"><!--i18n:web.copy.track-->Chapitre / piste</label>
         <select id="tracks" disabled class="ui-field"></select>
-        <ol id="premium-queue" aria-label="File de lecture"></ol>
+        <ol id="premium-queue" aria-label="File de lecture" data-i18n-aria-label="web.copy.queue"></ol>
         <div class="queue-tools">
-          <button id="queue-up" type="button" disabled class="ui-icon-button" aria-label="Monter" title="Monter la piste">
+          <button id="queue-up" type="button" disabled class="ui-icon-button" aria-label="Monter" data-i18n-aria-label="web.copy.move_up" title="Monter la piste" data-i18n-title="web.copy.move_track_up">
             <span class="audio-arrow-up" data-lucide="chevron-right"></span>
           </button>
-          <button id="queue-down" type="button" disabled class="ui-icon-button" aria-label="Descendre" title="Descendre la piste">
+          <button id="queue-down" type="button" disabled class="ui-icon-button" aria-label="Descendre" data-i18n-aria-label="web.copy.move_down" title="Descendre la piste" data-i18n-title="web.copy.move_track_down">
             <span class="audio-arrow-down" data-lucide="chevron-right"></span>
           </button>
-          <button id="queue-remove" type="button" disabled class="ui-icon-button" aria-label="Retirer" title="Retirer la piste" data-lucide="x"></button>
-          <button id="queue-clear" type="button" disabled class="ui-button">Vider la file</button>
+          <button id="queue-remove" type="button" disabled class="ui-icon-button" aria-label="Retirer" data-i18n-aria-label="web.copy.remove" title="Retirer la piste" data-i18n-title="web.copy.remove_track" data-lucide="x"></button>
+          <button id="queue-clear" type="button" disabled class="ui-button"><!--i18n:web.copy.clear_queue-->Vider la file</button>
         </div>
         <div class="progress-settings">
-          <label class="check-label"><input type="checkbox" id="remember-position" checked> Mémoriser la position sur cet appareil</label>
-          <button id="forget-progress" type="button" class="ui-button">Effacer les positions</button>
+          <label class="check-label"><input type="checkbox" id="remember-position" checked><!--i18n:web.copy.remember_position--> Mémoriser la position sur cet appareil</label>
+          <button id="forget-progress" type="button" class="ui-button"><!--i18n:web.copy.clear_positions-->Effacer les positions</button>
           <p id="resume-status" class="micro ui-status" role="status"></p>
         </div>
-        <p class="micro audio-storage-note">Après actualisation, sélectionnez de nouveau les fichiers temporaires. Les livres enregistrés restent dans la bibliothèque. Vider la file conserve les positions mémorisées.</p>
+        <p class="micro audio-storage-note"><!--i18n:web.copy.temporary_intro-->Après actualisation, sélectionnez de nouveau les fichiers temporaires. Les livres enregistrés restent dans la bibliothèque. Vider la file conserve les positions mémorisées.</p>
       </section>
     </div>
   </main>
-  <footer><span>Lisbook. <span class="muted">A space for curious minds.</span></span><a href="about.html">Crédits et licence</a></footer>
+  <footer><span>Lisbook. <span class="muted">A space for curious minds.</span></span><a href="about.html"><!--i18n:web.copy.credits-->Crédits et licence</a></footer>
 </body>
 </html>

@@ -37,7 +37,7 @@ try:
     with sync_playwright() as p:
         browser = p.chromium.launch()
         for width, height in [(1280, 800), (768, 1024), (360, 800), (320, 640)]:
-            context = browser.new_context(viewport={"width": width, "height": height})
+            context = browser.new_context(locale="fr-FR",viewport={"width": width, "height": height})
             errors, external = [], []
             def route_request(route):
                 if route.request.url.startswith(base + "/") or route.request.url.startswith("blob:"):
@@ -238,7 +238,7 @@ try:
             print(f"Browser scenarios passed: {width}x{height}")
             context.close()
         # Opt-in shell cache: separate context with service workers permitted.
-        offline_context=browser.new_context()
+        offline_context=browser.new_context(locale="fr-FR")
         offline_page=offline_context.new_page()
         offline_page.goto(base+"/workspace.html")
         offline_page.locator("#offline-enable").click()
@@ -254,7 +254,7 @@ try:
         expect(offline_page.locator("#offline-status")).to_contain_text("Cache hors ligne effacé")
         offline_context.close()
         # Exercise workspace UI with mocked native boundary, not a native integration test.
-        mocked=browser.new_context(viewport={"width":360,"height":800})
+        mocked=browser.new_context(locale="fr-FR",viewport={"width":360,"height":800})
         mocked.add_init_script("""(() => {
           const data=[{id:7,root_id:1,relative:'Audiobooks/Chapter 2.wav',kind:'audio',bytes:16000,available:true,favorite:false,collection:'',note:'',position:0},{id:8,root_id:1,relative:'Audiobooks/Chapter 10.wav',kind:'audio',bytes:16000,available:true,favorite:false,collection:'',note:'',position:0}];
           let roots=[];

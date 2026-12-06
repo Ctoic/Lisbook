@@ -19,7 +19,8 @@ import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Map;
 
-public final class DownloadsActivity extends Activity {
+public final class DownloadsActivity extends AppearanceActivity {
+    private String tr(int id,Object... args){return AppLanguage.text(this,id,args);}
     private MobileUi ui;
     private EditorialUi editorial;
     private MobileUi.AuxiliaryAudio auxiliaryAudio;
@@ -51,13 +52,13 @@ public final class DownloadsActivity extends Activity {
         ui.contentInsets(body,MobileUi.SPACE_3,MobileUi.SPACE_5);
         ui.content(scroll,body);
 
-        LinearLayout header=ui.screenHeader("Téléchargements");
+        LinearLayout header=ui.screenHeader(tr(R.string.l10n_android_settings_downloads));
         LinearLayout.LayoutParams back=new LinearLayout.LayoutParams(-2,-2);
         back.setMarginEnd(ui.dp(MobileUi.SPACE_2));
-        header.addView(ui.plainBackAction("Retour à l’écran précédent",this::finish),0,back);
+        header.addView(ui.plainBackAction(tr(R.string.l10n_web_reader_back_previous),this::finish),0,back);
         ui.pinHeader(scroll,header);
 
-        ui.add(body,ui.actionRow("library","Gérer dans la bibliothèque","Afficher les contenus téléchargés",()->
+        ui.add(body,ui.actionRow("library",tr(R.string.l10n_android_downloads_manage),tr(R.string.l10n_android_downloads_show),()->
             startActivity(new Intent(this,LibraryActivity.class).putExtra("offline",true))),0);
         body.addView(ui.divider());
         content=ui.column();
@@ -77,30 +78,30 @@ public final class DownloadsActivity extends Activity {
         }
 
         if(groups.isEmpty()&&books.isEmpty()){
-            ui.add(content,ui.emptyState("download","Aucun téléchargement",
-                "Les chapitres et documents téléchargés apparaissent ici."),0);
+            ui.add(content,ui.emptyState("download",tr(R.string.l10n_android_library_no_downloads),
+                tr(R.string.l10n_android_downloads_empty_hint)),0);
             return;
         }
 
         int total=groups.size()+books.size();
-        ui.add(content,ui.text(total+(total==1?" livre hors ligne":" livres hors ligne"),14,MobileUi.MUTED,false),0);
-        if(!groups.isEmpty())ui.add(content,ui.sectionTitle("Livres audio"),MobileUi.SPACE_4);
+        ui.add(content,ui.text((total==1?tr(R.string.l10n_android_downloads_book_count_one,"count",total):tr(R.string.l10n_android_downloads_book_count_many,"count",total)),14,ui.MUTED,false),0);
+        if(!groups.isEmpty())ui.add(content,ui.sectionTitle(tr(R.string.l10n_android_downloads_audiobooks)),MobileUi.SPACE_4);
         for(Map.Entry<String,List<JSONObject>> group:groups.entrySet()){
             List<JSONObject> entries=group.getValue();
             JSONObject first=entries.get(0);
             String book=group.getKey();
-            String title=first.optString("bookTitle","Livre audio");
-            String count=entries.size()+(entries.size()==1?" chapitre":" chapitres");
+            String title=first.optString("bookTitle",tr(R.string.l10n_web_copy_audiobook));
+            String count=(entries.size()==1?tr(R.string.l10n_android_discover_chapter_count_one,"count",entries.size()):tr(R.string.l10n_web_catalogue_chapter_count,"count",entries.size()));
             View cover=editorial.cover(title,"audio",book,first.optString("cover"),false);
-            entry(cover,title,count+" · Audio","Chapitres hors ligne : "+title,()->LibraryActivity.openOfflineBook(this,book));
+            entry(cover,title,count+" · Audio",tr(R.string.l10n_android_downloads_chapter_title,"title",title),()->LibraryActivity.openOfflineBook(this,book));
         }
-        if(!books.isEmpty())ui.add(content,ui.sectionTitle("Documents"),MobileUi.SPACE_4);
+        if(!books.isEmpty())ui.add(content,ui.sectionTitle(tr(R.string.l10n_web_copy_documents)),MobileUi.SPACE_4);
         for(JSONObject document:books){
             String title=document.optString("title");
             String kind=document.optString("kind");
             String key=document.optString("key");
             View cover=editorial.documentCover(title,kind,document.optString("item"),key,false);
-            entry(cover,title,kind.toUpperCase(Locale.ROOT),"Ouvrir hors ligne : "+title,()->EbookActivity.open(this,key));
+            entry(cover,title,kind.toUpperCase(Locale.ROOT),tr(R.string.l10n_android_downloads_open_title,"title",title),()->EbookActivity.open(this,key));
         }
     }
 
@@ -116,13 +117,13 @@ public final class DownloadsActivity extends Activity {
         LinearLayout labels=ui.column();
         ui.pad(labels,MobileUi.SPACE_3,0,MobileUi.SPACE_2,0);
         labels.addView(editorial.label(title,15));
-        ui.add(labels,ui.text(detail,13,MobileUi.MUTED,false),MobileUi.SPACE_1);
+        ui.add(labels,ui.text(detail,13,ui.MUTED,false),MobileUi.SPACE_1);
         if(Build.VERSION.SDK_INT>=30){
             row.setStateDescription(detail);
             labels.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         }
         row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-        row.addView(ui.icon("chevron",MobileUi.MUTED,20));
+        row.addView(ui.icon("chevron",ui.MUTED,20));
         row.setContentDescription(label);
         row.setFocusable(true);
         row.setOnClickListener(view->open.run());
