@@ -395,7 +395,8 @@ public final class MainActivity extends Activity {
             }
         });
         if(state==null||web.restoreState(state)==null)web.loadUrl(START);
-        if(state!=null&&"Read".equals(state.getString("tab"))){selected="Read";home.setVisibility(View.GONE);web.setVisibility(View.VISIBLE);rebuildNav();}
+        String restoredTab=state==null?null:state.getString("tab");
+        if("Read".equals(restoredTab)||"Library".equals(restoredTab)){selected=restoredTab;home.setVisibility(View.GONE);web.setVisibility(View.VISIBLE);rebuildNav();}
         handleIntent(getIntent());
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
