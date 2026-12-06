@@ -272,13 +272,21 @@
     <string name="l10n_settings_theme_light" formatted="false">"Clair"</string>
     <string name="l10n_settings_theme_system" formatted="false">"Système"</string>
     <string name="l10n_video_exit_fullscreen" formatted="false">"Quitter le plein écran"</string>
+    <string name="l10n_video_forward" formatted="false">"Avancer de 10 secondes"</string>
     <string name="l10n_video_fullscreen" formatted="false">"Plein écran"</string>
+    <string name="l10n_video_loop" formatted="false">"Lecture en boucle"</string>
+    <string name="l10n_video_mute" formatted="false">"Couper le son"</string>
     <string name="l10n_video_no_subtitles" formatted="false">"Aucun sous-titre compatible"</string>
     <string name="l10n_video_open" formatted="false">"Ouvrir une vidéo"</string>
     <string name="l10n_video_play" formatted="false">"Lecture"</string>
+    <string name="l10n_video_restart" formatted="false">"Recommencer"</string>
+    <string name="l10n_video_resume_error" formatted="false">"Impossible de mémoriser la position."</string>
+    <string name="l10n_video_rewind" formatted="false">"Reculer de 10 secondes"</string>
     <string name="l10n_video_subtitles" formatted="false">"Sous-titres"</string>
     <string name="l10n_video_subtitles_off" formatted="false">"Désactivés"</string>
     <string name="l10n_video_track" formatted="false">"Piste {number}"</string>
+    <string name="l10n_video_unmute" formatted="false">"Rétablir le son"</string>
+    <string name="l10n_video_volume" formatted="false">"Volume"</string>
     <string name="l10n_web_catalogue_audio_unavailable" formatted="false">"Audio indisponible"</string>
     <string name="l10n_web_catalogue_back" formatted="false">"Retour au catalogue"</string>
     <string name="l10n_web_catalogue_chapter_count" formatted="false">"{count} chapitres"</string>
