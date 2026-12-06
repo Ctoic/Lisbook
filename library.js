@@ -3,8 +3,19 @@ document.addEventListener("DOMContentLoaded",()=>{
   const tr=window.LisbookI18n.t;
   const el=id=>document.getElementById(id), store=window.LisbookLibrary;
   const title=el("book-title"),author=el("book-author"),collection=el("book-collection"),files=el("book-files"),add=el("add-book"),message=el("library-message"),search=el("library-search"),filter=el("library-filter"),grid=el("library-books"),empty=el("library-empty"),count=el("library-count"),usage=el("library-storage");
-  let books=[],documents=[],busy=false,available=true,refreshGeneration=0;
+  let books=[],documents=[],videos=[],busy=false,available=true,refreshGeneration=0;
   const initialFilter=new URLSearchParams(location.search).get("filter");if([...filter.options].some(o=>o.value===initialFilter))filter.value=initialFilter;const collectionFilter=el("library-collection"),sort=el("library-sort"),format=el("library-format");
+  const initialFormat=new URLSearchParams(location.search).get("format");if([...format.options].some(o=>o.value===initialFormat))format.value=initialFormat;
+  const videoInput=el("library-video-file"),videoImport=el("library-video-import");
+  videoImport.addEventListener("click",()=>videoInput.click());
+  videoInput.addEventListener("change",async()=>{
+    const file=videoInput.files[0];videoInput.value="";if(!file||busy)return;
+    if(!store.validVideo(file)){say(tr("video.invalid"));return;}
+    busy=true;sync();
+    try{const id=await store.videos.add(file);location.href="reader.html?video="+encodeURIComponent(id);}
+    catch(error){say(tr(error.message==="video.library_limit"?"video.library_limit":"video.save_error"));}
+    finally{busy=false;sync();}
+  });
   const mode=(list)=>{grid.classList.toggle("list-view",list);el("library-grid").setAttribute("aria-pressed",String(!list));el("library-list").setAttribute("aria-pressed",String(list));try{localStorage.setItem("lisbook-library-view",list?"list":"grid");}catch{}};let list=false;try{list=localStorage.getItem("lisbook-library-view")==="list";}catch{}mode(list);el("library-grid").addEventListener("click",()=>mode(false));el("library-list").addEventListener("click",()=>mode(true));
   const toggle=el("toggle-import"),panel=el("import-panel");
   function setImportOpen(open){
@@ -18,7 +29,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   panel.addEventListener("keydown",event=>{
     if(event.key==="Escape"){event.preventDefault();setImportOpen(false);}
   });
-  function sync(){add.disabled=busy||!available||!title.value.trim()||!files.files.length;}
+  function sync(){add.disabled=busy||!available||!title.value.trim()||!files.files.length;videoImport.disabled=busy;}
   function say(text){message.textContent=text;}
   function closeMenus(except=null,restoreFocus=false){
     for(const menu of grid.querySelectorAll(".library-card-menu[open]")){
@@ -64,9 +75,9 @@ document.addEventListener("DOMContentLoaded",()=>{
   function displayTitle(name){return name.replace(/\.(epub|pdf)$/i,"").replace(/\s*\([^)]*(?:z-library|z-lib|1lib)[^)]*\)/gi,"").replace(/_/g," ").trim()||name;}
   function render(){
     const q=search.value.trim().toLowerCase();
-    const activity=store.activity(books);const active=collectionFilter.value;collectionFilter.replaceChildren(new Option(tr("web.copy.all_feminine"),""));for(const value of [...new Set([...books,...documents].map(b=>b.collection).filter(Boolean))].sort((a,b)=>a.localeCompare(b)))collectionFilter.add(new Option(value,value));collectionFilter.value=[...collectionFilter.options].some(o=>o.value===active)?active:"";const shown=books.filter(b=>(format.value==="all"||format.value==="audio")&&(filter.value!=="favorites"||b.favorite)&&(filter.value!=="downloaded"||b.source)&&(filter.value!=="imported"||!b.source)&&(filter.value!=="recent"||activity.get(b.id)?.position>0)&&(!collectionFilter.value||b.collection===collectionFilter.value)&&[b.title,b.author,b.collection].join(" ").toLowerCase().includes(q)).sort((a,b)=>sort.value==="title"?a.title.localeCompare(b.title):sort.value==="author"?String(a.author||"").localeCompare(String(b.author||"")):sort.value==="added"?b.created-a.created:(activity.get(b.id)?.updated||b.created)-(activity.get(a.id)?.updated||a.created));
-    const docs=documents.filter(d=>{const kind=/\.pdf$/i.test(d.name)?"pdf":"epub";return (format.value==="all"||format.value===kind)&&(!collectionFilter.value||d.collection===collectionFilter.value)&&(filter.value!=="favorites"||d.favorite)&&filter.value!=="downloaded"&&(filter.value!=="recent"||d.lastRead)&&[d.name,d.collection].join(" ").toLowerCase().includes(q);}).sort((a,b)=>sort.value==="title"||sort.value==="author"?a.name.localeCompare(b.name):sort.value==="added"?b.updated-a.updated:(b.lastRead||b.updated)-(a.lastRead||a.updated));grid.replaceChildren();empty.hidden=shown.length+docs.length>0;count.textContent=tr("web.library.items",{shown:shown.length+docs.length,total:books.length+documents.length});
-    const total=books.reduce((s,b)=>s+b.bytes,0)+documents.reduce((s,d)=>s+(d.file?.size||0),0);usage.textContent=tr("web.library.usage",{size:(total/1000000).toFixed(2)});
+    const activity=store.activity(books);const active=collectionFilter.value;collectionFilter.replaceChildren(new Option(tr("web.copy.all_feminine"),""));for(const value of [...new Set([...books,...documents,...videos].map(b=>b.collection).filter(Boolean))].sort((a,b)=>a.localeCompare(b)))collectionFilter.add(new Option(value,value));collectionFilter.value=[...collectionFilter.options].some(o=>o.value===active)?active:"";const shown=books.filter(b=>(format.value==="all"||format.value==="audio")&&(filter.value!=="favorites"||b.favorite)&&(filter.value!=="downloaded"||b.source)&&(filter.value!=="imported"||!b.source)&&(filter.value!=="recent"||activity.get(b.id)?.position>0)&&(!collectionFilter.value||b.collection===collectionFilter.value)&&[b.title,b.author,b.collection].join(" ").toLowerCase().includes(q)).sort((a,b)=>sort.value==="title"?a.title.localeCompare(b.title):sort.value==="author"?String(a.author||"").localeCompare(String(b.author||"")):sort.value==="added"?b.created-a.created:(activity.get(b.id)?.updated||b.created)-(activity.get(a.id)?.updated||a.created));
+    const docs=documents.filter(d=>{const kind=/\.pdf$/i.test(d.name)?"pdf":"epub";return (format.value==="all"||format.value===kind)&&(!collectionFilter.value||d.collection===collectionFilter.value)&&(filter.value!=="favorites"||d.favorite)&&filter.value!=="downloaded"&&(filter.value!=="recent"||d.lastRead)&&[d.name,d.collection].join(" ").toLowerCase().includes(q);}).sort((a,b)=>sort.value==="title"||sort.value==="author"?a.name.localeCompare(b.name):sort.value==="added"?b.updated-a.updated:(b.lastRead||b.updated)-(a.lastRead||a.updated));const clips=videos.filter(v=>(format.value==="all"||format.value==="video")&&(!collectionFilter.value||v.collection===collectionFilter.value)&&(filter.value!=="favorites"||v.favorite)&&!["downloaded","recent"].includes(filter.value)&&[v.name,v.collection].join(" ").toLowerCase().includes(q)).sort((a,b)=>["title","author"].includes(sort.value)?a.name.localeCompare(b.name):b.created-a.created);grid.replaceChildren();empty.hidden=shown.length+docs.length+clips.length>0;count.textContent=tr("web.library.items",{shown:shown.length+docs.length+clips.length,total:books.length+documents.length+videos.length});
+    const total=books.reduce((s,b)=>s+b.bytes,0)+documents.reduce((s,d)=>s+(d.file?.size||0),0)+videos.reduce((s,v)=>s+(v.file?.size||0),0);usage.textContent=tr("web.library.usage",{size:(total/1000000).toFixed(2)});
     for(const book of shown){
       const card=node("article","","library-card");
       const mark=node("div",book.title,"book-motif");mark.setAttribute("aria-hidden","true");store.localCover(mark,book);card.append(mark);
@@ -79,10 +90,25 @@ document.addEventListener("DOMContentLoaded",()=>{
       card.append(actions);grid.append(card);
     }
     for(const d of docs){const card=node("article","","library-card document-card"),kind=/\.pdf$/i.test(d.name)?"PDF":"EPUB",mark=node("div",kind,"book-motif");mark.setAttribute("aria-hidden","true");documentArt(mark,d);card.append(mark,node("h3",displayTitle(d.name)),node("p",kind+" · "+(d.collection||tr("web.library.no_collection")),"micro"));card.querySelector("h3").title=d.name;card.setAttribute("aria-label",d.name);card.append(node("p",d.lastRead?tr("web.copy.resume")+" · "+tr(kind==="PDF"?"web.copy.page_number":"web.copy.section_number",{number:store.documents.position(d.key)+1}):"","resume-label"));const actions=node("div","","library-card-actions ui-actions"),link=node("a",d.lastRead?tr("web.copy.resume"):tr("web.library.read"),"action ui-button");link.href="reader.html?saved="+encodeURIComponent(d.key);const fav=button(d.favorite?"♥":"♡",()=>mutate(()=>store.documents.change(d.key,{favorite:!d.favorite}),tr("web.library.favorite_changed")));fav.className="ui-icon-button";fav.setAttribute("aria-label",d.favorite?tr("web.library.unfavorite"):tr("web.library.favorite"));fav.setAttribute("aria-pressed",String(!!d.favorite));window.LisbookIcons.set(fav,"heart",fav.getAttribute("aria-label"));const more=document.createElement("details");more.className="library-card-menu";const menu=node("summary","⋯","ui-icon-button");window.LisbookIcons.set(menu,"ellipsis-vertical",tr("web.library.options",{title:d.name}));const menuItems=node("div","","library-menu-items");more.append(menu,menuItems);menuItems.append(button(tr("web.library.edit_collection"),async()=>{const value=await libraryDialog(tr("web.library.collection_prompt"),{value:d.collection||""});if(value!==null)mutate(()=>store.documents.change(d.key,{collection:value}),tr("web.library.collection_changed"));}));actions.append(link,fav,more);card.append(actions);grid.append(card);}
+    for(const v of clips){
+      const card=node("article","","library-card document-card"),mark=node("div",tr("web.copy.video"),"book-motif");
+      mark.setAttribute("aria-hidden","true");card.setAttribute("aria-label",v.name);
+      card.append(mark,node("h3",v.name),node("p",tr("web.copy.video")+" · "+(v.file.size/1000000).toFixed(1)+" Mo · "+(v.collection||tr("web.library.no_collection")),"micro"));
+      const actions=node("div","","library-card-actions ui-actions"),link=node("a",tr("video.play"),"action ui-button");
+      link.href="reader.html?video="+encodeURIComponent(v.id);window.LisbookIcons.prepend(link,"play");
+      const fav=button(v.favorite?"♥":"♡",()=>mutate(()=>store.videos.change(v.id,{favorite:!v.favorite}),tr("web.library.favorite_changed")));
+      fav.className="ui-icon-button";fav.setAttribute("aria-label",v.favorite?tr("web.library.unfavorite"):tr("web.library.favorite"));fav.setAttribute("aria-pressed",String(!!v.favorite));window.LisbookIcons.set(fav,"heart",fav.getAttribute("aria-label"));
+      const more=document.createElement("details");more.className="library-card-menu";
+      const menu=node("summary","⋯","ui-icon-button");window.LisbookIcons.set(menu,"ellipsis-vertical",tr("web.library.options",{title:v.name}));
+      const menuItems=node("div","","library-menu-items");more.append(menu,menuItems);
+      menuItems.append(button(tr("web.library.edit_collection"),async()=>{const value=await libraryDialog(tr("web.library.collection_prompt"),{value:v.collection||""});if(value!==null)mutate(()=>store.videos.change(v.id,{collection:value}),tr("web.library.collection_changed"));}),
+        button(tr("web.library.delete_copy"),async()=>{if(await libraryDialog(tr("web.library.delete_confirm",{title:v.name}),{confirmLabel:tr("web.library.delete")}))mutate(()=>store.videos.remove(v.id),tr("web.library.removed"));}));
+      actions.append(link,fav,more);card.append(actions);grid.append(card);
+    }
   }
   async function refresh(){
     const current=++refreshGeneration;
-    try{const data=await Promise.allSettled([store.list(),store.documents.list()]);if(current!==refreshGeneration)return;if(data.every(x=>x.status==="rejected"))throw Error("Stockage indisponible");books=data[0].status==="fulfilled"?data[0].value:[];documents=data[1].status==="fulfilled"?data[1].value:[];if(data.some(x=>x.status==="rejected"))say(tr("web.library.partial_unavailable"));available=true;render();}
+    try{const data=await Promise.allSettled([store.list(),store.documents.list(),store.videos.list()]);if(current!==refreshGeneration)return;if(data.every(x=>x.status==="rejected"))throw Error("Stockage indisponible");books=data[0].status==="fulfilled"?data[0].value:[];documents=data[1].status==="fulfilled"?data[1].value:[];videos=data[2].status==="fulfilled"?data[2].value:[];if(data.some(x=>x.status==="rejected"))say(tr("web.library.partial_unavailable"));available=true;render();}
     catch{if(current!==refreshGeneration)return;available=false;say(tr("web.library.unavailable"));count.textContent=tr("web.library.unavailable_short");}
     sync();
   }
