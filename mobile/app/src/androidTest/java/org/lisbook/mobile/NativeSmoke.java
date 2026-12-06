@@ -129,6 +129,7 @@ public final class NativeSmoke extends Instrumentation {
         waitForWeb(activity,"document.body.classList.contains('reading-mode') && document.querySelector('#chapter-title')?.textContent === 'Navigation fixture chapter'","imported EPUB is open");
         waitFor(()->new ReadingState(c).webDocument()!=null,"saved local document is available to Home");
         saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-epub");
+        waitFor(()->hasWindowFocus(activity),"reader window receives system Back");
         // Keep the real hardware-Back assertion; capture the actual reader state
         // if Android or WebView consumes the event instead of closing the book.
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
@@ -143,9 +144,10 @@ public final class NativeSmoke extends Instrumentation {
                 reader.evaluateJavascript("JSON.stringify({path:location.pathname,reading:document.body.classList.contains('reading-mode'),focus:document.body.classList.contains('reader-focus'),active:document.activeElement?.id,panelHidden:document.getElementById('reader-panel')?.hidden,exitBusy:document.getElementById('reader-exit')?.getAttribute('aria-busy'),exitDisabled:document.getElementById('reader-exit')?.disabled,exitLabel:!!document.querySelector('#reader-exit .reader-exit-label')})",value->{state.set(value);diagnostic.countDown();});
             });
             diagnostic.await(3,java.util.concurrent.TimeUnit.SECONDS);
-            System.out.println("Reader Back diagnostic: "+state.get());
-            saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-reader-back-failure");
-            throw error;
+            String diagnosticState=String.valueOf(state.get());
+            AssertionError failure=new AssertionError(error.getMessage()+"; Reader Back diagnostic: "+diagnosticState+"; activity focus="+hasWindowFocus(activity),error);
+            try{saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-reader-back-failure");}catch(Exception captureError){failure.addSuppressed(captureError);}
+            throw failure;
         }
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
         waitFor(()->hasSelectedTab(activity,"Accueil"),"system Back from the reading tab returns home");
@@ -621,8 +623,10 @@ public final class NativeSmoke extends Instrumentation {
             waitFor(()->hasText(queueScreen,"Afficher les chapitres"),"chapter control");
             tapDescription(queueScreen,"Afficher les chapitres");
             waitFor(()->hasText(queueScreen,"En cours : Chapter one"),"current chapter identified in the list");
+            waitFor(()->{AtomicReference<android.view.View> action=new AtomicReference<>();runOnMainSync(()->action.set(describedAction(queueScreen,"Retour au lecteur")));return action.get()!=null;},"visible chapter return action");
             capture(c,queueScreen,"mobile-audio-chapters");
             tapDescription(queueScreen,"Retour au lecteur");
+            waitFor(()->{AtomicReference<android.view.View> action=new AtomicReference<>();runOnMainSync(()->action.set(describedAction(queueScreen,"Afficher les chapitres")));return action.get()!=null;},"chapter return restores player controls");
             runOnMainSync(()->c.startService(new Intent(c,AudioService.class).setAction(AudioService.CHAPTER).putExtra("book_id","123").putExtra("chapter_number","2")));
             waitFor(()->latest.get()!=null&&"Playing".equals(latest.get().getStringExtra("state"))&&"2".equals(latest.get().getStringExtra("chapter_number")),"manual chapter two");
             // Use a short first chapter to exercise completion after manual navigation.

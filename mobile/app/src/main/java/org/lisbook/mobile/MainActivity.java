@@ -31,6 +31,7 @@ public final class MainActivity extends Activity {
     private View home;private LinearLayout recentPanel,shelfPanel,featuredPanel,contextPanel;private org.json.JSONObject contextBook;private final java.util.concurrent.ExecutorService catalogueWorker=java.util.concurrent.Executors.newSingleThreadExecutor();private boolean catalogueRequested=false;
     private String selected="Home";private boolean readerImmersive=false;
     private boolean readerOpenedFromSource;
+    private android.window.OnBackInvokedCallback backCallback;
     private final BroadcastReceiver updates=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){mini.update(i);}};
     private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception ignored){}}
     private void library(String tab){startActivity(new Intent(this,LibraryActivity.class).putExtra("tab",tab));}
@@ -483,6 +484,11 @@ public final class MainActivity extends Activity {
         String restoredTab=state==null?null:state.getString("tab");
         if("Read".equals(restoredTab)||"Library".equals(restoredTab)){selected=restoredTab;home.setVisibility(View.GONE);web.setVisibility(View.VISIBLE);rebuildNav();}
         handleIntent(getIntent());
+        // Android 13+ dispatches predictive Back through this callback rather than relying on the legacy override.
+        if(Build.VERSION.SDK_INT>=33){
+            backCallback=this::handleBack;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,backCallback);
+        }
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
@@ -503,7 +509,8 @@ public final class MainActivity extends Activity {
     @Override protected void onPause(){super.onPause();if(!choosing){web.evaluateJavascript("document.querySelectorAll('audio,video').forEach(m=>m.pause())",null);web.onPause();}}
     @Override public void onConfigurationChanged(android.content.res.Configuration config){super.onConfigurationChanged(config);if(content!=null&&home!=null){boolean visible=home.getVisibility()==View.VISIBLE;content.removeView(home);home=createHome();content.addView(home,new FrameLayout.LayoutParams(-1,-1));home.setVisibility(visible?View.VISIBLE:View.GONE);rebuildNav();}}
     @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();renderRecent();renderShelf();loadShelf();}
-    @Override public void onBackPressed(){
+    @Override public void onBackPressed(){handleBack();}
+    private void handleBack(){
         if(readerImmersive){
             setReaderImmersive(false);
             web.evaluateJavascript("if(document.body.classList.contains('reader-focus'))document.getElementById('reader-focus').click()",null);
@@ -522,5 +529,8 @@ public final class MainActivity extends Activity {
         else if(!"Home".equals(selected))route("Home");
         else super.onBackPressed();
     }
-    @Override protected void onDestroy(){if(pending!=null)pending.onReceiveValue(null);catalogueWorker.shutdownNow();web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){
+        if(Build.VERSION.SDK_INT>=33&&backCallback!=null){getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);backCallback=null;}
+        if(pending!=null)pending.onReceiveValue(null);catalogueWorker.shutdownNow();web.destroy();super.onDestroy();
+    }
 }
