@@ -183,11 +183,28 @@ try:
         page.wait_for_function("()=>{const t=document.querySelector('#reader-video track');return t?.track.cues?.length===1&&t.track.cues[0].text==='Lisbook subtitle'}")
         page.get_by_role("button",name="Retirer les sous-titres",exact=True).click()
         assert media.locator("track").count()==0
-        if page.evaluate("document.fullscreenEnabled"):
-            page.get_by_role("button",name="Plein écran",exact=True).click()
-            page.wait_for_function("()=>document.fullscreenElement?.id==='reader-video-panel'")
-            page.get_by_role("button",name="Quitter le plein écran",exact=True).click()
-            page.wait_for_function("()=>!document.fullscreenElement")
+        # Accessible icon-only controls and both real and fallback fullscreen.
+        for name in ("Couper le son","Lecture en boucle","Ajouter un fichier VTT","Plein écran"):
+            control=page.locator("#reader-video-panel").get_by_role("button",name=name,exact=True)
+            assert control.locator("svg").count()==1 and not control.inner_text().strip()
+            assert control.bounding_box()["height"]>=44
+        page.get_by_role("button",name="Plein écran",exact=True).click()
+        page.wait_for_function("()=>document.fullscreenElement?.id==='reader-video-panel'||document.querySelector('#reader-video-panel').classList.contains('video-viewport-fullscreen')")
+        page.get_by_role("button",name="Quitter le plein écran",exact=True).click()
+        page.wait_for_function("()=>!document.fullscreenElement&&!document.querySelector('#reader-video-panel').classList.contains('video-viewport-fullscreen')")
+        original_viewport=page.viewport_size
+        page.set_viewport_size({"width":360,"height":780})
+        page.evaluate("()=>{const panel=document.querySelector('#reader-video-panel');Object.defineProperty(panel,'requestFullscreen',{configurable:true,value:()=>Promise.reject(new Error('test fullscreen rejection'))});}")
+        page.get_by_role("button",name="Plein écran",exact=True).click()
+        page.wait_for_function("()=>{const p=document.querySelector('#reader-video-panel');const r=p.getBoundingClientRect();return p.classList.contains('video-viewport-fullscreen')&&Math.abs(r.width-innerWidth)<2&&Math.abs(r.height-innerHeight)<2&&Math.abs(r.top)<2;}")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        assert page.evaluate("()=>{const p=document.querySelector('#reader-video-panel');const r=p.getBoundingClientRect();const el=document.elementFromPoint(r.width/2,r.height/2);return p.contains(el);}")
+        page.set_viewport_size({"width":780,"height":360})
+        page.wait_for_function("()=>Math.abs(document.querySelector('#reader-video-panel').getBoundingClientRect().width-innerWidth)<2")
+        page.get_by_role("button",name="Quitter le plein écran",exact=True).click()
+        page.wait_for_function("()=>!document.body.classList.contains('video-fullscreen-active')")
+        page.evaluate("()=>delete document.querySelector('#reader-video-panel').requestFullscreen")
+        page.set_viewport_size(original_viewport)
         page.locator("#reader-save-video").click()
         expect(page.locator("#reader-video-library-status")).to_contain_text("Vidéo enregistrée")
         page.locator("#reader-close-video").click()
