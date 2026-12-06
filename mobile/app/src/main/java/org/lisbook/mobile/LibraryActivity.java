@@ -270,10 +270,7 @@ public final class LibraryActivity extends AppearanceActivity {
         Uri uri=Uri.parse(item.uri);
         if(item.kind.equals("audio")){play(uri,item.name);return;}
         if(item.kind.equals("pdf")||item.kind.equals("epub")){MainActivity.openLinked(this,item);return;}
-        String type=item.kind.equals("pdf")?"application/pdf":item.kind.equals("epub")?"application/epub+zip":item.mime.startsWith("video/")?item.mime:"video/*";
-        new LisbookDialog.Builder(this).setTitle(tr(R.string.l10n_android_library_open_external)).setMessage(tr(R.string.l10n_android_library_external_warning)).setNegativeButton(tr(R.string.l10n_common_cancel),null).setPositiveButton(tr(R.string.l10n_android_library_choose_player),(d,w)->{
-            try{Intent i=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(i,tr(R.string.l10n_android_library_open_file)));}catch(Exception e){status.setText(tr(R.string.l10n_android_library_no_player));}
-        }).show();
+        if(item.kind.equals("video")){VideoActivity.open(this,uri,item.name,item.mime);return;}
     }
     private void reload(boolean scan){
         if(busy||destroyed)return;
