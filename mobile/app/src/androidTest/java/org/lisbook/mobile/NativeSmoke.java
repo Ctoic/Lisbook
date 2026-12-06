@@ -682,7 +682,8 @@ public final class NativeSmoke extends Instrumentation {
             visibleText(activity,"Accueil");visibleText(activity,"Ouvrir un audio");visibleText(activity,"À la une · Livre audio");visibleText(activity,"Explorer le catalogue");visibleText(activity,"Continuer l’écoute");visibleText(activity,"Découvrir des livres");require(hasSelectedTab(activity,"Accueil"),"Home tab is selected");reviewBottomNav(activity);Thread.sleep(500);capture(c,activity,"mobile-home");
             reviewReadingHub(c,activity);
             reviewVideoPlayback(c);
-            waitFor(()->hasWindowFocus(activity),"video Back restores source activity");
+            Activity readerHost=activity;
+            waitFor(()->hasWindowFocus(readerHost),"video Back restores source activity");
             Activity settings=startActivitySync(new Intent(c,SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             waitForIdleSync();
             visibleText(settings,"Version installée");
