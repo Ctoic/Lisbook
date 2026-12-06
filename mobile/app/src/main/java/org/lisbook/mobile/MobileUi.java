@@ -521,6 +521,13 @@ final class MobileUi {
                 case "next":line(c,19,4,19,20);path(c,5,4,17,12,5,20,5,4);break;
                 case "rewind":c.drawArc(4,4,20,20,-90,-285,false,p);path(c,8,3,4,4,5,9);break;
                 case "forward":c.drawArc(4,4,20,20,-90,285,false,p);path(c,16,3,20,4,19,9);break;
+                case "volume":path(c,3,9,7,9,12,5,12,19,7,15,3,15,3,9);c.drawArc(11,6,23,18,-55,110,false,p);c.drawArc(12,9,18,15,-55,110,false,p);break;
+                case "volume-x":path(c,3,9,7,9,12,5,12,19,7,15,3,15,3,9);line(c,16,9,21,15);line(c,21,9,16,15);break;
+                case "repeat":path(c,3,10,3,6,20,6,17,3);path(c,20,6,17,9);path(c,21,14,21,18,4,18,7,15);path(c,4,18,7,21);break;
+                case "captions":c.drawRoundRect(2,5,22,19,2,2,p);line(c,6,11,10,11);line(c,14,11,18,11);line(c,6,15,12,15);line(c,16,15,18,15);break;
+                case "maximize":path(c,3,8,3,3,8,3);path(c,16,3,21,3,21,8);path(c,21,16,21,21,16,21);path(c,8,21,3,21,3,16);break;
+                case "minimize":path(c,3,8,8,8,8,3);path(c,16,3,16,8,21,8);path(c,21,16,16,16,16,21);path(c,8,21,8,16,3,16);break;
+                case "external":path(c,14,3,21,3,21,10);line(c,21,3,11,13);path(c,11,5,4,5,4,20,19,20,19,13);break;
                 case "close":line(c,6,6,18,18);line(c,18,6,6,18);break;
                 case "down":path(c,5,9,12,16,19,9);break;
                 case "chevron":path(c,9,6,15,12,9,18);break;
