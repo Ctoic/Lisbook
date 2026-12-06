@@ -165,6 +165,19 @@ try:
         wait(lambda:media.evaluate("(m)=>!m.seeking&&m.currentTime>=0.9"))
         assert media.evaluate("(m)=>{const c=document.createElement('canvas');c.width=m.videoWidth;c.height=m.videoHeight;const x=c.getContext('2d');x.drawImage(m,0,0);const p=x.getImageData(20,20,1,1).data;return p[1]>p[0]+50&&p[1]>p[2]+50;}"), "Decoded green video frame"
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.locator("#reader-video-panel .video-speed select").select_option("1.5")
+        assert media.evaluate("(m)=>m.playbackRate")==1.5
+        page.locator("#reader-video-panel input[type=file]").set_input_files({"name":"captions.vtt","mimeType":"text/vtt","buffer":b"WEBVTT\n\n00:00:00.000 --> 00:00:02.500\nLisbook subtitle\n"})
+        page.wait_for_function("()=>{const t=document.querySelector('#reader-video track');return t?.track.cues?.length===1&&t.track.cues[0].text==='Lisbook subtitle'}")
+        page.get_by_role("button",name="Retirer les sous-titres",exact=True).click()
+        assert media.locator("track").count()==0
+        if page.evaluate("document.fullscreenEnabled"):
+            page.get_by_role("button",name="Plein écran",exact=True).click()
+            page.wait_for_function("()=>document.fullscreenElement?.id==='reader-video-panel'")
+            page.get_by_role("button",name="Quitter le plein écran",exact=True).click()
+            page.wait_for_function("()=>!document.fullscreenElement")
+        page.locator("#reader-save-video").click()
+        expect(page.locator("#reader-video-library-status")).to_contain_text("Vidéo enregistrée")
         page.locator("#reader-close-video").click()
         expect(page.locator("#reader-video-panel")).to_be_hidden()
         assert media.evaluate("(m)=>m.paused&&!m.hasAttribute('src')")
@@ -173,7 +186,16 @@ try:
         page.locator("#reader-close-video").click()
         assert not external,external
         assert not errors,errors
-        print("Offline PDF canvas, compressed EPUB chapters and WebM frame/playback/seek/close/error passed on mobile viewport")
+        page.goto(base+"/library.html?format=video")
+        card=page.locator(".library-card").filter(has_text="test.webm")
+        expect(card).to_be_visible()
+        card.get_by_role("link",name="Lecture").click()
+        expect(page.locator("#reader-video")).to_be_visible()
+        page.wait_for_function("()=>document.querySelector('#reader-video').videoWidth===160")
+        expect(page.locator("#reader-save-video")).to_be_hidden()
+        assert not external,external
+        assert not errors,errors
+        print("Offline WebM frame, controls, VTT cues, local save and library reopening passed")
         page.goto(base+"/index.html")
         expect(page.locator("#home-reading")).to_contain_text("legacy.epub")
         page.goto(base+"/workspace.html")
