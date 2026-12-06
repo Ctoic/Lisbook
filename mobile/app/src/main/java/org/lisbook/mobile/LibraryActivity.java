@@ -8,12 +8,14 @@ import android.view.*;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
 import android.text.*;
+import org.json.JSONObject;
 import java.util.*;
 import java.util.concurrent.*;
 
 public final class LibraryActivity extends Activity {
     private static final int MANAGED=51,REFERENCED=52,AUDIO=53;
     private static final int SHELF_BATCH=24;
+    private static final String OFFLINE_BOOK="offline_book";
     // The shelf and its folder screen must serialize writes to the same index.
     private static final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler handler=new Handler(Looper.getMainLooper());
@@ -28,13 +30,19 @@ public final class LibraryActivity extends Activity {
     private ScrollView scroll;
     private boolean openedPicker=false;
     private boolean storageView;
+    private String offlineBook;
+    private LinearLayout offlineChapters;
     private EditText search;
-    private Button moreItems,refresh,searchButton;private boolean gridMode=true;private boolean recentSort=true;private TextView sortLabel;private Button gridButton,listButton;
+    private Button moreItems,refresh,retryIndex;
+    private FrameLayout searchButton,gridButton,listButton;
+    private boolean gridMode=true,recentSort=true;
+    private TextView sortLabel;
     private List<LibraryStore.Item> items=new ArrayList<>();
     private Map<String,Boolean> online=new HashMap<>();
     private List<ShelfEntry> shelf=new ArrayList<>();
     private int renderedCount=0,columns=2;
     private boolean busy=false,destroyed=false,visible=false;
+    private boolean indexLoaded=false;
     private final Runnable periodic=new Runnable(){public void run(){if(visible&&!busy&&!offlineOnly)reload(true);if(visible)handler.postDelayed(this,30000);}};
     private final Runnable offlineRefresh=new Runnable(){public void run(){if(visible&&itemPanel!=null&&search!=null){String current=downloads.list().toString()+new DocumentStore(LibraryActivity.this).list().toString();if(!current.equals(offlineFingerprint)){render();}handler.postDelayed(this,3000);}}};
     private final BroadcastReceiver updates=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
@@ -49,8 +57,13 @@ public final class LibraryActivity extends Activity {
     }
     private LinearLayout outer,nav;
     private void rebuildNav(){LinearLayout previous=nav;nav=ui.nav(activeTab,this::switchTab);ui.placeNav(outer,previous,nav);}
+    static void openOfflineBook(Context context,String book){
+        if(DownloadStore.valid(book))context.startActivity(new Intent(context,LibraryActivity.class).putExtra(OFFLINE_BOOK,book));
+    }
     @Override public void onCreate(Bundle state){
         super.onCreate(state);store=new LibraryStore(this);ui=new MobileUi(this);editorial=new EditorialUi(this,ui);reading=new ReadingState(this);downloads=new DownloadStore(this);offlineOnly=getIntent().getBooleanExtra("offline",false);favoritesOnly=getIntent().getBooleanExtra("favorites",false);gridMode=getSharedPreferences("library-ui",MODE_PRIVATE).getBoolean("grid",true);
+        String book=getIntent().getStringExtra(OFFLINE_BOOK);
+        offlineBook=DownloadStore.valid(book)?book:null;
         storageView=getIntent().getBooleanExtra("storage",false);
         activeTab=getIntent().getStringExtra("tab");kindFilter="Listen".equals(activeTab)?"audio":"all";activeTab="Library";
         if(state!=null){activeTab=state.getString("tab",activeTab);kindFilter=state.getString("kind",kindFilter);openedPicker=state.getBoolean("openedPicker");offlineOnly=state.getBoolean("offlineOnly",offlineOnly);favoritesOnly=state.getBoolean("favoritesOnly",favoritesOnly);collectionFilter=state.getString("collectionFilter","");}
@@ -58,19 +71,22 @@ public final class LibraryActivity extends Activity {
         scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);outer.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout body=ui.column();ui.pad(body,ui.rail()?24:16,16,ui.rail()?24:16,24);ui.content(scroll,body);
         status=ui.text("",13,MobileUi.MUTED,false);
-        if(storageView)initializeStorage(body);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        if(offlineBook!=null)initializeOfflineBook(body);
+        else if(storageView)initializeStorage(body);
         else initializeShelf(body);
         mini=ui.new MiniPlayer(this::control);
         outer.addView(mini);
-        if(!storageView)rebuildNav();
-        if(!storageView&&getIntent().getBooleanExtra("pick_audio",false)&&!openedPicker)handler.post(()->pick(AUDIO));
+        if(offlineBook==null&&!storageView){
+            rebuildNav();
+            if(getIntent().getBooleanExtra("pick_audio",false)&&!openedPicker)handler.post(()->pick(AUDIO));
+        }
     }
     private void initializeShelf(LinearLayout body){
-        LinearLayout header=ui.column();
-        header.addView(ui.screenHeader("Ma bibliothèque"));
-        searchButton=button("Rechercher",this::toggleSearch);
-        searchButton.setContentDescription("Rechercher dans la bibliothèque");
-        pair(header,searchButton,button("Gérer la bibliothèque",this::showLibraryActions));
+        LinearLayout header=ui.screenHeader("Ma bibliothèque");
+        searchButton=shelfAction("search","Rechercher dans la bibliothèque",this::toggleSearch);
+        ui.action(header,searchButton,0);
+        ui.action(header,shelfAction("more","Gérer la bibliothèque",this::showLibraryActions),8);
         ui.pinHeader(scroll,header);
         search=new EditText(this);search.setSingleLine(true);search.setHint("Rechercher un titre ou un auteur");search.setTextColor(MobileUi.INK);search.setHintTextColor(MobileUi.MUTED);search.setTextSize(14);search.setBackground(ui.shape(MobileUi.ELEVATED,14,MobileUi.LINE));ui.pad(search,12,12,12,12);search.setInputType(android.text.InputType.TYPE_CLASS_TEXT);search.setVisibility(View.GONE);ui.add(body,search,10);
         HorizontalScrollView filterScroll=new HorizontalScrollView(this);
@@ -93,15 +109,16 @@ public final class LibraryActivity extends Activity {
         LinearLayout toolbar=ui.row();
         countLabel=ui.text("0 éléments",13,MobileUi.MUTED,true);
         toolbar.addView(countLabel,new LinearLayout.LayoutParams(0,-2,1));
-        gridButton=button("Grille",()->setGrid(true));
-        listButton=button("Liste",()->setGrid(false));
-        gridButton.setContentDescription("Affichage grille");
-        listButton.setContentDescription("Affichage liste");
+        gridButton=shelfAction("grid","Affichage grille",()->setGrid(true));
+        listButton=shelfAction("list","Affichage liste",()->setGrid(false));
         paintViewMode();
-        addToolbarButton(toolbar,gridButton);
-        addToolbarButton(toolbar,listButton);
+        ui.action(toolbar,gridButton,8);
+        ui.action(toolbar,listButton,8);
         ui.add(body,toolbar,10);
         ui.add(body,status,0);
+        retryIndex=button("Réessayer l’actualisation",()->reload(true));
+        retryIndex.setVisibility(View.GONE);
+        ui.add(body,retryIndex,8);
         itemPanel=ui.column();ui.add(body,itemPanel,2);
         moreItems=button("Afficher plus de livres",this::appendNextBatch);
         moreItems.setVisibility(View.GONE);
@@ -111,17 +128,27 @@ public final class LibraryActivity extends Activity {
         });
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){restartShelf();}public void afterTextChanged(Editable e){}});
     }
-    private void addToolbarButton(LinearLayout toolbar,Button action){
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-2,-2);
-        params.setMarginStart(ui.dp(8));
-        toolbar.addView(action,params);
+    private FrameLayout shelfAction(String icon,String label,Runnable action){
+        FrameLayout control=ui.iconAction(icon,label,false,action);
+        control.setTooltipText(label);
+        return control;
     }
-    private void initializeStorage(LinearLayout body){
-        LinearLayout title=ui.screenHeader("Dossiers de la bibliothèque");
+    private void paintShelfAction(FrameLayout control,String icon,boolean selected){
+        control.setSelected(selected);
+        control.setBackground(ui.ripple(selected?MobileUi.SOFT:MobileUi.ELEVATED,12,MobileUi.LINE));
+        control.removeAllViews();
+        FrameLayout.LayoutParams glyph=new FrameLayout.LayoutParams(ui.dp(23),ui.dp(23),Gravity.CENTER);
+        control.addView(ui.icon(icon,selected?MobileUi.ACCENT:MobileUi.INK,23),glyph);
+    }
+    private void pinDetailHeader(String heading){
+        LinearLayout title=ui.screenHeader(heading);
         LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(-2,-2);
         backParams.setMarginEnd(ui.dp(8));
         title.addView(ui.backAction("Retour à l’écran précédent",this::finish),0,backParams);
         ui.pinHeader(scroll,title);
+    }
+    private void initializeStorage(LinearLayout body){
+        pinDetailHeader("Dossiers de la bibliothèque");
 
         ui.add(body,text("Lisbook indexe les fichiers des dossiers autorisés. Les originaux restent à leur emplacement.",14),0);
         pair(body,button("Créer un dossier",()->pick(MANAGED)),button("Lier un dossier",()->pick(REFERENCED)));
@@ -130,6 +157,12 @@ public final class LibraryActivity extends Activity {
         ui.add(body,status,10);
         rootPanel=ui.column();
         ui.add(body,rootPanel,8);
+    }
+    private void initializeOfflineBook(LinearLayout body){
+        pinDetailHeader("Chapitres hors ligne");
+        ui.add(body,status,0);
+        offlineChapters=ui.column();
+        ui.add(body,offlineChapters,0);
     }
     private void toggleSearch(){
         boolean opening=search.getVisibility()!=View.VISIBLE;
@@ -145,8 +178,10 @@ public final class LibraryActivity extends Activity {
             search.setVisibility(View.GONE);
             searchButton.requestFocus();
         }
-        searchButton.setText(opening?"Fermer la recherche":"Rechercher");
-        searchButton.setContentDescription(opening?"Fermer la recherche":"Rechercher dans la bibliothèque");
+        String label=opening?"Fermer la recherche":"Rechercher dans la bibliothèque";
+        searchButton.setContentDescription(label);
+        searchButton.setTooltipText(label);
+        paintShelfAction(searchButton,opening?"close":"search",opening);
     }
     private void showLibraryActions(){
         new LisbookDialog.Builder(this).setTitle("Gérer la bibliothèque").setItems(new String[]{
@@ -179,16 +214,15 @@ public final class LibraryActivity extends Activity {
         }
     }
     private void setGrid(boolean mode){
+        if(gridMode==mode)return;
         gridMode=mode;
         getSharedPreferences("library-ui",MODE_PRIVATE).edit().putBoolean("grid",mode).apply();
         paintViewMode();
         render();
     }
     private void paintViewMode(){
-        gridButton.setBackground(ui.ripple(gridMode?MobileUi.SOFT:MobileUi.ELEVATED,12,MobileUi.LINE));
-        listButton.setBackground(ui.ripple(gridMode?MobileUi.ELEVATED:MobileUi.SOFT,12,MobileUi.LINE));
-        gridButton.setSelected(gridMode);
-        listButton.setSelected(!gridMode);
+        paintShelfAction(gridButton,"grid",gridMode);
+        paintShelfAction(listButton,"list",!gridMode);
     }
     private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception e){status.setText("Service audio indisponible");}}
     private void pick(int code){
@@ -231,24 +265,48 @@ public final class LibraryActivity extends Activity {
         if(busy||destroyed)return;
         busy=true;
         if(refresh!=null)refresh.setEnabled(false);
+        if(retryIndex!=null)retryIndex.setEnabled(false);
         status.setText(scan?"Vérification des dossiers autorisés…":"Chargement de l’index…");
         worker.execute(()->{
-            List<LibraryStore.Root> roots=new ArrayList<>();List<LibraryStore.Item> result=new ArrayList<>();Map<String,Boolean> availability=new HashMap<>();int failed=0;
+            List<LibraryStore.Root> roots=Collections.emptyList();
+            List<LibraryStore.Item> result=Collections.emptyList();
+            Map<String,Boolean> availability=new HashMap<>();
+            int failed=0;
+            boolean loaded=false;
             try{
                 roots=store.roots();
-                for(LibraryStore.Root r:roots){boolean available=store.online(r);availability.put(r.uri,available);if(scan&&available)try{store.scan(r);}catch(Exception e){failed++;}}
+                for(LibraryStore.Root root:roots){
+                    boolean available=store.online(root);
+                    availability.put(root.uri,available);
+                    if(scan&&available){
+                        try{store.scan(root);}catch(Exception e){failed++;}
+                    }
+                }
                 if(!storageView)result=store.items();
-            }catch(Exception e){failed++;}
-            final List<LibraryStore.Root> rr=roots;final List<LibraryStore.Item> ii=result;final Map<String,Boolean> aa=availability;final int errors=failed;
+                loaded=true;
+            }catch(Exception e){android.util.Log.w("LisbookLibrary","Index refresh failed",e);}
+            final List<LibraryStore.Root> updatedRoots=roots;
+            final List<LibraryStore.Item> updatedItems=result;
+            final int errors=failed;
+            final boolean complete=loaded;
             runOnUiThread(()->{
                 if(destroyed)return;
-                items=ii;
-                online=aa;
                 busy=false;
-                status.setText(errors>0?errors+" erreurs de lecture · index conservé":"");
+                if(refresh!=null)refresh.setEnabled(true);
+                if(retryIndex!=null){
+                    retryIndex.setEnabled(true);
+                    retryIndex.setVisibility(!complete||errors>0?View.VISIBLE:View.GONE);
+                }
+                if(!complete){
+                    status.setText(indexLoaded?"Actualisation impossible · dernier index conservé.":"Index indisponible. Réessayez.");
+                    return;
+                }
+                items=updatedItems;
+                online=availability;
+                indexLoaded=true;
+                status.setText(errors==0?"":(errors==1?"1 erreur de lecture":errors+" erreurs de lecture")+" · index conservé");
                 if(storageView){
-                    refresh.setEnabled(true);
-                    showStorageRoots(rr);
+                    showStorageRoots(updatedRoots);
                 }else{
                     render(true);
                 }
@@ -300,9 +358,78 @@ public final class LibraryActivity extends Activity {
                 &&percent==next.percent&&(remove==null)==(next.remove==null);
         }
     }
-    private void showChapters(String id,String title,List<org.json.JSONObject> entries){
-        String[] labels=entries.stream().map(o->o.optString("number")+". "+o.optString("title")).toArray(String[]::new);
-        new LisbookDialog.Builder(this).setTitle(title).setItems(labels,(d,i)->{org.json.JSONObject o=entries.get(i);String number=o.optString("number"),name=o.optString("title");new LisbookDialog.Builder(this).setTitle(name).setItems(new String[]{"Écouter hors ligne","Supprimer ce chapitre"},(dialog,choice)->{if(choice==0){play(downloads.uri(id,number),title+" · "+name);startActivity(new Intent(this,PlayerActivity.class));}else new LisbookDialog.Builder(this).setTitle("Supprimer ce chapitre ?").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(dd,w)->worker.execute(()->{try{downloads.remove(id,number);runOnUiThread(()->{if(!destroyed)render();});}catch(Exception ex){runOnUiThread(()->{if(!destroyed)status.setText("Suppression impossible");});}})).show();}).setNegativeButton("Annuler",null).show();}).setNegativeButton("Fermer",null).show();
+    private void renderOfflineBook(){
+        List<JSONObject> chapters=new ArrayList<>();
+        for(JSONObject chapter:downloads.list()){
+            if(offlineBook.equals(chapter.optString("book")))chapters.add(chapter);
+        }
+        offlineChapters.removeAllViews();
+        if(chapters.isEmpty()){
+            ui.add(offlineChapters,ui.heading("Aucun chapitre téléchargé",19),8);
+            return;
+        }
+
+        JSONObject first=chapters.get(0);
+        String title=first.optString("bookTitle","Livre audio");
+        LinearLayout summary=ui.row();
+        summary.setBackground(editorial.gradient());
+        ui.pad(summary,12,12,12,12);
+        summary.addView(editorial.cover(title,"audio",offlineBook,first.optString("cover"),false),
+            new LinearLayout.LayoutParams(ui.dp(76),ui.dp(76)));
+        LinearLayout labels=ui.column();
+        ui.pad(labels,12,0,0,0);
+        labels.addView(ui.heading(title,22));
+        String author=first.optString("author");
+        if(!author.isEmpty())ui.add(labels,text(author,13),4);
+        ui.add(labels,text(chapters.size()+(chapters.size()==1?" chapitre téléchargé":" chapitres téléchargés"),12),6);
+        summary.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+        ui.add(offlineChapters,summary,8);
+
+        for(JSONObject chapter:chapters){
+            String number=chapter.optString("number");
+            String name=chapter.optString("title","Chapitre "+number);
+            LinearLayout row=ui.row();
+            row.setBackground(ui.shape(MobileUi.SURFACE,14,MobileUi.LINE));
+            LinearLayout listen=ui.row();
+            listen.setMinimumHeight(ui.dp(56));
+            listen.setBackground(ui.ripple(android.graphics.Color.TRANSPARENT,14,0));
+            ui.pad(listen,12,4,8,4);
+            listen.addView(ui.icon("play",MobileUi.ACCENT,22));
+            TextView label=ui.text(number+". "+name,15,MobileUi.INK,true);
+            ui.pad(label,12,0,0,0);
+            listen.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+            listen.setContentDescription("Écouter hors ligne : "+name);
+            listen.setFocusable(true);
+            listen.setOnClickListener(view->playOfflineChapter(chapter,title,name));
+            row.addView(listen,new LinearLayout.LayoutParams(0,-2,1));
+            ui.action(row,ui.iconAction("trash","Supprimer : "+name,false,()->removeOfflineChapter(number,name)),0);
+            ui.add(offlineChapters,row,8);
+        }
+    }
+    private void playOfflineChapter(JSONObject chapter,String bookTitle,String name){
+        String number=chapter.optString("number");
+        if(!downloads.saved(offlineBook,number)){
+            status.setText("Ce chapitre n’est plus téléchargé.");
+            renderOfflineBook();
+            return;
+        }
+        try{
+            startForegroundService(new Intent(this,AudioService.class).setAction(AudioService.OPEN)
+                .setData(downloads.uri(offlineBook,number)).putExtra("title",bookTitle+" · "+name)
+                .putExtra("book_id",offlineBook).putExtra("chapter_number",number)
+                .putExtra("cover_url",chapter.optString("cover")).putExtra("offline_only",true));
+            status.setText("");
+            startActivity(new Intent(this,PlayerActivity.class));
+        }catch(Exception e){status.setText("Lecture hors ligne indisponible.");}
+    }
+    private void removeOfflineChapter(String number,String name){
+        new LisbookDialog.Builder(this).setTitle("Supprimer ce chapitre ?").setMessage(name)
+            .setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->worker.execute(()->{
+                try{
+                    downloads.remove(offlineBook,number);
+                    runOnUiThread(()->{if(!destroyed){status.setText("");renderOfflineBook();}});
+                }catch(Exception e){runOnUiThread(()->{if(!destroyed)status.setText("Suppression impossible.");});}
+            })).show();
     }
     private boolean matches(ShelfEntry e,String query){
         e.collection=reading.collection(e.favoriteKey);
@@ -315,7 +442,7 @@ public final class LibraryActivity extends Activity {
         if(itemPanel==null||search==null||moreItems==null)return;String q=search.getText().toString().toLowerCase(Locale.ROOT).trim();List<ShelfEntry> entries=new ArrayList<>();List<org.json.JSONObject> audio=downloads.list();DocumentStore docs=new DocumentStore(this);List<org.json.JSONObject> documents=docs.list();offlineFingerprint=audio.toString()+documents.toString();
         Map<String,Integer> recent=new HashMap<>();int ix=0;for(org.json.JSONObject o:reading.recent()){Uri uri=Uri.parse(o.optString("uri"));recent.putIfAbsent(ReadingState.key(uri),ix++);}for(String key:reading.documents())recent.putIfAbsent("ebook:"+key,ix++);
         Map<String,List<org.json.JSONObject>> groups=new LinkedHashMap<>();for(org.json.JSONObject o:audio)groups.computeIfAbsent(o.optString("book"),k->new ArrayList<>()).add(o);
-        for(Map.Entry<String,List<org.json.JSONObject>> group:groups.entrySet()){String id=group.getKey();List<org.json.JSONObject> chapters=group.getValue();org.json.JSONObject first=chapters.get(0);ShelfEntry e=new ShelfEntry(first.optString("bookTitle"),first.optString("author"),"audio","book:"+id);e.bookId=id;e.cover=first.optString("cover");e.open=()->showChapters(id,e.title,chapters);e.rank=recent.getOrDefault(e.favoriteKey,9999);for(org.json.JSONObject o:reading.recent()){Uri uri=Uri.parse(o.optString("uri"));if(ReadingState.key(uri).equals(e.favoriteKey)){e.percent=editorial.percent(uri.toString());break;}}if(matches(e,q))entries.add(e);}
+        for(Map.Entry<String,List<org.json.JSONObject>> group:groups.entrySet()){String id=group.getKey();List<org.json.JSONObject> chapters=group.getValue();org.json.JSONObject first=chapters.get(0);ShelfEntry e=new ShelfEntry(first.optString("bookTitle"),first.optString("author"),"audio","book:"+id);e.bookId=id;e.cover=first.optString("cover");e.open=()->openOfflineBook(this,id);e.rank=recent.getOrDefault(e.favoriteKey,9999);for(org.json.JSONObject o:reading.recent()){Uri uri=Uri.parse(o.optString("uri"));if(ReadingState.key(uri).equals(e.favoriteKey)){e.percent=editorial.percent(uri.toString());break;}}if(matches(e,q))entries.add(e);}
         for(org.json.JSONObject o:documents){String key=o.optString("key");ShelfEntry e=new ShelfEntry(o.optString("title"),o.optString("author"),o.optString("kind"),"ebook:"+key);e.documentKey=key;e.documentItem=o.optString("item");e.rank=recent.getOrDefault(e.favoriteKey,9999);e.open=()->EbookActivity.open(this,key);e.remove=()->new LisbookDialog.Builder(this).setTitle("Supprimer le livre téléchargé ?").setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->worker.execute(()->{try{docs.remove(key);runOnUiThread(()->{if(!destroyed)render();});}catch(Exception ex){runOnUiThread(()->{if(!destroyed)status.setText("Suppression impossible");});}})).show();if(matches(e,q))entries.add(e);}
         if(!offlineOnly)for(LibraryStore.Item item:items){ShelfEntry e=new ShelfEntry(LinkedDocuments.title(item.name),"Fichier local",item.kind,item.uri);e.linkedUri=item.uri;e.available=item.available&&Boolean.TRUE.equals(online.get(item.root));e.open=()->open(item);e.rank=recent.getOrDefault("ebook:"+LinkedDocuments.key(item.uri),recent.getOrDefault(e.favoriteKey,9999));if(e.kind.equals("audio"))e.percent=editorial.percent(item.uri);if(matches(e,q))entries.add(e);}
         Comparator<ShelfEntry> byTitle=Comparator.comparing(e->e.title.toLowerCase(Locale.ROOT));entries.sort(recentSort?Comparator.comparingInt((ShelfEntry e)->e.rank).thenComparing(byTitle):byTitle);
@@ -493,7 +620,23 @@ public final class LibraryActivity extends Activity {
             }
         });
     }
-    @Override protected void onStart(){super.onStart();visible=true;IntentFilter f=new IntentFilter(AudioService.STATE);if(Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f,AudioService.STATE_PERMISSION,null);render(true);if(!offlineOnly||storageView)reload(true);AudioService.requestState(this);handler.postDelayed(periodic,30000);handler.postDelayed(offlineRefresh,3000);}
+    @Override protected void onStart(){
+        super.onStart();
+        visible=true;
+        IntentFilter filter=new IntentFilter(AudioService.STATE);
+        if(Build.VERSION.SDK_INT>=33)registerReceiver(updates,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(updates,filter,AudioService.STATE_PERMISSION,null);
+        AudioService.requestState(this);
+        if(offlineBook!=null){renderOfflineBook();return;}
+        render(true);
+        if(!offlineOnly||storageView)reload(true);
+        handler.postDelayed(periodic,30000);
+        handler.postDelayed(offlineRefresh,3000);
+    }
     @Override protected void onStop(){visible=false;handler.removeCallbacks(periodic);handler.removeCallbacks(offlineRefresh);unregisterReceiver(updates);super.onStop();}
     @Override protected void onDestroy(){destroyed=true;super.onDestroy();}
+    @Override public void onBackPressed(){
+        if(search!=null&&search.getVisibility()==View.VISIBLE)toggleSearch();
+        else super.onBackPressed();
+    }
 }

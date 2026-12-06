@@ -3,6 +3,9 @@ package org.lisbook.mobile;
 import android.content.Context;
 import android.graphics.*;
 import android.util.AtomicFile;
+import android.util.LruCache;
+import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import java.io.*;
 import java.net.*;
@@ -14,6 +17,11 @@ import javax.net.ssl.HttpsURLConnection;
 final class CoverArt {
     private static final int MAX_BYTES=2*1024*1024,MAX_DIMENSION=4096,MAX_PIXELS=16000000;
     private static final ThreadPoolExecutor IO=new ThreadPoolExecutor(2,2,30,TimeUnit.SECONDS,new ArrayBlockingQueue<>(48),new ThreadPoolExecutor.DiscardPolicy());
+    // Opening the audio player must not wait on a catalogue grid of queued thumbnails.
+    private static final ThreadPoolExecutor PLAYBACK_IO=new ThreadPoolExecutor(1,1,30,TimeUnit.SECONDS,new ArrayBlockingQueue<>(8),new ThreadPoolExecutor.DiscardOldestPolicy());
+    private static final LruCache<String,Bitmap> PLAYBACK_ART=new LruCache<String,Bitmap>(6*1024*1024){
+        @Override protected int sizeOf(String key,Bitmap bitmap){return bitmap.getAllocationByteCount();}
+    };
     static URI allowed(String raw)throws Exception{
         URI u=new URI(raw.trim());String h=u.getHost();
         if(h==null||u.getUserInfo()!=null||u.getPort()!=-1||u.getFragment()!=null)throw new IOException("Invalid artwork URL");
@@ -61,14 +69,73 @@ final class CoverArt {
     static void preserve(Context c,String id){
         if(!DownloadStore.valid(id))return;Bitmap b=read(cached(c,id));if(b!=null)try{write(saved(c,id),b);}catch(IOException ignored){}finally{b.recycle();}
     }
+    private static Bitmap load(Context c,String id,String url,boolean network){
+        File offline=saved(c,id);
+        Bitmap bitmap=read(offline);
+        if(bitmap!=null)return bitmap;
+        File cache=cached(c,id);
+        bitmap=read(cache);
+        if(bitmap==null&&network&&url!=null&&!url.isEmpty()){
+            try{
+                bitmap=fetch(url);
+                if(bitmap!=null){write(cache,bitmap);trim(cache.getParentFile());}
+            }catch(Exception ignored){}
+        }
+        if(bitmap!=null&&offline.getParentFile().isDirectory())try{write(offline,bitmap);}catch(Exception ignored){}
+        return bitmap;
+    }
+    private static void showFallback(ImageView image,boolean visible){
+        if(image.getParent() instanceof FrameLayout){
+            FrameLayout parent=(FrameLayout)image.getParent();
+            if(parent.getChildCount()>1&&parent.getChildAt(0)!=image){
+                parent.getChildAt(0).setVisibility(visible?View.VISIBLE:View.INVISIBLE);
+            }
+        }
+    }
+    private static void display(ImageView image,Bitmap bitmap){
+        if(bitmap==null)image.setImageDrawable(null);
+        else image.setImageBitmap(bitmap);
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        showFallback(image,bitmap==null);
+    }
     static void bind(Context context,ImageView image,String id,String url,boolean network){
         if(!DownloadStore.valid(id))return;Context c=context.getApplicationContext();final Object request=new Object();image.setTag(request);
         java.lang.ref.WeakReference<ImageView> target=new java.lang.ref.WeakReference<>(image);
-        IO.execute(()->{Bitmap b=read(saved(c,id));if(b==null)b=read(cached(c,id));
-            if(b==null&&network&&!url.isEmpty())try{b=fetch(url);if(b!=null){File f=cached(c,id);write(f,b);trim(f.getParentFile());}}catch(Exception ignored){}
-            if(b==null)return;
-            if(new File(new DownloadStore(c).root(),id).isDirectory())try{write(saved(c,id),b);}catch(Exception ignored){}
-            ImageView view=target.get();if(view==null){b.recycle();return;}final Bitmap result=b;view.post(()->{ImageView v=target.get();if(v!=null&&v.getTag()==request){v.setImageBitmap(result);v.setScaleType(ImageView.ScaleType.FIT_CENTER);if(v.getParent() instanceof android.widget.FrameLayout){android.widget.FrameLayout parent=(android.widget.FrameLayout)v.getParent();if(parent.getChildCount()>1&&parent.getChildAt(0)!=v)parent.getChildAt(0).setVisibility(android.view.View.INVISIBLE);}}else result.recycle();});
+        IO.execute(()->{
+            Bitmap bitmap=load(c,id,url,network);
+            if(bitmap==null)return;
+            ImageView view=target.get();
+            if(view==null){bitmap.recycle();return;}
+            view.post(()->{
+                ImageView current=target.get();
+                if(current!=null&&current.getTag()==request)display(current,bitmap);
+                else bitmap.recycle();
+            });
+        });
+    }
+    // Playback views share the actual bitmap across activities. An invalid id clears
+    // the artwork and invalidates a late response from the previous book.
+    static void bindPlayback(Context context,ImageView image,String id,String url,boolean network){
+        Object request=new Object();
+        image.setTag(request);
+        boolean book=DownloadStore.valid(id);
+        Bitmap available=book?PLAYBACK_ART.get(id):null;
+        display(image,available);
+        if(available!=null||!book)return;
+        Context c=context.getApplicationContext();
+        java.lang.ref.WeakReference<ImageView> target=new java.lang.ref.WeakReference<>(image);
+        PLAYBACK_IO.execute(()->{
+            if(target.get()==null)return;
+            Bitmap cached=PLAYBACK_ART.get(id);
+            Bitmap artwork=cached!=null?cached:load(c,id,url,network);
+            if(artwork==null)return;
+            if(cached==null)PLAYBACK_ART.put(id,artwork);
+            ImageView view=target.get();
+            if(view==null)return;
+            view.post(()->{
+                ImageView current=target.get();
+                if(current!=null&&current.getTag()==request)display(current,artwork);
+            });
         });
     }
 }

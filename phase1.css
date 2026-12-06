@@ -542,3 +542,124 @@ html body.reading-mode #reader-text[data-flow=pages]:not(.illustration-only) .ep
     grid-template-areas:"type-label" "type" "search-label" "search";
   }
 }
+
+/* Android document reader chrome shares the same controls as the web reader. */
+.reader-pdf-settings-icon{display:none}
+.android-shell .reading-mode[data-reader-format=pdf] .reader-pdf-settings-icon{display:inline-flex}
+.android-shell .reading-mode[data-reader-format=pdf] .reader-type-icon{display:none}
+.android-shell .reading-mode .reader-topbar{
+  gap:6px;
+  padding:8px 12px;
+  background:var(--canvas);
+}
+.android-shell .reading-mode .reader-topbar .reader-current{
+  padding-inline:4px;
+  gap:3px;
+}
+.android-shell .reading-mode .reader-current strong{font-size:1rem;line-height:1.25}
+.android-shell .reading-mode .reader-current span{font-size:.75rem;line-height:1.25}
+.android-shell .reading-mode .reader-topbar button:not(#reader-exit){
+  min-width:44px;
+  min-height:44px;
+  border-radius:12px;
+  background:var(--surface);
+  color:var(--text);
+}
+.android-shell .reading-mode .reader-topbar button[aria-expanded=true],
+.android-shell .reading-mode .reader-topbar button[aria-pressed=true]{
+  border-color:var(--accent);
+  background:var(--accent-soft);
+  color:var(--accent);
+}
+.android-shell .reading-mode .active-toolbar{
+  justify-content:center;
+  gap:6px;
+  padding:6px 12px;
+  border-bottom:0;
+}
+.android-shell .reading-mode .active-toolbar button{
+  flex:0 1 auto;
+  min-width:44px;
+  min-height:44px;
+  padding:6px 10px;
+  border-radius:100px;
+  background:var(--surface);
+}
+.android-shell .reading-mode .active-toolbar button span{display:inline;font-size:.8125rem}
+.android-shell .reading-mode .active-toolbar button svg{width:18px;height:18px;flex:none}
+.android-shell .reading-mode .active-toolbar button[aria-pressed=true],
+.android-shell .reading-mode .active-toolbar button[aria-expanded=true]{
+  border-color:var(--accent);
+  background:var(--accent-soft);
+  color:var(--accent);
+}
+.android-shell .reading-mode #reader-active-status{margin:0 12px 8px}
+.android-shell .reading-mode #reader-active-status:empty{display:none}
+.android-shell .reading-mode #reader-stage{scroll-margin-top:calc(var(--reader-top-height,112px) + 8px)}
+.android-shell .reading-mode .reader-main{padding-bottom:calc(var(--reader-footer-height,108px) + 16px)}
+.android-shell .reading-mode .reader-bottom{
+  gap:5px 10px;
+  padding:6px 12px!important;
+  background:var(--canvas);
+}
+.android-shell .reading-mode .reader-footer-location{display:none}
+.android-shell .reading-mode .reader-bottom .reader-navigation{
+  flex:1 1 100%;
+  flex-wrap:nowrap;
+  gap:4px;
+  justify-content:space-between;
+  padding:0;
+  border:0;
+}
+.android-shell .reading-mode .reader-bottom .reader-navigation button,
+.android-shell .reading-mode .reader-bottom #reader-horizontal button{
+  min-width:44px;
+  min-height:44px;
+  border-radius:10px;
+  background:var(--surface);
+}
+.android-shell .reading-mode .reader-bottom .reader-jump-label{display:none}
+.android-shell .reading-mode #reader-page{
+  min-width:0;
+  color:var(--text);
+  font-size:.8125rem;
+  line-height:1.2;
+  font-weight:650;
+  font-variant-numeric:tabular-nums;
+}
+.android-shell .reading-mode #reader-jump{
+  width:54px;
+  min-width:44px;
+  min-height:44px;
+  margin:0;
+  padding:5px;
+  border-radius:10px;
+  text-align:center;
+}
+.android-shell .reading-mode .reader-bottom #reader-horizontal{
+  flex:1 1 100%;
+  justify-content:space-between;
+}
+.android-shell .reading-mode #reader-horizontal-status{color:var(--text);font-size:.8125rem;font-weight:650;text-align:center}
+.android-shell .reading-mode.reader-focus #reader-horizontal{display:none!important}
+.android-shell .reading-mode.reader-focus #reader-focus-navigation{bottom:calc(var(--reader-footer-height,44px) + 8px)}
+@media(max-width:600px){
+  .android-shell .reading-mode .reader-topbar button:not(#reader-exit){flex:1 1 44px}
+  .android-shell .reading-mode.reader-focus .reader-topbar .reader-current{flex:1 1 0}
+  .android-shell .reading-mode.reader-focus .reader-topbar #reader-focus{flex:0 0 44px}
+}
+@media (max-width:759px), (orientation:portrait){
+  .android-shell .reading-mode #reader-settings,
+  .android-shell .reading-mode #reader-panel #reader-notebook,
+  .android-shell .reading-mode #reader-sidebar{
+    top:calc(var(--reader-top-height,112px) + 8px);
+    max-height:calc(100dvh - var(--reader-top-height,112px) - var(--reader-footer-height,108px) - 24px);
+  }
+}
+.android-shell .reading-mode[data-reader-format=pdf] #reader-stage{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-content:safe center;
+  min-height:var(--reader-pdf-viewport,0px);
+}
+.android-shell .reading-mode #reader-text.duplicate-chapter-title #chapter-title{display:none}

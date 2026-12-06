@@ -8,6 +8,7 @@ import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.webkit.*;
 import android.view.View;
@@ -57,14 +58,22 @@ public final class MainActivity extends Activity {
         readerOpenedFromSource=true;
     }
     private boolean readerPage(){
+        return web.getVisibility()==View.VISIBLE&&localReaderPage();
+    }
+    private boolean localReaderPage(){
         String url=web.getUrl();
-        if(web.getVisibility()!=View.VISIBLE||url==null)return false;
+        if(url==null)return false;
         Uri current=Uri.parse(url);
         return local(current)&&"/reader.html".equals(current.getPath());
     }
     private void returnFromSourceDocument(){
         if(readerOpenedFromSource){
             finish();
+            return;
+        }
+        Uri current=Uri.parse(web.getUrl());
+        if("home".equals(current.getQueryParameter("from"))&&ReadingState.webDocumentKey(current.getQueryParameter("saved"))){
+            route("Home");
             return;
         }
         WebBackForwardList history=web.copyBackForwardList();
@@ -81,15 +90,14 @@ public final class MainActivity extends Activity {
         contextPanel=null;featuredPanel=null;if(ui.rail())return createLandscapeHome(page,scroll,body,e);
         pinHomeHeader(scroll);
         featuredPanel=ui.column();
-        featuredPanel.setBackground(e.gradient());
         ui.pad(featuredPanel,16,16,16,14);
+        recentPanel=ui.column();ui.add(body,recentPanel,0);
         ui.add(body,featuredPanel,12);
-        recentPanel=ui.column();ui.add(body,recentPanel,20);
         LinearLayout shortcuts=ui.row();ui.weight(shortcuts,e.shortcut("folder","Dossiers",()->startActivity(new Intent(this,LibraryActivity.class).putExtra("storage",true))),0);ui.weight(shortcuts,e.shortcut("download","Hors ligne",()->startActivity(new Intent(this,DownloadsActivity.class))),8);ui.weight(shortcuts,e.shortcut("heart","Favoris",()->startActivity(new Intent(this,LibraryActivity.class).putExtra("favorites",true))),8);ui.weight(shortcuts,e.shortcut("book","Documents",()->route("Read")),8);ui.add(body,shortcuts,14);
-        ui.add(body,ui.heading("Découvrir des livres",22),22);
+        ui.add(body,catalogueHeader(22),18);
         shelfPanel=ui.column();ui.add(body,shelfPanel,4);
-        ui.add(body,ui.button("Explorer les ebooks · PDF / EPUB",false,()->startActivity(new Intent(this,EbookActivity.class))),18);
-        ui.add(body,ui.button("Bibliothèque web",false,()->showWeb("library.html")),8);
+        ui.add(body,homeLink("book","Explorer les PDF et EPUB",()->startActivity(new Intent(this,EbookActivity.class))),14);
+        ui.add(body,homeLink("library","Bibliothèque web",()->showWeb("library.html")),6);
         renderRecent();renderShelf();return page;
     }
     /** Desktop-inspired home: useful information, no promotional hero on tablets. */
@@ -100,24 +108,39 @@ public final class MainActivity extends Activity {
             contextPanel=ui.column();contextPanel.setBackground(ui.shape(MobileUi.SURFACE,14,MobileUi.LINE));ui.pad(contextPanel,12,12,12,12);
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(ui.dp(ui.contentWidth()>=900?270:220),-2);cp.leftMargin=ui.dp(12);panes.addView(contextPanel,cp);
         }
-        ui.add(main,ui.heading("Reprendre",18),0);recentPanel=ui.column();ui.add(main,recentPanel,8);
-        LinearLayout catalogueHeading=ui.row();
-        catalogueHeading.addView(ui.heading("Découvrir des livres",20),new LinearLayout.LayoutParams(0,-2,1));
-        catalogueHeading.addView(ui.button("Voir le catalogue",false,()->route("Discover")),new LinearLayout.LayoutParams(-2,-2));
-        ui.add(main,catalogueHeading,14);
+        recentPanel=ui.column();ui.add(main,recentPanel,0);
+        ui.add(main,catalogueHeader(20),14);
         shelfPanel=ui.column();main.addView(shelfPanel);
-        LinearLayout shortcuts=ui.row();ui.weight(shortcuts,e.shortcut("folder","Dossiers",()->startActivity(new Intent(this,LibraryActivity.class).putExtra("storage",true))),0);ui.weight(shortcuts,e.shortcut("download","Hors ligne",()->startActivity(new Intent(this,DownloadsActivity.class))),8);ui.weight(shortcuts,e.shortcut("heart","Favoris",()->startActivity(new Intent(this,LibraryActivity.class).putExtra("favorites",true))),8);ui.add(main,shortcuts,12);ui.add(main,ui.button("Explorer les PDF et EPUB",false,()->startActivity(new Intent(this,EbookActivity.class))),8);
+        LinearLayout shortcuts=ui.row();ui.weight(shortcuts,e.shortcut("folder","Dossiers",()->startActivity(new Intent(this,LibraryActivity.class).putExtra("storage",true))),0);ui.weight(shortcuts,e.shortcut("download","Hors ligne",()->startActivity(new Intent(this,DownloadsActivity.class))),8);ui.weight(shortcuts,e.shortcut("heart","Favoris",()->startActivity(new Intent(this,LibraryActivity.class).putExtra("favorites",true))),8);ui.add(main,shortcuts,12);ui.add(main,homeLink("book","Explorer les PDF et EPUB",()->startActivity(new Intent(this,EbookActivity.class))),8);
         ui.add(body,panes,16);renderRecent();renderShelf();return page;
     }
     private void pinHomeHeader(ScrollView scroll){
         LinearLayout header=ui.screenHeader("Accueil");
-        Button openAudio=ui.button("Ouvrir un audio",false,()->startActivity(new Intent(this,LibraryActivity.class)
-            .putExtra("tab","Listen").putExtra("pick_audio",true)));
-        openAudio.setMaxWidth(ui.dp(Math.min(220,Math.max(96,(ui.contentWidth()-32)*45/100))));
-        LinearLayout.LayoutParams action=new LinearLayout.LayoutParams(-2,-2);
-        action.leftMargin=ui.dp(8);
-        header.addView(openAudio,action);
+        ui.action(header,ui.iconAction("audio","Ouvrir un audio",false,()->startActivity(new Intent(this,LibraryActivity.class)
+            .putExtra("tab","Listen").putExtra("pick_audio",true))),8);
         ui.pinHeader(scroll,header);
+    }
+    private LinearLayout catalogueHeader(int titleSize){
+        LinearLayout header=ui.row();
+        TextView title=ui.heading("Découvrir des livres",titleSize);
+        if(Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
+        header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        ui.action(header,ui.iconAction("chevron","Explorer le catalogue",false,()->route("Discover")),8);
+        return header;
+    }
+    private View homeLink(String icon,String label,Runnable action){
+        LinearLayout row=ui.row();
+        ui.pad(row,12,8,12,8);
+        row.setMinimumHeight(ui.dp(48));
+        row.setBackground(ui.ripple(MobileUi.SURFACE,12,MobileUi.LINE));
+        row.addView(ui.icon(icon,MobileUi.ACCENT,20));
+        TextView title=ui.text(label,14,MobileUi.INK,true);
+        ui.pad(title,10,0,8,0);
+        row.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        row.addView(ui.icon("chevron",MobileUi.MUTED,18));
+        row.setFocusable(true);
+        row.setOnClickListener(v->action.run());
+        return row;
     }
     private void selectContext(org.json.JSONObject book){
         contextBook=book;renderContext();
@@ -136,22 +159,25 @@ public final class MainActivity extends Activity {
         DownloadStore store=new DownloadStore(this);int shown=0;for(org.json.JSONObject item:store.list()){
             if(!id.equals(item.optString("book"))||!DownloadStore.valid(item.optString("number")))continue;
             String number=item.optString("number");if(!store.saved(id,number))continue;String chapter=item.optString("title");
-            LinearLayout line=ui.row();line.setMinimumHeight(ui.dp(48));line.addView(ui.icon("play",MobileUi.ACCENT,18));TextView text=ui.text(number+" · "+chapter,12,MobileUi.INK,false);text.setMaxLines(2);text.setEllipsize(android.text.TextUtils.TruncateAt.END);ui.pad(text,8,0,0,0);line.addView(text,new LinearLayout.LayoutParams(0,-2,1));line.setFocusable(true);line.setContentDescription("Écouter "+chapter);line.setBackground(ui.ripple(MobileUi.ELEVATED,8,0));line.setOnClickListener(v->{try{startForegroundService(new Intent(this,AudioService.class).setAction(AudioService.OPEN).setData(store.uri(id,number)).putExtra("title",title+" · "+chapter).putExtra("book_id",id).putExtra("cover_url",cover));}catch(Exception ex){Toast.makeText(this,"Audio indisponible",Toast.LENGTH_SHORT).show();}});ui.add(contextPanel,line,6);if(++shown>=5)break;
+            LinearLayout line=ui.row();line.setMinimumHeight(ui.dp(48));line.addView(ui.icon("play",MobileUi.ACCENT,18));TextView text=ui.text(number+" · "+chapter,12,MobileUi.INK,false);text.setMaxLines(2);text.setEllipsize(android.text.TextUtils.TruncateAt.END);ui.pad(text,8,0,0,0);line.addView(text,new LinearLayout.LayoutParams(0,-2,1));line.setFocusable(true);line.setContentDescription("Écouter "+chapter);line.setBackground(ui.ripple(MobileUi.ELEVATED,8,0));line.setOnClickListener(v->{try{startForegroundService(new Intent(this,AudioService.class).setAction(AudioService.OPEN).setData(store.uri(id,number)).putExtra("title",title+" · "+chapter).putExtra("book_id",id).putExtra("cover_url",cover).putExtra("offline_only",true));}catch(Exception ex){Toast.makeText(this,"Audio indisponible",Toast.LENGTH_SHORT).show();}});ui.add(contextPanel,line,6);if(++shown>=5)break;
         }
         if(shown==0)ui.add(contextPanel,ui.text("Aucun chapitre enregistré sur cet appareil.",12,MobileUi.MUTED,false),8);
     }
     private void renderFeature(EditorialUi e,org.json.JSONObject featured){
         if(featuredPanel==null)return;
         featuredPanel.removeAllViews();
+        featuredPanel.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x258fd14f),e.gradient(),ui.shape(android.graphics.Color.WHITE,18,0)));
+        featuredPanel.setFocusable(true);
         LinearLayout feature=ui.row();
         LinearLayout copy=ui.column();
         feature.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
         if(featured==null){
-            copy.addView(ui.heading("Lire, écouter",25));
-            ui.add(copy,ui.text("Trouvez des livres audio et des ebooks dans le catalogue.",13,MobileUi.MUTED,false),8);
+            copy.addView(ui.heading("Explorer le catalogue",21));
             LinearLayout.LayoutParams icon=new LinearLayout.LayoutParams(ui.dp(56),ui.dp(56));
             icon.leftMargin=ui.dp(12);
-            feature.addView(ui.tileIcon("book",MobileUi.ACCENT,56),icon);
+            feature.addView(ui.tileIcon("discover",MobileUi.ACCENT,56),icon);
+            featuredPanel.setOnClickListener(v->route("Discover"));
         }else{
             String title=featured.optString("title");
             copy.addView(ui.text("À la une · Livre audio",12,MobileUi.ACCENT,true));
@@ -165,9 +191,12 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams art=new LinearLayout.LayoutParams(ui.dp(size),ui.dp(size));
             art.leftMargin=ui.dp(12);
             feature.addView(cover,art);
+            featuredPanel.setOnClickListener(v->startActivity(new Intent(this,DiscoverActivity.class).putExtra("book_id",featured.optString("id"))));
         }
+        LinearLayout.LayoutParams indicator=new LinearLayout.LayoutParams(ui.dp(19),ui.dp(19));
+        indicator.leftMargin=ui.dp(10);
+        feature.addView(ui.icon("chevron",MobileUi.ACCENT,19),indicator);
         featuredPanel.addView(feature);
-        ui.add(featuredPanel,ui.button("Explorer le catalogue",true,()->route("Discover")),14);
     }
     private void renderShelf(){
         if(shelfPanel==null)return;
@@ -270,11 +299,19 @@ public final class MainActivity extends Activity {
             hasAudio=true;
             break;
         }
-        if(!hasAudio)ui.add(listening,ui.text("Aucune écoute récente.",13,MobileUi.MUTED,false),8);
-
         LinearLayout reading=resumePanel("Continuer la lecture");
         boolean hasDoc=false;
+        org.json.JSONObject webDocument=history.webDocument();
+        if(webDocument!=null){
+            String key=webDocument.optString("key"),title=webDocument.optString("name");
+            String kind=title.toLowerCase(Locale.ROOT).endsWith(".pdf")?"pdf":"epub";
+            FrameLayout cover=e.cover(title,kind,"","",false);
+            addResumeItem(reading,e,cover,title,kind.toUpperCase(Locale.ROOT)+" · Hors ligne",-1,
+                "book",()->showWeb("reader.html?saved="+Uri.encode(key)+"&from=home"));
+            hasDoc=true;
+        }
         for(String key:history.documents()){
+            if(hasDoc)break;
             org.json.JSONObject item=docs.get(key);
             if(item==null){
                 LibraryStore.Item linked=LinkedDocuments.find(this,key);
@@ -293,16 +330,20 @@ public final class MainActivity extends Activity {
             hasDoc=true;
             break;
         }
-        if(!hasDoc)ui.add(reading,ui.button("Ouvrir un fichier",false,()->route("Read")),10);
-        if(ui.contentWidth()-(contextPanel==null?0:ui.contentWidth()>=900?282:232)>=700){
+        if(!hasDoc){
+            View open=homeLink("folder","Ouvrir un fichier",()->route("Read"));
+            if(hasAudio)ui.add(reading,open,10);
+            else {ui.add(recentPanel,open,0);return;}
+        }
+        if(hasAudio&&ui.contentWidth()-(contextPanel==null?0:ui.contentWidth()>=900?282:232)>=700){
             LinearLayout row=ui.row();
             row.setGravity(Gravity.TOP);
             ui.weight(row,listening,0);
             ui.weight(row,reading,12);
             recentPanel.addView(row);
         }else{
-            recentPanel.addView(listening);
-            ui.add(recentPanel,reading,8);
+            if(hasAudio)recentPanel.addView(listening);
+            ui.add(recentPanel,reading,hasAudio?8:0);
         }
     }
     static void openLinked(Context c,LibraryStore.Item item){c.startActivity(new Intent(c,MainActivity.class).putExtra("linked_key",LinkedDocuments.key(item.uri)));}
@@ -345,7 +386,14 @@ public final class MainActivity extends Activity {
                 if(!local(req.getUrl()))return true;
                 String path=req.getUrl().getPath();
                 if(path!=null&&path.startsWith("/reader-shell/")){
-                    if(req.isForMainFrame()&&readerPage()){
+                    if(req.isForMainFrame()&&localReaderPage()
+                        &&("/reader-shell/recent".equals(path)||"/reader-shell/forget".equals(path))){
+                        ReadingState history=new ReadingState(MainActivity.this);
+                        String key=req.getUrl().getQueryParameter("key");
+                        if("/reader-shell/recent".equals(path))history.openedWebDocument(key,req.getUrl().getQueryParameter("name"));
+                        else history.forgetWebDocument(key);
+                        if("Home".equals(selected))renderRecent();
+                    }else if(req.isForMainFrame()&&readerPage()){
                         if("/reader-shell/focus/on".equals(path))setReaderImmersive(true);
                         else if("/reader-shell/focus/off".equals(path))setReaderImmersive(false);
                         else if("/reader-shell/back".equals(path))returnFromSourceDocument();

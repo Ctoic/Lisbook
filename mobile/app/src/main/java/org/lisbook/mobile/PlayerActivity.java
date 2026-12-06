@@ -1,53 +1,583 @@
 package org.lisbook.mobile;
-import android.app.*;
-import android.content.*;
+
+import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.res.ColorStateList;
 import android.net.Uri;
-import android.os.*;
-import android.view.*;
-import android.widget.*;
-import java.util.*;
+import android.os.Build;
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public final class PlayerActivity extends Activity {
-    private MobileUi ui;private TextView title,status,times,chapter;private ImageView play;private TextView speed,timer;private LinearLayout favorite,download;private String favoriteKey="",activeBook="";private SeekBar seek;private ImageView art;private String lastArt="";private FrameLayout chapterPrev,chapterNext;private final List<org.json.JSONObject> queue=new ArrayList<>();private int currentChapter=-1;private LinearLayout chapterList;private String lastQueue="";private boolean dragging=false;private int duration;private boolean ready=false;private String source="",activeNumber="";
-    private final BroadcastReceiver receiver=new BroadcastReceiver(){public void onReceive(Context c,Intent i){update(i);}};
+    private MobileUi ui;
+    private ReadingState reading;
+    private LinearLayout playerPage, chaptersPage, favorite, download, speedTile, timerTile;
+    private TextView title, status, chapter, elapsed, remaining, speed, timer, chapterSummary;
+    private FrameLayout chapterPrev, chapterNext;
+    private View rewind, forward, stop;
+    private Button chaptersButton;
+    private ImageView art, play;
+    private SeekBar seek;
+    private ListView chapterList;
+    private ChapterAdapter chapterAdapter;
+    private final List<JSONObject> queue=new ArrayList<>();
+    private String titleText="",activeBook="",favoriteKey="",lastArt=null,lastQueue=null;
+    private int currentChapter=-1,duration;
+    private boolean dragging,ready,chaptersVisible,restoreChapters,localQueue,offlineOnly;
+
+    private final BroadcastReceiver receiver=new BroadcastReceiver(){
+        @Override public void onReceive(Context context,Intent intent){update(intent);}
+    };
+
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);
+        ui=new MobileUi(this);
+        reading=new ReadingState(this);
+        restoreChapters=state!=null&&state.getBoolean("chaptersVisible");
+        LinearLayout root=ui.column();
+        root.setBackgroundColor(MobileUi.BG);
+        ui.mountShell(this,root);
+        ui.systemInsets(root);
+
+        FrameLayout pages=new FrameLayout(this);
+        root.addView(pages,new LinearLayout.LayoutParams(-1,0,1));
+        playerPage=createPlayer();
+        chaptersPage=createChapters();
+        pages.addView(playerPage,new FrameLayout.LayoutParams(-1,-1));
+        pages.addView(chaptersPage,new FrameLayout.LayoutParams(-1,-1));
+        chaptersPage.setVisibility(View.GONE);
+    }
+
+    private LinearLayout createPlayer(){
+        LinearLayout page=ui.column();
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout header=ui.screenHeader("Lecture audio");
+        View back=ui.backAction("Retour à l’écran précédent",this::finish);
+        LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(-2,-2);
+        backParams.rightMargin=ui.dp(12);
+        header.addView(back,0,backParams);
+        stop=ui.iconAction("stop","Arrêter la lecture audio",false,()->send(AudioService.STOP));
+        setControlEnabled(stop,false);
+        ui.action(header,stop,0);
+        ui.pinHeader(scroll,header);
+
+        LinearLayout body=ui.column();
+        ui.pad(body,14,12,14,20);
+        ui.content(scroll,body);
+        boolean landscape=ui.rail();
+        LinearLayout stage=landscape?ui.row():ui.column();
+        stage.setGravity(Gravity.TOP);
+        LinearLayout artwork=createArtwork(landscape);
+        LinearLayout controls=createControls();
+        if(landscape){
+            stage.addView(artwork,new LinearLayout.LayoutParams(0,-2,2));
+            LinearLayout.LayoutParams beside=new LinearLayout.LayoutParams(0,-2,3);
+            beside.leftMargin=ui.dp(16);
+            stage.addView(controls,beside);
+        }else{
+            ui.add(stage,artwork,0);
+            ui.add(stage,controls,16);
+        }
+        body.addView(stage,new LinearLayout.LayoutParams(-1,-2));
+        return page;
+    }
+
+    private LinearLayout createArtwork(boolean landscape){
+        LinearLayout surface=ui.column();
+        surface.setGravity(Gravity.CENTER_HORIZONTAL);
+        surface.setBackground(new EditorialUi(this,ui).gradient());
+        ui.pad(surface,12,12,12,12);
+        FrameLayout frame=new FrameLayout(this);
+        frame.setBackground(ui.shape(MobileUi.SOFT,14,MobileUi.LINE));
+        frame.setClipToOutline(true);
+        frame.setElevation(ui.dp(5));
+        frame.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        FrameLayout fallback=new FrameLayout(this);
+        fallback.setBackground(new EditorialUi(this,ui).gradient());
+        FrameLayout.LayoutParams symbol=new FrameLayout.LayoutParams(ui.dp(62),ui.dp(62),Gravity.CENTER);
+        fallback.addView(ui.icon("audio",MobileUi.ACCENT,62),symbol);
+        frame.addView(fallback,new FrameLayout.LayoutParams(-1,-1));
+        art=new ImageView(this);
+        art.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        frame.addView(art,new FrameLayout.LayoutParams(-1,-1));
+        int height=getResources().getConfiguration().screenHeightDp;
+        int width=ui.contentWidth()-(landscape?76:52);
+        if(landscape)width=width*2/5;
+        int size=ui.dp(Math.max(72,Math.min(300,Math.min(width,landscape?height-124:height*2/5))));
+        surface.addView(frame,new LinearLayout.LayoutParams(size,size));
+        return surface;
+    }
+
+    private LinearLayout createControls(){
+        LinearLayout panel=ui.column();
+        title=ui.heading("Aucun audio en cours",26);
+        title.setMaxLines(3);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        ui.add(panel,title,0);
+        chapter=ui.text("",15,MobileUi.MUTED,false);
+        chapter.setMaxLines(2);
+        chapter.setEllipsize(TextUtils.TruncateAt.END);
+        chapter.setVisibility(View.GONE);
+        ui.add(panel,chapter,5);
+        status=ui.text("Choisissez un audio dans la bibliothèque.",13,MobileUi.MUTED,false);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        ui.add(panel,status,7);
+
+        seek=new SeekBar(this);
+        seek.setMax(1000);
+        seek.setMinimumHeight(ui.dp(48));
+        seek.setProgressTintList(ColorStateList.valueOf(MobileUi.ACCENT));
+        seek.setThumbTintList(ColorStateList.valueOf(MobileUi.ACCENT));
+        seek.setProgressBackgroundTintList(ColorStateList.valueOf(MobileUi.LINE));
+        seek.setContentDescription("Position de lecture");
+        seek.setEnabled(false);
+        ui.add(panel,seek,7);
+        LinearLayout clock=ui.row();
+        elapsed=ui.text("",12,MobileUi.MUTED,false);
+        remaining=ui.text("",12,MobileUi.MUTED,false);
+        remaining.setGravity(Gravity.END);
+        ui.weight(clock,elapsed,0);
+        ui.weight(clock,remaining,8);
+        ui.pad(clock,4,0,4,0);
+        ui.add(panel,clock,0);
+        updateTime(0);
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            @Override public void onStartTrackingTouch(SeekBar bar){dragging=true;}
+            @Override public void onProgressChanged(SeekBar bar,int progress,boolean user){
+                if(!user||!ready)return;
+                int position=sliderPosition(progress);
+                updateTime(position);
+                if(!dragging)seekTo(position);
+            }
+            @Override public void onStopTrackingTouch(SeekBar bar){
+                dragging=false;
+                if(ready)seekTo(sliderPosition(bar.getProgress()));
+            }
+        });
+
+        addTransport(panel);
+        addTools(panel);
+        chaptersButton=ui.button("Chapitres",false,()->showChapters(true));
+        android.graphics.drawable.Drawable list=getDrawable(R.drawable.lucide_list_tree).mutate();
+        list.setTint(MobileUi.INK);
+        list.setBounds(0,0,ui.dp(20),ui.dp(20));
+        chaptersButton.setCompoundDrawablesRelative(list,null,null,null);
+        chaptersButton.setCompoundDrawablePadding(ui.dp(8));
+        chaptersButton.setContentDescription("Afficher les chapitres");
+        chaptersButton.setVisibility(View.GONE);
+        LinearLayout.LayoutParams chaptersParams=new LinearLayout.LayoutParams(-2,-2);
+        chaptersParams.gravity=Gravity.CENTER_HORIZONTAL;
+        chaptersParams.topMargin=ui.dp(12);
+        panel.addView(chaptersButton,chaptersParams);
+        return panel;
+    }
+
+    private void addTransport(LinearLayout panel){
+        LinearLayout row=ui.row();
+        row.setGravity(Gravity.CENTER);
+        chapterPrev=ui.iconAction("previous","Chapitre précédent",false,()->openChapter(currentChapter-1));
+        chapterNext=ui.iconAction("next","Chapitre suivant",false,()->openChapter(currentChapter+1));
+        setControlEnabled(chapterPrev,false);
+        setControlEnabled(chapterNext,false);
+        rewind=skipAction("rewind","15","Reculer de 15 secondes",AudioService.BACK);
+        forward=skipAction("forward","30","Avancer de 30 secondes",AudioService.FORWARD);
+        play=new ImageView(this);
+        play.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        ui.pad(play,17,17,17,17);
+        MobileUi.playbackIcon(play,false,MobileUi.DARK);
+        play.setBackground(ui.ripple(MobileUi.ACCENT,34,0));
+        play.setContentDescription("Lire");
+        play.setFocusable(true);
+        play.setOnClickListener(v->{if(ready)send(AudioService.TOGGLE);});
+        setControlEnabled(play,false);
+        boolean compact=ui.contentWidth()<312;
+        if(!compact)row.addView(chapterPrev);
+        row.addView(rewind,new LinearLayout.LayoutParams(ui.dp(48),ui.dp(52)));
+        LinearLayout.LayoutParams center=new LinearLayout.LayoutParams(ui.dp(64),ui.dp(64));
+        center.leftMargin=ui.dp(8);
+        center.rightMargin=ui.dp(8);
+        row.addView(play,center);
+        row.addView(forward,new LinearLayout.LayoutParams(ui.dp(48),ui.dp(52)));
+        if(!compact)row.addView(chapterNext);
+        ui.add(panel,row,12);
+        if(compact){
+            LinearLayout chapterControls=ui.row();
+            chapterControls.setGravity(Gravity.CENTER);
+            chapterControls.addView(chapterPrev);
+            ui.action(chapterControls,chapterNext,12);
+            ui.add(panel,chapterControls,6);
+        }
+    }
+
+    private View skipAction(String icon,String seconds,String description,String action){
+        FrameLayout button=new FrameLayout(this);
+        button.setBackground(ui.ripple(MobileUi.ELEVATED,12,MobileUi.LINE));
+        FrameLayout.LayoutParams center=new FrameLayout.LayoutParams(ui.dp(28),ui.dp(28),Gravity.CENTER);
+        button.addView(ui.icon(icon,MobileUi.INK,28),center);
+        TextView value=ui.text(seconds,9,MobileUi.INK,true);
+        value.setGravity(Gravity.CENTER);
+        value.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        FrameLayout.LayoutParams valueParams=new FrameLayout.LayoutParams(ui.dp(24),ui.dp(22),Gravity.CENTER);
+        valueParams.topMargin=ui.dp(2);
+        button.addView(value,valueParams);
+        button.setContentDescription(description);
+        button.setFocusable(true);
+        button.setOnClickListener(v->send(action));
+        setControlEnabled(button,false);
+        return button;
+    }
+
+    private void addTools(LinearLayout panel){
+        LinearLayout row=ui.row();
+        row.setContentDescription("Commandes secondaires");
+        speedTile=tool("speed","1×","Vitesse de lecture",this::speedDialog);
+        timerTile=tool("moon","Minuterie","Minuterie",this::timerDialog);
+        speed=(TextView)speedTile.getChildAt(1);
+        timer=(TextView)timerTile.getChildAt(1);
+        favorite=tool("heart","Favori","Ajouter aux favoris",()->{
+            if(!favoriteKey.isEmpty())paintFavorite(reading.toggle(favoriteKey));
+        });
+        download=tool("download","Hors ligne","Voir les téléchargements du livre",()->openBook(activeBook));
+        for(LinearLayout tile:new LinearLayout[]{speedTile,timerTile,favorite,download}){
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,ui.dp(64),1);
+            if(row.getChildCount()>0)params.leftMargin=ui.dp(6);
+            row.addView(tile,params);
+            setControlEnabled(tile,false);
+        }
+        ui.add(panel,row,16);
+    }
+
+    private LinearLayout tool(String icon,String label,String description,Runnable action){
+        LinearLayout tile=ui.column();
+        tile.setGravity(Gravity.CENTER);
+        tile.setBackground(ui.ripple(MobileUi.SURFACE,12,MobileUi.LINE));
+        tile.addView(ui.icon(icon,MobileUi.INK,21));
+        TextView text=ui.text(label,11,MobileUi.INK,true);
+        text.setGravity(Gravity.CENTER);
+        text.setMaxLines(2);
+        text.setEllipsize(TextUtils.TruncateAt.END);
+        text.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        ui.add(tile,text,4);
+        tile.setContentDescription(description);
+        tile.setFocusable(true);
+        tile.setOnClickListener(v->action.run());
+        return tile;
+    }
+
+    private LinearLayout createChapters(){
+        LinearLayout page=ui.column();
+        LinearLayout header=ui.screenHeader("Chapitres");
+        Button back=ui.backAction("Retour au lecteur",()->showChapters(false));
+        LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(-2,-2);
+        backParams.rightMargin=ui.dp(12);
+        header.addView(back,0,backParams);
+        ui.add(page,header,8);
+        ui.pad(page,14,0,14,14);
+        chapterSummary=ui.text("",14,MobileUi.MUTED,false);
+        ui.add(page,chapterSummary,10);
+        chapterList=new ListView(this);
+        chapterList.setDivider(null);
+        chapterList.setPadding(0,ui.dp(4),0,ui.dp(8));
+        chapterList.setClipToPadding(false);
+        chapterAdapter=new ChapterAdapter();
+        chapterList.setAdapter(chapterAdapter);
+        chapterList.setOnItemClickListener((parent,view,position,id)->{
+            if(!ready)return;
+            openChapter(position);
+            showChapters(false);
+        });
+        page.addView(chapterList,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout empty=ui.column();
+        ui.add(empty,ui.text("Aucun chapitre disponible dans votre file.",14,MobileUi.MUTED,false),6);
+        ui.add(empty,ui.button("Voir le catalogue du livre",false,()->openBook(activeBook)),12);
+        page.addView(empty,new LinearLayout.LayoutParams(-1,-2));
+        chapterList.setEmptyView(empty);
+        return page;
+    }
+
+    private final class ChapterAdapter extends BaseAdapter {
+        @Override public int getCount(){return queue.size();}
+        @Override public JSONObject getItem(int index){return queue.get(index);}
+        @Override public long getItemId(int index){return index;}
+        @Override public boolean areAllItemsEnabled(){return false;}
+        @Override public boolean isEnabled(int index){return ready;}
+        @Override public View getView(int index,View view,ViewGroup parent){
+            ChapterRow row=view instanceof ChapterRow?(ChapterRow)view:new ChapterRow();
+            row.bind(getItem(index),index==currentChapter);
+            return row;
+        }
+    }
+
+    private final class ChapterRow extends LinearLayout {
+        private final TextView number,name,current;
+        ChapterRow(){
+            super(PlayerActivity.this);
+            setOrientation(HORIZONTAL);
+            setGravity(Gravity.CENTER_VERTICAL);
+            setMinimumHeight(ui.dp(58));
+            ui.pad(this,10,7,10,7);
+            number=ui.text("",14,MobileUi.MUTED,true);
+            number.setGravity(Gravity.CENTER);
+            addView(number,new LinearLayout.LayoutParams(ui.dp(40),-2));
+            LinearLayout detail=ui.column();
+            ui.pad(detail,8,0,0,0);
+            name=ui.text("",15,MobileUi.INK,true);
+            detail.addView(name);
+            current=ui.text("En cours",12,MobileUi.ACCENT,true);
+            ui.add(detail,current,3);
+            addView(detail,new LinearLayout.LayoutParams(0,-2,1));
+        }
+        void bind(JSONObject entry,boolean selected){
+            String index=entry.optString("number");
+            String label=entry.optString("title","Chapitre "+index);
+            number.setText(index);
+            name.setText(label);
+            current.setVisibility(selected?View.VISIBLE:View.GONE);
+            setBackground(ui.ripple(selected?MobileUi.SOFT:MobileUi.BG,10,0));
+            setSelected(selected);
+            setContentDescription((selected?"En cours : ":"Écouter : ")+label);
+        }
+    }
+
+    private void showChapters(boolean visible){
+        if(visible&&!DownloadStore.valid(activeBook))return;
+        chaptersVisible=visible;
+        playerPage.setVisibility(visible?View.GONE:View.VISIBLE);
+        chaptersPage.setVisibility(visible?View.VISIBLE:View.GONE);
+        if(visible&&currentChapter>=0)chapterList.setSelection(Math.max(0,currentChapter-1));
+    }
+
+    private void update(Intent intent){
+        String state=intent.getStringExtra("state");
+        boolean stopped=state==null||"Stopped".equals(state);
+        boolean loading="Loading".equals(state),playing="Playing".equals(state);
+        offlineOnly=!stopped&&intent.getBooleanExtra("offline_only",false);
+        boolean wasReady=ready;
+        duration=stopped?0:Math.max(0,intent.getIntExtra("duration",0));
+        ready=!loading&&duration>0;
+        String source=intent.getStringExtra("source");
+        if(source==null||stopped)source="";
+        boolean online=source.startsWith("https:");
+        activeBook=stopped?"":intent.getStringExtra("book_id");
+        if(activeBook==null)activeBook="";
+        String full=intent.getStringExtra("title");
+        String[] parts=full==null?new String[]{""}:full.split(" · ",2);
+        titleText=stopped?"":parts[0];
+        String chapterTitle=stopped||parts.length<2?"":parts[1];
+        title.setText(titleText.isEmpty()?"Aucun audio en cours":titleText);
+        chapter.setText(chapterTitle);
+        chapter.setVisibility(chapterTitle.isEmpty()?View.GONE:View.VISIBLE);
+        updatePlaybackStatus(state,online,intent.getStringExtra("error"));
+        if(!dragging){
+            int position=intent.getIntExtra("position",0);
+            seek.setProgress(duration>0?(int)Math.min(1000,1000L*position/duration):0);
+            updateTime(position);
+        }
+        seek.setEnabled(ready);
+        setControlEnabled(stop,!stopped);
+        setControlEnabled(play,ready);
+        play.setContentDescription(playing?"Mettre en pause":"Lire");
+        MobileUi.playbackIcon(play,playing,MobileUi.DARK);
+        setControlEnabled(rewind,ready);
+        setControlEnabled(forward,ready);
+        setControlEnabled(speedTile,ready);
+        setControlEnabled(timerTile,ready);
+        String speedText=new java.text.DecimalFormat("0.##").format(intent.getFloatExtra("speed",1f))+"×";
+        speed.setText(speedText);
+        speedTile.setContentDescription("Vitesse de lecture : "+speedText);
+        long sleep=intent.getLongExtra("sleep_remaining",0);
+        String minutes=((sleep+59999)/60000)+" min";
+        timer.setText(sleep>0?minutes:"Minuterie");
+        timerTile.setContentDescription(sleep>0?"Minuterie : "+minutes+" restantes":"Minuterie");
+
+        favoriteKey=DownloadStore.valid(activeBook)?"book:"+activeBook
+            :source.startsWith("content:")?ReadingState.key(Uri.parse(source)):"";
+        setControlEnabled(favorite,!favoriteKey.isEmpty());
+        paintFavorite(!favoriteKey.isEmpty()&&reading.favorite(favoriteKey));
+        setControlEnabled(download,DownloadStore.valid(activeBook));
+        String cover=intent.getStringExtra("cover_url");
+        if(cover==null||stopped)cover="";
+        String coverKey=activeBook+"|"+cover+"|"+online;
+        if(!coverKey.equals(lastArt)){
+            lastArt=coverKey;
+            CoverArt.bindPlayback(this,art,activeBook,cover,online);
+        }
+        updateQueue(source,intent.getStringExtra("chapter_number"),wasReady!=ready);
+    }
+
+    private void updatePlaybackStatus(String state,boolean online,String error){
+        if(error!=null&&!error.isEmpty()){
+            if(!TextUtils.equals(status.getText(),error))status.setText(error);
+            return;
+        }
+        String message;
+        switch(state==null?"Stopped":state){
+            case "Stopped":
+                message="Choisissez un audio dans la bibliothèque.";
+                break;
+            case "Loading":
+                message="Chargement…";
+                break;
+            case "Playing":
+            case "Paused":
+                message=("Playing".equals(state)?"En cours":"En pause")+" · "+(online?"En ligne":offlineOnly?"Hors ligne":"Sur l’appareil");
+                break;
+            case "Audio focus unavailable":
+                message="Sortie audio indisponible.";
+                break;
+            default:
+                message="Impossible de lire cet audio.";
+                break;
+        }
+        if(!TextUtils.equals(status.getText(),message))status.setText(message);
+    }
+
+    private void paintFavorite(boolean on){
+        favorite.setSelected(on);
+        favorite.setBackground(ui.ripple(on?MobileUi.SOFT:MobileUi.SURFACE,12,MobileUi.LINE));
+        favorite.setContentDescription(on?"Retirer des favoris":"Ajouter aux favoris");
+    }
+
+    private void updateQueue(String source,String activeNumber,boolean readinessChanged){
+        boolean hasBook=DownloadStore.valid(activeBook);
+        String signature=activeBook+"|"+source+"|"+activeNumber+"|"+offlineOnly;
+        if(!signature.equals(lastQueue)){
+            lastQueue=signature;
+            queue.clear();
+            currentChapter=-1;
+            if(hasBook){
+                DownloadStore store=new DownloadStore(this);
+                List<LibriVox.Chapter> online=offlineOnly?java.util.Collections.emptyList():ChapterQueue.forBook(activeBook);
+                localQueue=online.isEmpty();
+                if(localQueue){
+                    for(JSONObject item:store.list())if(activeBook.equals(item.optString("book")))queue.add(item);
+                }else{
+                    for(LibriVox.Chapter item:online)try{queue.add(item.json());}catch(org.json.JSONException ignored){}
+                }
+                queue.removeIf(entry->!DownloadStore.valid(entry.optString("number")));
+                for(int index=0;index<queue.size();index++){
+                    String number=queue.get(index).optString("number");
+                    if(number.equals(activeNumber)||store.uri(activeBook,number).toString().equals(source)){
+                        currentChapter=index;
+                        break;
+                    }
+                }
+            }
+            chapterAdapter.notifyDataSetChanged();
+        }else if(readinessChanged)chapterAdapter.notifyDataSetChanged();
+        setControlEnabled(chapterPrev,ready&&currentChapter>0);
+        setControlEnabled(chapterNext,ready&&currentChapter>=0&&currentChapter+1<queue.size());
+        chaptersButton.setVisibility(hasBook?View.VISIBLE:View.GONE);
+        chaptersButton.setText(queue.isEmpty()?"Chapitres":"Chapitres · "+queue.size());
+        String summary=titleText;
+        if(currentChapter>=0){
+            summary+=" · Chapitre "+(currentChapter+1)+" sur "+queue.size();
+        }else if(localQueue&&!queue.isEmpty()){
+            summary+=" · Hors ligne";
+        }
+        chapterSummary.setText(summary);
+        if(!hasBook&&chaptersVisible)showChapters(false);
+        if(restoreChapters){
+            restoreChapters=false;
+            if(hasBook)showChapters(true);
+        }
+    }
+
+    private void openChapter(int index){
+        if(index<0||index>=queue.size()||!DownloadStore.valid(activeBook))return;
+        JSONObject item=queue.get(index);
+        String number=item.optString("number");
+        if(!offlineOnly&&ChapterQueue.find(activeBook,number)!=null){
+            send(new Intent(this,AudioService.class).setAction(AudioService.CHAPTER)
+                .putExtra("book_id",activeBook).putExtra("chapter_number",number));
+            return;
+        }
+        Intent open=new Intent(this,AudioService.class).setAction(AudioService.OPEN)
+            .setData(new DownloadStore(this).uri(activeBook,number))
+            .putExtra("title",item.optString("bookTitle")+" · "+item.optString("title"))
+            .putExtra("book_id",activeBook).putExtra("cover_url",item.optString("cover"))
+            .putExtra("offline_only",offlineOnly);
+        try{startForegroundService(open);}catch(Exception error){status.setText("Lecture indisponible");}
+    }
+
+    private void openBook(String id){
+        if(DownloadStore.valid(id))startActivity(new Intent(this,DiscoverActivity.class).putExtra("book_id",id));
+    }
+    private static void setControlEnabled(View view,boolean enabled){
+        view.setEnabled(enabled);
+        view.setAlpha(enabled?1f:.38f);
+    }
+    private void speedDialog(){
+        if(!ready)return;
+        float[] values={.75f,1f,1.25f,1.5f,1.75f,2f};
+        String[] labels={"0,75×","1×","1,25×","1,5×","1,75×","2×"};
+        new LisbookDialog.Builder(this).setTitle("Vitesse de lecture")
+            .setItems(labels,(dialog,index)->send(new Intent(this,AudioService.class).setAction(AudioService.SPEED)
+                .putExtra("speed",values[index])))
+            .setNegativeButton("Annuler",null).show();
+    }
+    private void timerDialog(){
+        if(!ready)return;
+        int[] values={0,15,30,45,60};
+        new LisbookDialog.Builder(this).setTitle("Arrêter après")
+            .setItems(new String[]{"Désactivé","15 minutes","30 minutes","45 minutes","60 minutes"},
+                (dialog,index)->send(new Intent(this,AudioService.class).setAction(AudioService.TIMER)
+                    .putExtra("minutes",values[index])))
+            .setNegativeButton("Annuler",null).show();
+    }
+    private int sliderPosition(int progress){return (int)(duration*(long)progress/1000);}
+    private void updateTime(int position){
+        String start=MobileUi.clock(Math.max(0,position));
+        String end=MobileUi.clock(Math.max(0,duration-position));
+        elapsed.setText(start);
+        elapsed.setContentDescription("Temps écoulé : "+start);
+        remaining.setText(duration==0?"—":"−"+end);
+        remaining.setContentDescription(duration==0?"Durée inconnue":"Temps restant : "+end);
+    }
+    private void seekTo(int position){
+        send(new Intent(this,AudioService.class).setAction(AudioService.SEEK).putExtra("position",position));
+    }
     private void send(String action){send(new Intent(this,AudioService.class).setAction(action));}
-    private void send(Intent i){try{startService(i);}catch(Exception e){status.setText("Lecture indisponible");}}
-    @Override public void onCreate(Bundle state){super.onCreate(state);ui=new MobileUi(this);LinearLayout root=ui.column();root.setBackgroundColor(MobileUi.BG);ui.mountShell(this,root);ui.systemInsets(root);
-        ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout body=ui.column();ui.pad(body,20,16,20,24);body.setBackground(new EditorialUi(this,ui).gradient());ui.content(scroll,body);
-        LinearLayout header=ui.row();header.addView(ui.iconAction("down","Fermer le lecteur",false,this::finish));LinearLayout center=ui.row();center.setGravity(Gravity.CENTER);center.addView(ui.icon("brand",MobileUi.ACCENT,24));TextView heading=ui.heading("lisbook.",22);ui.pad(heading,7,0,0,0);center.addView(heading);header.addView(center,new LinearLayout.LayoutParams(0,-2,1));FrameLayout menu=ui.iconAction("more","Options du lecteur",false,()->{});menu.setOnClickListener(v->new EditorialUi(this,ui).menu(menu,new String[]{"Arrêter la lecture","Fermer"},i->{if(i==0)send(AudioService.STOP);else finish();}));header.addView(menu);ui.pinHeader(scroll,header);status=ui.text("Livre audio",13,MobileUi.ACCENT,true);status.setGravity(Gravity.CENTER);ui.pad(status,12,9,12,9);status.setBackgroundColor(android.graphics.Color.TRANSPARENT);ui.add(body,status,8);
-        boolean landscape=ui.rail();LinearLayout stage=landscape?ui.row():ui.column();stage.setGravity(landscape?Gravity.TOP:Gravity.CENTER);LinearLayout artworkPane=ui.column();artworkPane.setGravity(Gravity.CENTER);LinearLayout controlPane=ui.column();controlPane.setGravity(Gravity.CENTER_HORIZONTAL);if(landscape){
-            // Independent panes: scrolling the chapter queue never moves the book cover.
-            ScrollView bookScroll=new ScrollView(this),queueScroll=new ScrollView(this);bookScroll.setFillViewport(true);queueScroll.setFillViewport(true);bookScroll.setVerticalScrollBarEnabled(false);
-            ui.pad(artworkPane,12,8,12,12);ui.pad(controlPane,12,8,12,12);controlPane.setBackground(ui.shape(MobileUi.SURFACE,14,MobileUi.LINE));
-            bookScroll.addView(artworkPane,new ScrollView.LayoutParams(-1,-2));queueScroll.addView(controlPane,new ScrollView.LayoutParams(-1,-2));
-            stage.addView(bookScroll,new LinearLayout.LayoutParams(0,-1,2));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-1,3);cp.leftMargin=ui.dp(12);stage.addView(queueScroll,cp);ui.pad(stage,12,0,12,8);
-            body.removeView(status);artworkPane.addView(status);int pos=root.indexOfChild(scroll);root.removeView(scroll);root.addView(stage,pos,new LinearLayout.LayoutParams(-1,0,1));
-        }else{stage.addView(artworkPane,new LinearLayout.LayoutParams(-1,-2));stage.addView(controlPane,new LinearLayout.LayoutParams(-1,-2));ui.add(body,stage,12);}
-        art=new ImageView(this);art.setBackground(ui.shape(MobileUi.SOFT,20,0));art.setClipToOutline(true);art.setImageResource(android.R.drawable.ic_media_play);art.setScaleType(ImageView.ScaleType.CENTER);art.setContentDescription("Couverture du livre audio");int size=ui.dp(landscape?Math.min(240,Math.max(120,(ui.contentWidth()-100)/3)):Math.min(300,Math.max(160,getResources().getConfiguration().screenWidthDp-64)));LinearLayout.LayoutParams artwork=new LinearLayout.LayoutParams(size,size);artwork.gravity=Gravity.CENTER_HORIZONTAL;artwork.topMargin=ui.dp(landscape?8:24);artworkPane.addView(art,artwork);
-        title=ui.heading("Aucun audio en cours",26);title.setGravity(Gravity.CENTER);title.setMaxLines(3);ui.add(landscape?artworkPane:controlPane,title,16);chapter=ui.text("",14,MobileUi.MUTED,false);chapter.setGravity(Gravity.CENTER);chapter.setMaxLines(2);ui.add(landscape?artworkPane:controlPane,chapter,8);
-        LinearLayout transportPane=landscape?ui.column():controlPane;if(landscape){transportPane.setBackground(ui.shape(MobileUi.ELEVATED,14,MobileUi.LINE));ui.pad(transportPane,8,4,8,4);}
-        seek=new SeekBar(this);seek.setMax(1000);seek.setProgressTintList(ColorStateList.valueOf(MobileUi.ACCENT));seek.setThumbTintList(ColorStateList.valueOf(MobileUi.ACCENT));seek.setContentDescription("Position de lecture");ui.add(transportPane,seek,landscape?0:16);
-        times=ui.text("0:00 / 0:00",12,MobileUi.MUTED,false);times.setGravity(Gravity.CENTER);ui.add(transportPane,times,4);
-        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){dragging=true;}public void onProgressChanged(SeekBar b,int p,boolean user){if(user&&duration>0)times.setText(MobileUi.clock((int)(duration*(long)p/1000))+" / "+MobileUi.clock(duration));}public void onStopTrackingTouch(SeekBar b){dragging=false;if(ready)send(new Intent(PlayerActivity.this,AudioService.class).setAction(AudioService.SEEK).putExtra("position",(int)(duration*(long)b.getProgress()/1000)));}});
-        LinearLayout controls=ui.row();controls.setGravity(Gravity.CENTER);chapterPrev=ui.iconAction("previous","Chapitre précédent",false,()->openChapter(currentChapter-1));controls.addView(chapterPrev);controls.addView(ui.iconAction("rewind","Reculer de 15 secondes",false,()->send(AudioService.BACK)));play=new ImageView(this);play.setScaleType(ImageView.ScaleType.CENTER_INSIDE);MobileUi.playbackIcon(play,false,MobileUi.DARK);play.setBackground(ui.ripple(MobileUi.ACCENT,36,0));play.setContentDescription("Écouter");play.setFocusable(true);play.setOnClickListener(v->{if(ready)send(AudioService.TOGGLE);});LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(ui.dp(64),ui.dp(64));p.leftMargin=ui.dp(6);p.rightMargin=ui.dp(6);controls.addView(play,p);controls.addView(ui.iconAction("forward","Avancer de 30 secondes",false,()->send(AudioService.FORWARD)));chapterNext=ui.iconAction("next","Chapitre suivant",false,()->openChapter(currentChapter+1));controls.addView(chapterNext);chapterPrev.setEnabled(false);chapterNext.setEnabled(false);ui.add(transportPane,controls,landscape?4:20);
-        LinearLayout tools=ui.row();tools.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout speedTile=tool("speed","Vitesse",this::speedDialog),timerTile=tool("moon","Minuterie",this::timerDialog);speed=(TextView)speedTile.getChildAt(1);timer=(TextView)timerTile.getChildAt(1);speed.setText("1×");
-        favorite=tool("heart","Favori",()->{if(!favoriteKey.isEmpty()){boolean on=new ReadingState(this).toggle(favoriteKey);favorite.setBackground(ui.ripple(on?MobileUi.SOFT:MobileUi.BG,12,0));favorite.setContentDescription(on?"Retirer des favoris":"Ajouter aux favoris");}});
-        download=tool("download","Hors ligne",()->{if(DownloadStore.valid(activeBook))startActivity(new Intent(this,DiscoverActivity.class).putExtra("book_id",activeBook));});
-        for(LinearLayout tile:new LinearLayout[]{speedTile,timerTile,favorite,download}){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,ui.dp(64),1);if(tools.getChildCount()>0)lp.leftMargin=ui.dp(8);tools.addView(tile,lp);}tools.setContentDescription("Commandes secondaires");ui.add(landscape?artworkPane:controlPane,tools,landscape?8:20);seek.setEnabled(false);chapterList=ui.column();if(landscape){ui.add(controlPane,chapterList,0);root.addView(transportPane,new LinearLayout.LayoutParams(-1,-2));ui.auxiliaryNav(this,root,"Read");}else ui.add(body,chapterList,24);
+    private void send(Intent intent){
+        try{startService(intent);}catch(Exception error){status.setText("Lecture indisponible");}
     }
-    private LinearLayout tool(String icon,String caption,Runnable action){LinearLayout tile=ui.column();tile.setGravity(Gravity.CENTER);tile.setBackground(ui.ripple(MobileUi.BG,12,0));tile.addView(ui.icon(icon,MobileUi.INK,23));TextView label=ui.text(caption,11,MobileUi.INK,true);label.setSingleLine(true);label.setGravity(Gravity.CENTER);label.setEllipsize(android.text.TextUtils.TruncateAt.END);ui.add(tile,label,4);tile.setContentDescription(caption);tile.setFocusable(true);tile.setOnClickListener(v->action.run());return tile;}
-    private void speedDialog(){if(!ready)return;float[] values={.75f,1f,1.25f,1.5f,1.75f,2f};String[] labels={"0.75×","1×","1.25×","1.5×","1.75×","2×"};new LisbookDialog.Builder(this).setTitle("Vitesse de lecture").setItems(labels,(d,n)->send(new Intent(this,AudioService.class).setAction(AudioService.SPEED).putExtra("speed",values[n]))).setNegativeButton("Annuler",null).show();}
-    private void timerDialog(){if(!ready)return;int[] values={0,15,30,45,60};new LisbookDialog.Builder(this).setTitle("Arrêter après").setItems(new String[]{"Désactivé","15 minutes","30 minutes","45 minutes","60 minutes"},(d,n)->send(new Intent(this,AudioService.class).setAction(AudioService.TIMER).putExtra("minutes",values[n]))).setNegativeButton("Annuler",null).show();}
-    private void update(Intent i){String state=i.getStringExtra("state");boolean stopped=state==null||state.equals("Stopped");ready=!stopped&&i.getIntExtra("duration",0)>0;duration=i.getIntExtra("duration",0);int pos=i.getIntExtra("position",0);source=i.getStringExtra("source");String full=i.getStringExtra("title");if(full==null)full="";String[] parts=full.split(" · ",2);title.setText(stopped?"Aucun audio en cours":parts[0]);chapter.setText(stopped?"Choisissez un livre dans la bibliothèque":parts.length>1?parts[1]:"");status.setText(stopped?"Lecteur audio":source!=null&&source.startsWith("https:")?"Livre audio · En ligne":"Livre audio · Hors ligne");boolean playing="Playing".equals(state);MobileUi.playbackIcon(play,playing,MobileUi.DARK);play.setContentDescription(playing?"Pause":"Écouter");play.setEnabled(ready);seek.setEnabled(ready);speed.setEnabled(ready);timer.setEnabled(ready);if(!dragging){seek.setProgress(duration>0?(int)Math.min(1000,1000L*pos/duration):0);times.setText(MobileUi.clock(pos)+" / "+MobileUi.clock(duration));}speed.setText(new java.text.DecimalFormat("0.##").format(i.getFloatExtra("speed",1f))+"×");((View)speed.getParent()).setEnabled(ready);long remaining=i.getLongExtra("sleep_remaining",0);timer.setText(remaining>0?((remaining+59999)/60000)+" min":"Minuterie");((View)timer.getParent()).setEnabled(ready);
-        String id=i.getStringExtra("book_id"),url=i.getStringExtra("cover_url");if(id==null)id="";if(url==null)url="";activeBook=id;activeNumber=i.getStringExtra("chapter_number");if(activeNumber==null)activeNumber="";updateQueue(id,source);favoriteKey="";if(!stopped&&DownloadStore.valid(id))favoriteKey="book:"+id;else if(!stopped&&source!=null&&source.startsWith("content:"))favoriteKey=ReadingState.key(Uri.parse(source));favorite.setEnabled(!favoriteKey.isEmpty());boolean isFavorite=!favoriteKey.isEmpty()&&new ReadingState(this).favorite(favoriteKey);favorite.setBackground(ui.ripple(isFavorite?MobileUi.SOFT:MobileUi.BG,12,0));download.setEnabled(!stopped&&DownloadStore.valid(activeBook));download.setContentDescription(source!=null&&source.startsWith("content:")?"Contenu sur l’appareil":"Voir les téléchargements disponibles");String key=stopped?"":id+"|"+url;if(!key.equals(lastArt)){lastArt=key;art.setTag(null);art.setImageResource(android.R.drawable.ic_media_play);art.setScaleType(ImageView.ScaleType.CENTER);if(!stopped&&DownloadStore.valid(id))CoverArt.bind(this,art,id,url,source!=null&&source.startsWith("https:"));}
+    @Override public void onBackPressed(){
+        if(chaptersVisible)showChapters(false);
+        else super.onBackPressed();
     }
-    private void updateQueue(String id,String current){String signature=id+"|"+current+"|"+activeNumber;if(signature.equals(lastQueue))return;lastQueue=signature;chapterList.removeAllViews();queue.clear();currentChapter=-1;chapterPrev.setEnabled(false);chapterNext.setEnabled(false);chapterPrev.setAlpha(.35f);chapterNext.setAlpha(.35f);if(!DownloadStore.valid(id)){ui.add(chapterList,ui.text("Aucun chapitre associé à ce fichier.",13,MobileUi.MUTED,false),8);return;}DownloadStore store=new DownloadStore(this);java.util.List<org.json.JSONObject> entries=new ArrayList<>();
-        List<LibriVox.Chapter> online=ChapterQueue.forBook(id);
-        if(!online.isEmpty()){for(LibriVox.Chapter c:online)try{entries.add(c.json());}catch(org.json.JSONException ignored){}}
-        else for(org.json.JSONObject o:store.list())if(id.equals(o.optString("book")))entries.add(o);if(entries.isEmpty()){ui.add(chapterList,ui.heading("Chapitres",18),0);ui.add(chapterList,ui.button("Voir le catalogue du livre",false,()->startActivity(new Intent(this,DiscoverActivity.class).putExtra("book_id",id))),8);return;}queue.addAll(entries);for(int k=0;k<queue.size();k++){String number=queue.get(k).optString("number");if(DownloadStore.valid(number)&&(number.equals(activeNumber)||store.uri(id,number).toString().equals(current)))currentChapter=k;}chapterPrev.setEnabled(currentChapter>0);chapterNext.setEnabled(currentChapter>=0&&currentChapter+1<queue.size());chapterPrev.setAlpha(chapterPrev.isEnabled()?1f:.35f);chapterNext.setAlpha(chapterNext.isEnabled()?1f:.35f);ui.add(chapterList,ui.heading(online.isEmpty()?"Chapitres téléchargés":"Chapitres",18),0);for(org.json.JSONObject o:entries){String n=o.optString("number");if(!DownloadStore.valid(n))continue;Uri u=store.uri(id,n);boolean selected=n.equals(activeNumber)||u.toString().equals(current);LinearLayout row=ui.row();row.setBackground(ui.ripple(selected?MobileUi.SOFT:MobileUi.ELEVATED,10,0));ui.pad(row,8,0,8,0);row.addView(ui.icon(selected?"audio":"play",selected?MobileUi.ACCENT:MobileUi.MUTED,22));TextView label=ui.text(n+" · "+o.optString("title"),14,selected?MobileUi.ACCENT:MobileUi.INK,true);label.setMaxLines(2);ui.pad(label,12,0,8,0);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));row.setMinimumHeight(ui.dp(52));row.setFocusable(true);row.setContentDescription((selected?"En cours : ":"Écouter : ")+o.optString("title"));row.setOnClickListener(v->openChapter(entries.indexOf(o)));ui.add(chapterList,row,4);}}
-    private void openChapter(int n){if(n<0||n>=queue.size()||!DownloadStore.valid(activeBook))return;org.json.JSONObject o=queue.get(n);String number=o.optString("number");if(!DownloadStore.valid(number))return;if(ChapterQueue.find(activeBook,number)!=null){send(new Intent(this,AudioService.class).setAction(AudioService.CHAPTER).putExtra("book_id",activeBook).putExtra("chapter_number",number));return;}send(new Intent(this,AudioService.class).setAction(AudioService.OPEN).setData(new DownloadStore(this).uri(activeBook,number)).putExtra("title",o.optString("bookTitle")+" · "+o.optString("title")).putExtra("book_id",activeBook).putExtra("cover_url",o.optString("cover")));}
-    @Override protected void onStart(){super.onStart();IntentFilter f=new IntentFilter(AudioService.STATE);if(Build.VERSION.SDK_INT>=33)registerReceiver(receiver,f,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(receiver,f,AudioService.STATE_PERMISSION,null);AudioService.requestState(this);}
+    @Override protected void onSaveInstanceState(Bundle out){
+        out.putBoolean("chaptersVisible",chaptersVisible);
+        super.onSaveInstanceState(out);
+    }
+    @Override protected void onStart(){
+        super.onStart();
+        IntentFilter filter=new IntentFilter(AudioService.STATE);
+        if(Build.VERSION.SDK_INT>=33)registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null,Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(receiver,filter,AudioService.STATE_PERMISSION,null);
+        lastQueue=null;
+        AudioService.requestState(this);
+    }
     @Override protected void onStop(){unregisterReceiver(receiver);super.onStop();}
 }
