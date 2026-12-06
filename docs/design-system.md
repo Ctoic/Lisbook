@@ -63,3 +63,7 @@ Les six écrans principaux disposent de clés explicites pour la navigation, les
 ### 12.04 — Deuxième incrément
 
 Les messages, états, menus, dialogues et compteurs de la bibliothèque, du lecteur audio et du catalogue LibriVox migrent vers des clés explicites; les paramètres numériques et titres sont interpolés, sans traduire les données utilisateur. Les identifiants métier restent inchangés. Des vérifications en anglais couvrent le panneau d'import et la file audio. La migration dynamique des lecteurs PDF/EPUB, du stockage Windows, des mises à jour et des messages de téléchargement restants est encore nécessaire avant d'exposer le choix de langue.
+
+### 12.04 — Troisième incrément
+
+Migration des états de lecture PDF/EPUB, dialogues et annotations, messages du stockage Windows et mises à jour vers le catalogue commun. Les clés de stockage, valeurs des contrôles et identifiants techniques restent stables. Les erreurs techniques remontées par les moteurs et quelques chaînes dynamiques composées restent à auditer; le sélecteur public est toujours différé. Les essais de lecture et de mise à jour doivent être renouvelés sur les deux langues.
