@@ -42,7 +42,7 @@ jobs:
       - name: Verify release APK
         run: |
           APK=mobile/app/build/outputs/apk/release/app-release.apk
-          set -eu
+          set -euo pipefail
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee release-cert.txt
           # Pin the authorized certificate already used for signed RC38 and RC39.
           grep -Fx "Signer #1 certificate SHA-256 digest: 851cd17a5e3825aa5fa32d6d537d8e5df4a8c9b64100e796fd538fee389215b9" release-cert.txt
@@ -153,6 +153,10 @@ jobs:
           # Do not overwrite an existing draft, tag or public release.
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; manual review required." >&2
+            exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "Tag already exists; manual review required." >&2
             exit 1
           fi
           gh release create "$tag" "$apk" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Lisbook Android 1.0.0-rc.40 (test)" --notes "Signed Android test candidate. RC39 to RC40 emulator upgrade passed with the existing production certificate. Manual installation only. Physical acceptance pending." --draft --prerelease
