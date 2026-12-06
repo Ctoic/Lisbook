@@ -37,7 +37,8 @@ public final class VideoActivity extends AppearanceActivity {
     private TextView status, times;
     private View play, pause, rewind, forward, subtitles, headerView, titleView, external, controlPane;
     private boolean wide;
-    private android.widget.Button mute, loop;
+    private android.widget.Button mute, loop, volumeControl;
+    private float volume=1f;
     private String historyKey;
     private long lastHistoryWrite;
     private boolean muted, looping;
@@ -146,9 +147,11 @@ public final class VideoActivity extends AppearanceActivity {
         ui.weight(options,speed,0);ui.weight(options,subtitles,MobileUi.SPACE_2);
         ui.add(commandPanel,options,0);
         LinearLayout soundOptions=ui.row();
-        mute=ui.button(tr(R.string.l10n_video_mute),false,()->{muted=!muted;if(player!=null)player.setVolume(muted?0f:1f);refresh();});
+        mute=ui.button(tr(R.string.l10n_video_mute),false,()->{muted=!muted;if(!muted&&volume==0){volume=1f;volumeControl.setText(tr(R.string.l10n_video_volume)+" · 100%");}if(player!=null)player.setVolume(muted?0f:volume);refresh();});
         loop=ui.button(tr(R.string.l10n_video_loop),false,()->{looping=!looping;if(player!=null)player.setRepeatMode(looping?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF);refresh();});
         ui.weight(soundOptions,mute,0);ui.weight(soundOptions,loop,MobileUi.SPACE_2);ui.add(commandPanel,soundOptions,0);
+        volumeControl=ui.button(tr(R.string.l10n_video_volume)+" · 100%",false,this::chooseVolume);
+        ui.add(commandPanel,volumeControl,0);
         fullscreen=ui.button(tr(R.string.l10n_video_fullscreen),false,()->setFullscreen(!expanded));
         ui.add(commandPanel,fullscreen,MobileUi.SPACE_1);
         external=ui.button(tr(R.string.l10n_web_copy_external_app),false,this::confirmExternal);
@@ -164,7 +167,7 @@ public final class VideoActivity extends AppearanceActivity {
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true);
         player.setHandleAudioBecomingNoisy(true);
         player.setPlaybackSpeed(rate);
-        player.setVolume(muted?0f:1f);player.setRepeatMode(looping?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF);
+        player.setVolume(muted?0f:volume);player.setRepeatMode(looping?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF);
         player.addListener(new Player.Listener(){
             @Override public void onRenderedFirstFrame(){rendered=true;}
             @Override public void onPlaybackStateChanged(int state){
@@ -198,7 +201,7 @@ public final class VideoActivity extends AppearanceActivity {
         play.setVisibility(wantsPlay?View.GONE:View.VISIBLE);pause.setVisibility(wantsPlay?View.VISIBLE:View.GONE);
         play.setEnabled(ready&&!wantsPlay);pause.setEnabled(player!=null&&wantsPlay&&!failed);
         rewind.setEnabled(ready&&d>0&&player.isCurrentMediaItemSeekable());forward.setEnabled(rewind.isEnabled());
-        mute.setEnabled(ready);loop.setEnabled(ready);
+        mute.setEnabled(ready);loop.setEnabled(ready);volumeControl.setEnabled(ready);
         mute.setText(tr(muted?R.string.l10n_video_unmute:R.string.l10n_video_mute));mute.setSelected(muted);
         loop.setSelected(looping);loop.setText(tr(R.string.l10n_video_loop)+(looping?" ✓":""));
         seek.setEnabled(ready&&d>0&&player.isCurrentMediaItemSeekable());
@@ -227,6 +230,13 @@ public final class VideoActivity extends AppearanceActivity {
         keys.sort((a,b)->Long.compare(prefs.getLong("time:"+b,0),prefs.getLong("time:"+a,0)));
         for(int i=99;i<keys.size();i++){String key=keys.get(i);edit.remove(key).remove("time:"+key);}
         edit.apply();
+    }
+    private void chooseVolume(){
+        final String[] values={"0%","25%","50%","75%","100%"};
+        new LisbookDialog.Builder(this).setTitle(tr(R.string.l10n_video_volume)).setItems(values,(d,i)->{
+            volume=i/4f;muted=volume==0;if(player!=null)player.setVolume(muted?0f:volume);
+            volumeControl.setText(tr(R.string.l10n_video_volume)+" · "+values[i]);refresh();
+        }).setNegativeButton(tr(R.string.l10n_common_cancel),null).show();
     }
     private void chooseSpeed(){
         if(player==null)return;
