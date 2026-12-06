@@ -77,7 +77,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   function save(force=false,finished=false){
     if(!active||!media||restoring||media.error||!Number.isFinite(media.duration)||!Number.isFinite(media.currentTime))return;
     if(!force&&Date.now()-lastSaved<3000)return;lastSaved=Date.now();
-    const position=finished?0:Math.max(0,media.currentTime);
+    const position=finished||media.ended?0:Math.max(0,media.currentTime);
     const saving=active;saving.position=position;
     invoke("save_progress",{id:saving.id,position}).catch(()=>{el("media-state").textContent=tr("web.storage.position_error");});
   }
@@ -88,7 +88,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   }
   function open(item){
     close();active=item;media=item.kind==="audio"?audio:video;const current=media,epoch=mediaEpoch;
-    el("native-player").hidden=false;current.hidden=false;if(current===video)videoOptions.show();el("media-title").textContent=item.relative;el("media-state").textContent=tr("common.loading");restoring=true;lastSaved=0;
+    el("native-player").hidden=false;current.hidden=false;if(current===video){videoOptions.show();const clips=items.filter(x=>x.kind==="video"&&online(x)).sort(ordered);const index=clips.findIndex(x=>x.id===item.id);if(index>=0){const go=clip=>clip?()=>open(clip):null;videoOptions.neighbours(go(clips[index-1]),go(clips[index+1]));}}el("media-title").textContent=item.relative;el("media-state").textContent=tr("common.loading");restoring=true;lastSaved=0;
     current.addEventListener("loadedmetadata",()=>{
       if(epoch!==mediaEpoch||media!==current)return;
       if(item.position>0&&item.position<current.duration)current.currentTime=item.position;
