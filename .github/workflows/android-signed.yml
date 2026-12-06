@@ -113,11 +113,14 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          target: google_apis
+          # Full AOSP image: avoids NexusLauncher/Google services ANRs stealing focus.
+          target: default
           profile: pixel_6
           disable-animations: true
           script: |
             set -e
+            adb shell input keyevent KEYCODE_WAKEUP
+            adb shell wm dismiss-keyguard
             adb install RC39.apk
             adb shell dumpsys package org.lisbook.mobile > installed-RC39.txt
             grep -F 'versionCode=39 ' installed-RC39.txt
