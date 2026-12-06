@@ -23,7 +23,7 @@
     const locale=sessionStorage.getItem(localeKey)||"fr";
     const expected=expectations[locale];
     require(expected,"Invalid smoke locale");
-    const diag=()=>JSON.stringify({lang:document.documentElement.lang,theme:document.documentElement.dataset.appTheme,items:document.querySelectorAll(".workspace-item").length,count:el("workspace-count")?.textContent,status:el("workspace-status")?.textContent||status()});
+    const diag=()=>JSON.stringify({lang:document.documentElement.lang,theme:document.documentElement.dataset.appTheme,items:document.querySelectorAll(".workspace-item").length,count:el("workspace-count")?.textContent,status:el("workspace-status")?.textContent||status(),chapter:el("chapter-title")?.textContent,page:el("reader-page")?.textContent,text:el("chapter-text")?.textContent.slice(0,100)});
     if(location.pathname.endsWith("workspace.html")){
       const picker=await wait(()=>el("app-language"),"language picker");
       require(document.querySelectorAll("#app-language").length===1&&!picker.disabled,"Language picker unavailable or duplicated");
@@ -71,9 +71,22 @@
         sessionStorage.setItem("lisbook-smoke-phase","epub");
         location.href="reader.html?id="+id("sample.epub");
       }else if(phase==="epub"){
-        require(el("chapter-text").textContent.includes("Local knowledge."),"EPUB text missing");
+        const first=()=>el("chapter-title").textContent==="First chapter"&&el("chapter-text").textContent.includes("Local knowledge.");
+        const second=()=>el("chapter-title").textContent==="Second chapter"&&el("chapter-text").textContent.includes("Read offline.");
+        if(locale==="en"){
+          // FR intentionally ended on chapter 2. Language/theme changes must
+          // preserve its saved position, not reset the document to chapter 1.
+          await wait(second,"EPUB resume after language change "+locale,diag);
+          require(!el("chapter-text").textContent.includes("active content"),"EPUB active text leaked on resume");
+          el("reader-prev").click();
+          await wait(first,"EPUB previous chapter "+locale,diag);
+        }else{
+          await wait(first,"EPUB first chapter "+locale,diag);
+        }
         require(!el("chapter-text").textContent.includes("active content"),"EPUB active text leaked");
-        el("reader-next").click();await wait(()=>el("chapter-title").textContent==="Second chapter","EPUB next chapter");
+        el("reader-next").click();
+        await wait(()=>second()&&status()===expected.epub,"EPUB next chapter "+locale,diag);
+        require(localStorage.getItem("lisbook-position-desktop-epub:"+id("sample.epub"))==="1","EPUB resume position not saved: "+diag());
         if(locale==="fr"){
           sessionStorage.setItem(localeKey,"en");
           sessionStorage.removeItem("lisbook-smoke-phase");
