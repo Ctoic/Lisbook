@@ -13,7 +13,7 @@ final class UpdateCheck {
     private static final String API="https://api.github.com/repos/YakeDev/Lisbook/releases/latest";
     private static final String STABLE="(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})";
     static final String RC=STABLE+"-rc\\.[1-9][0-9]{0,8}";
-    private static final String ANDROID_TEST_TAG="android-test-rc35";
+    private static final String ANDROID_TEST_PREFIX="android-test-v";
     static String release(JSONObject j){return release(j,false);}
     static String release(JSONObject j,boolean beta){
         if(!(j.opt("draft") instanceof Boolean)||!(j.opt("prerelease") instanceof Boolean)||j.optBoolean("draft",true))return "";
@@ -32,8 +32,10 @@ final class UpdateCheck {
     }
     // This GitHub prerelease is available for manual installation only.
     static String manualTestVersion(JSONObject release,boolean beta){
-        return beta&&Boolean.FALSE.equals(release.opt("draft"))&&Boolean.TRUE.equals(release.opt("prerelease"))
-            &&ANDROID_TEST_TAG.equals(release.optString("tag_name"))?"1.0.0-rc.35":"";
+        if(!beta||!Boolean.FALSE.equals(release.opt("draft"))||!Boolean.TRUE.equals(release.opt("prerelease")))return "";
+        String tag=release.optString("tag_name");
+        if("android-test-rc35".equals(tag))return "1.0.0-rc.35";
+        return tag.matches(ANDROID_TEST_PREFIX+RC)?tag.substring(ANDROID_TEST_PREFIX.length()):"";
     }
     static JSONObject select(org.json.JSONArray releases,boolean beta){
         return select(releases,beta,false);

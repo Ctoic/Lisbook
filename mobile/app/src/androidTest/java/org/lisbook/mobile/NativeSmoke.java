@@ -76,6 +76,11 @@ public final class NativeSmoke extends Instrumentation {
                 &&UpdateCheck.manualTestVersion(new org.json.JSONObject(manual.toString()).put("prerelease",false),true).isEmpty(),"manual candidate must be a published prerelease");
             org.json.JSONObject official=new org.json.JSONObject(candidate.toString()).put("tag_name","v1.0.0-rc.35");
             require(UpdateCheck.select(withManual.put(official),true,true)==official,"official beta wins at the same version");
+            org.json.JSONObject versioned=new org.json.JSONObject(manual.toString()).put("tag_name","android-test-v1.0.0-rc.36");
+            require(UpdateCheck.select(withManual.put(versioned),true,true)==versioned
+                &&UpdateCheck.manualTestVersion(versioned,true).equals("1.0.0-rc.36"),"newer versioned Android prerelease wins discovery");
+            require(UpdateCheck.select(withManual,true)==official&&UpdateCheck.asset(versioned,true)==null
+                &&UpdateCheck.manualTestVersion(versioned,false).isEmpty(),"versioned Android test prerelease is beta display only");
             require(UpdateCheck.release(new org.json.JSONObject().put("draft",false).put("prerelease",false).put("tag_name","v1.0.0")).equals("v1.0.0"),"stable release parsing");
             require(UpdateCheck.release(new org.json.JSONObject().put("draft",true).put("prerelease",false).put("tag_name","v1.0.0")).isEmpty(),"reject draft");
             require("audio".equals(LibraryStore.kind("chapter.M4B","application/octet-stream")),"M4B classification");
@@ -142,6 +147,36 @@ public final class NativeSmoke extends Instrumentation {
             activity=startActivitySync(new Intent(c,MainActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
             visibleText(activity,"Lire, écouter");visibleText(activity,"Explorer le catalogue");visibleText(activity,"Continuer l’écoute");visibleText(activity,"Découvrir des livres");visibleText(activity,"Accueil, sélectionné");Thread.sleep(500);capture(c,activity,"mobile-home");
             Activity homeScreen=activity;runOnMainSync(()->{android.view.ViewGroup root=(android.view.ViewGroup)homeScreen.getWindow().getDecorView();java.util.ArrayList<android.view.View> buttons=new java.util.ArrayList<>();root.findViewsWithText(buttons,"Rechercher",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);require(!buttons.isEmpty(),"home search action");});
+            Activity settings=startActivitySync(new Intent(c,SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            waitForIdleSync();
+            visibleText(settings,"Version installée");
+            visibleText(settings,"Vérifier à l’ouverture des paramètres");
+            runOnMainSync(()->{
+                android.view.View root=settings.getWindow().getDecorView();
+                java.util.ArrayList<android.view.View> matches=new java.util.ArrayList<>();
+                root.findViewsWithText(matches,"Canal : Stable",android.view.View.FIND_VIEWS_WITH_TEXT);
+                require(!matches.isEmpty()&&matches.get(0) instanceof android.widget.Button,"channel picker is a native button");
+                android.view.View picker=matches.get(0);
+                MobileUi ui=new MobileUi(settings);
+                require(picker.isEnabled()&&picker.getHeight()>=ui.dp(48),"channel picker touch target");
+                android.view.ViewParent parent=picker.getParent();
+                while(parent!=null&&!(parent instanceof android.widget.ScrollView))parent=parent.getParent();
+                require(parent instanceof android.widget.ScrollView,"updates remain scrollable");
+                android.widget.ScrollView scroll=(android.widget.ScrollView)parent;
+                android.graphics.Rect bounds=new android.graphics.Rect();
+                picker.getDrawingRect(bounds);
+                scroll.offsetDescendantRectToMyCoords(picker,bounds);
+                scroll.scrollTo(0,Math.max(0,bounds.top-ui.dp(120)));
+                android.graphics.Rect visible=new android.graphics.Rect();
+                require(picker.getGlobalVisibleRect(visible)&&visible.height()==picker.getHeight(),"channel picker fully visible");
+                matches.clear();
+                root.findViewsWithText(matches,"Vérifier les mises à jour",android.view.View.FIND_VIEWS_WITH_TEXT);
+                require(!matches.isEmpty()&&matches.get(0).getGlobalVisibleRect(visible)&&visible.height()==matches.get(0).getHeight(),"check button fully visible");
+            });
+            waitForIdleSync();
+            capture(c,settings,"mobile-settings");
+            runOnMainSync(settings::finish);
+            waitForIdleSync();
             Activity lib=startActivitySync(new Intent(c,LibraryActivity.class).putExtra("tab","Library").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
             visibleText(lib,"Ma bibliothèque");visibleText(lib,"Bibliothèque, sélectionné");Thread.sleep(1200);visibleText(lib,"Offline regression book");visibleText(lib,"6 éléments");visibleText(lib,"Affichage grille");visibleText(lib,"Affichage liste");capture(c,lib,"mobile-library");runOnMainSync(lib::finish);waitForIdleSync();Thread.sleep(400);
             Activity discover=startActivitySync(new Intent(c,DiscoverActivity.class).putExtra("ui_test_no_network",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));waitForIdleSync();
