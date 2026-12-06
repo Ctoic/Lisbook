@@ -19,7 +19,7 @@ public final class SettingsActivity extends Activity {
         updateButton=ui.button("Vérifier les mises à jour",true,this::checkUpdates);ui.add(body,updateButton,8);
         installButton=ui.button("Télécharger et installer",true,this::confirmUpdate);installButton.setVisibility(View.GONE);ui.add(body,installButton,8);
         cancelUpdate=ui.button("Annuler le téléchargement",false,()->transferCancel.set(true));cancelUpdate.setVisibility(View.GONE);ui.add(body,cancelUpdate,8);
-        ui.add(body,ui.button("Voir les releases officielles",false,this::openReleases),8);
+        ui.add(body,ui.button("Voir les versions sur GitHub",false,this::openReleases),8);
         android.widget.CheckBox automatic=new android.widget.CheckBox(this);automatic.setText("Vérifier à l’ouverture des paramètres");automatic.setTextColor(MobileUi.INK);automatic.setChecked(getPreferences(MODE_PRIVATE).getBoolean("check-updates",false));automatic.setOnCheckedChangeListener((v,on)->{getPreferences(MODE_PRIVATE).edit().putBoolean("check-updates",on).apply();if(on)checkUpdates();});ui.add(body,automatic,8);if(automatic.isChecked())checkUpdates();
         ui.add(body,ui.heading("À propos",19),22);ui.add(body,ui.text("Lisbook · "+BuildConfig.VERSION_NAME+"\n"+BuildConfig.REVISION+" · "+BuildConfig.BUILT_AT,12,MobileUi.MUTED,false),10);ui.add(body,ui.text("Application locale. Les droits des œuvres dépendent de leur source et du pays d’utilisation.",12,MobileUi.MUTED,false),12);
     }
@@ -40,11 +40,19 @@ public final class SettingsActivity extends Activity {
         final boolean selectedBeta=beta;updateStatus.setText(selectedBeta?"Recherche de versions bêta et stables…":"Recherche d’une version stable…");
         new Thread(()->{String message;String found="";boolean available=false;
             try{
-                org.json.JSONObject metadata=UpdateCheck.metadata(selectedBeta);String tag=UpdateCheck.release(metadata,selectedBeta);
-                if(tag.isEmpty())message=selectedBeta?"Aucune version bêta ou stable publiée. Les compilations GitHub Actions ne sont pas des releases.":"Aucune release stable disponible.";
+                org.json.JSONObject metadata=UpdateCheck.metadata(selectedBeta,true);String tag=UpdateCheck.release(metadata,selectedBeta);
+                String manualVersion=UpdateCheck.manualTestVersion(metadata,selectedBeta);
+                if(!manualVersion.isEmpty()){
+                    found=metadata.optString("tag_name");
+                    message="Préversion de test "+manualVersion+" publiée sur GitHub. ";
+                    if(manualVersion.equals(BuildConfig.VERSION_NAME))message+="Cette version est déjà installée.";
+                    else if(UpdateCheck.newer("v"+manualVersion,BuildConfig.VERSION_NAME,true))message+="Installation manuelle depuis GitHub.";
+                    else message+="Votre version installée est plus récente.";
+                }
+                else if(tag.isEmpty())message=selectedBeta?"Aucune version bêta ou stable publiée.":"Aucune release stable disponible.";
                 else if(!UpdateCheck.newer(tag,BuildConfig.VERSION_NAME,selectedBeta))message="Vous disposez déjà de cette version ou d’une version plus récente.";
                 else {found=tag;available=UpdateCheck.asset(metadata,selectedBeta)!=null&&UpdateCheck.supportsVerifiedUpdates();
-                    message="Nouvelle version : "+tag+(available?". Installation vérifiée disponible.":metadata.optBoolean("prerelease")?". Version de test : installation vérifiée indisponible. Consultez les releases officielles.":". Installation intégrée indisponible. Consultez les releases officielles.");}
+                    message="Nouvelle version : "+tag+(available?". Installation vérifiée disponible.":metadata.optBoolean("prerelease")?". Version de test : installation vérifiée indisponible. Consultez GitHub.":". Installation intégrée indisponible. Consultez GitHub.");}
             }catch(Exception e){message="Vérification indisponible. Réessayez avec une connexion Internet.";}
             final String result=message,releaseTag=found;final boolean canInstall=available;
             runOnUiThread(()->{if(isFinishing()||isDestroyed())return;checking=false;updateButton.setEnabled(true);channelLabel.setEnabled(true);detectedTag=releaseTag;installButton.setVisibility(canInstall?View.VISIBLE:View.GONE);updateStatus.setText(result);});
