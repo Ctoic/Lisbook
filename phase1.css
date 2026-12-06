@@ -1066,3 +1066,40 @@ html body.reading-mode #reader-text[data-flow=pages]:not(.illustration-only) .ep
   .audio-transport { --audio-play-size:60px; }
   #online-player .dock-labels #online-chapter-name { -webkit-line-clamp:1; }
 }
+
+/* Shared sticky app chrome. Keep one horizontal header on compact screens,
+   and pin the page heading beside the existing navigation rail on wider ones. */
+@media(max-width:599px) {
+  html:not(.android-shell) body:not(.reading-mode) > .app-header {
+    position:sticky;
+    inset-block-start:0;
+    z-index:20;
+    background:var(--canvas);
+    flex-shrink:0;
+  }
+  html:not(.android-shell):has(body:not(.reading-mode) > .app-header) {
+    scroll-padding-block-start:calc(64px + var(--space-3));
+    scroll-padding-block-end:calc(76px + env(safe-area-inset-bottom,0px));
+  }
+}
+@media(min-width:600px) {
+  html:not(.android-shell) body:has(.app-header):not(.reading-mode) > .app-header {
+    position:sticky;
+    inset-block-start:0;
+    align-self:start;
+  }
+  html:not(.android-shell) body:has(.app-header):not(.reading-mode):not(:has(#online-results.detail-grid)) > main > :is(.home-page-title,.page-heading) {
+    position:sticky;
+    inset-block-start:0;
+    z-index:15;
+    background:var(--canvas);
+    padding-block:var(--space-2);
+  }
+  html:not(.android-shell):has(body:not(.reading-mode) > .app-header) {
+    scroll-padding-block-start:clamp(90px,22vh,180px);
+  }
+  /* The two-pane catalogue detail already scrolls its own columns on desktop. */
+  html:not(.android-shell) body:has(#online-results.detail-grid):not(.reading-mode) > main > .page-heading {
+    position:static;
+  }
+}

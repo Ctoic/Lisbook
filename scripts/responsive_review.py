@@ -9,6 +9,34 @@ from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 out=root/"responsive-review";out.mkdir(exist_ok=True)
 checks=[]
+def sticky_header(page, width):
+    # Extend short fixture pages temporarily so every layout can actually scroll.
+    # Do not alter the header, its parent or its positioning rules.
+    selector = ".app-header" if width < 600 else "main > :is(.home-page-title,.page-heading)"
+    header = page.locator(selector).first
+    assert header.evaluate("(e)=>getComputedStyle(e).position") == "sticky", selector
+    page.evaluate("""() => {
+        const spacer=document.createElement('div');
+        spacer.id='qa-scroll-fixture';
+        spacer.style.minHeight='1800px';
+        spacer.setAttribute('aria-hidden','true');
+        document.querySelector('main').append(spacer);
+    }""")
+    try:
+        page.evaluate("window.scrollTo(0, 400)")
+        page.wait_for_function("window.scrollY >= 300")
+        bounds = header.bounding_box()
+        assert bounds and abs(bounds["y"]) <= 2, (width, selector, bounds)
+        if width >= 600:
+            rail=page.locator(".app-header").bounding_box()
+            assert rail and abs(rail["y"]) <= 2, (width, rail)
+        else:
+            nav=page.locator(".app-nav").bounding_box()
+            assert nav and abs(nav["y"]+nav["height"]-page.viewport_size["height"]) <= 2, (width, nav)
+    finally:
+        page.evaluate("document.getElementById('qa-scroll-fixture').remove();window.scrollTo(0,0)")
+        page.wait_for_function("window.scrollY <= 1")
+
 def contrast(page):
     return page.evaluate("""()=>{
                   const s=getComputedStyle(document.documentElement);
@@ -49,6 +77,8 @@ try:
                     nav=page.locator(".app-nav").bounding_box()
                     assert (nav["height"]>nav["width"]) if width>=600 else (nav["width"]>nav["height"])
                     assert page.locator(".personal-nav").is_visible()==(width>=1000)
+                sticky_header(page,width)
+                checks.append({"page":file,"width":width,"height":height,"check":"sticky header during vertical scroll"})
                 page.screenshot(path=str(out/f"{file[:-5]}-{width}.png"),full_page=True)
                 ratios=contrast(page)
                 assert all(x["ratio"]>=x["min"] for x in ratios),(file,ratios)

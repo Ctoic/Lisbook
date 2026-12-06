@@ -482,3 +482,25 @@ body:not(.reading-mode) .reader-hub .reader-hub-shortcuts {
 @media (max-width:330px) {
   .reader-hub #reader-notebook.ui-panel .reader-note-filters { grid-template-columns:minmax(0,1fr); }
 }
+
+/* The native reading hub has no web shell header; pin its own heading instead.
+   The active document retains its existing reader toolbar and focus mode. */
+.android-shell body:not(.reading-mode) > .reader-hub > .reader-hub-heading {
+  position:sticky;
+  inset-block-start:0;
+  z-index:15;
+  background:var(--canvas);
+  padding-block:var(--space-2);
+}
+@media(min-width:600px) {
+  html:not(.android-shell) body:has(.app-header):not(.reading-mode) > .reader-hub > .reader-hub-heading {
+    position:sticky;
+    inset-block-start:0;
+    z-index:15;
+    background:var(--canvas);
+    padding-block:var(--space-2);
+  }
+}
+html.android-shell:has(body:not(.reading-mode) > .reader-hub) {
+  scroll-padding-block-start:clamp(96px,18vh,160px);
+}
