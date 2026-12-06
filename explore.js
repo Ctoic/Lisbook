@@ -21,6 +21,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     container.replaceChildren();
     for (const b of results) {
       const card = document.createElement("article");
+      card.className = "ui-panel";
       const motif = document.createElement("div");
       motif.className = "book-motif";
       motif.setAttribute("aria-hidden", "true");
@@ -29,7 +30,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       for (const [tag, value] of [["h2", b.title], ["p", b.author + " · " + b.genre], ["p", b.description || ""], ["p", "Audio unavailable — rights review pending"]]) {
         const node = document.createElement(tag); node.textContent = value; if (tag === "p" && value === b.description) node.className = "book-description"; if (value === "Audio unavailable — rights review pending") node.className = "book-availability"; card.append(node);
       }
-      const link = document.createElement("a"); link.href = "player.html"; link.textContent = "Play your own audio"; card.append(link);
+      const link = document.createElement("a"); link.href = "player.html"; link.className = "ui-button"; link.textContent = "Play your own audio"; window.LisbookIcons.prepend(link,"headphones"); card.append(link);
       container.append(card);
     }
     status.textContent = results.length + " of " + books.length + " books";

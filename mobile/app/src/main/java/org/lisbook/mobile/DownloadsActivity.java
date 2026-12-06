@@ -2,10 +2,14 @@ package org.lisbook.mobile;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import org.json.JSONObject;
@@ -37,29 +41,27 @@ public final class DownloadsActivity extends Activity {
         editorial=new EditorialUi(this,ui);
         audio=new DownloadStore(this);
         documents=new DocumentStore(this);
-        LinearLayout root=ui.column();
-        root.setBackgroundColor(MobileUi.BG);
-        ui.mountShell(this,root);
-        ui.systemInsets(root);
+        LinearLayout root=ui.mountPage(this);
 
         ScrollView scroll=new ScrollView(this);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         auxiliaryAudio=ui.new AuxiliaryAudio(root);
         ui.auxiliaryNav(this,root,"Library");
         LinearLayout body=ui.column();
-        ui.pad(body,16,14,16,24);
+        ui.contentInsets(body,MobileUi.SPACE_3,MobileUi.SPACE_5);
         ui.content(scroll,body);
 
         LinearLayout header=ui.screenHeader("Téléchargements");
         LinearLayout.LayoutParams back=new LinearLayout.LayoutParams(-2,-2);
-        back.setMarginEnd(ui.dp(8));
-        header.addView(ui.backAction("Retour à l’écran précédent",this::finish),0,back);
+        back.setMarginEnd(ui.dp(MobileUi.SPACE_2));
+        header.addView(ui.plainBackAction("Retour à l’écran précédent",this::finish),0,back);
         ui.pinHeader(scroll,header);
 
+        ui.add(body,ui.actionRow("library","Gérer dans la bibliothèque","Afficher les contenus téléchargés",()->
+            startActivity(new Intent(this,LibraryActivity.class).putExtra("offline",true))),0);
+        body.addView(ui.divider());
         content=ui.column();
-        ui.add(body,content,0);
-        ui.add(body,ui.button("Gérer dans la bibliothèque",false,()->
-            startActivity(new Intent(this,LibraryActivity.class).putExtra("offline",true))),16);
+        ui.add(body,content,MobileUi.SPACE_4);
     }
 
     private void render(){
@@ -75,17 +77,14 @@ public final class DownloadsActivity extends Activity {
         }
 
         if(groups.isEmpty()&&books.isEmpty()){
-            ui.add(content,ui.heading("Aucun téléchargement",19),8);
-            ui.add(content,ui.text("Les chapitres et documents téléchargés apparaissent ici.",14,MobileUi.MUTED,false),8);
-        }else{
-            LinearLayout summary=ui.column();
-            summary.setBackground(editorial.gradient());
-            ui.pad(summary,16,16,16,16);
-            int count=groups.size()+books.size();
-            ui.add(summary,ui.heading(count+(count==1?" livre hors ligne":" livres hors ligne"),24),0);
-            ui.add(content,summary,0);
+            ui.add(content,ui.emptyState("download","Aucun téléchargement",
+                "Les chapitres et documents téléchargés apparaissent ici."),0);
+            return;
         }
 
+        int total=groups.size()+books.size();
+        ui.add(content,ui.text(total+(total==1?" livre hors ligne":" livres hors ligne"),14,MobileUi.MUTED,false),0);
+        if(!groups.isEmpty())ui.add(content,ui.sectionTitle("Livres audio"),MobileUi.SPACE_4);
         for(Map.Entry<String,List<JSONObject>> group:groups.entrySet()){
             List<JSONObject> entries=group.getValue();
             JSONObject first=entries.get(0);
@@ -95,6 +94,7 @@ public final class DownloadsActivity extends Activity {
             View cover=editorial.cover(title,"audio",book,first.optString("cover"),false);
             entry(cover,title,count+" · Audio","Chapitres hors ligne : "+title,()->LibraryActivity.openOfflineBook(this,book));
         }
+        if(!books.isEmpty())ui.add(content,ui.sectionTitle("Documents"),MobileUi.SPACE_4);
         for(JSONObject document:books){
             String title=document.optString("title");
             String kind=document.optString("kind");
@@ -102,24 +102,32 @@ public final class DownloadsActivity extends Activity {
             View cover=editorial.documentCover(title,kind,document.optString("item"),key,false);
             entry(cover,title,kind.toUpperCase(Locale.ROOT),"Ouvrir hors ligne : "+title,()->EbookActivity.open(this,key));
         }
-        ui.add(content,ui.text("Suivez ou annulez les transferts en cours dans leur catalogue.",12,MobileUi.MUTED,false),16);
     }
 
     private void entry(View cover,String title,String detail,String label,Runnable open){
-        LinearLayout row=ui.row();
-        row.setBackground(ui.ripple(MobileUi.SURFACE,14,MobileUi.LINE));
-        ui.pad(row,10,10,12,10);
+        LinearLayout row=new LinearLayout(this){
+            @Override public CharSequence getAccessibilityClassName(){return Button.class.getName();}
+        };
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(ui.ripple(Color.TRANSPARENT,MobileUi.CONTROL_RADIUS,0));
+        ui.pad(row,0,MobileUi.SPACE_2,MobileUi.SPACE_1,MobileUi.SPACE_2);
+        cover.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         row.addView(cover,new LinearLayout.LayoutParams(ui.dp(56),ui.dp(72)));
         LinearLayout labels=ui.column();
-        ui.pad(labels,12,0,8,0);
+        ui.pad(labels,MobileUi.SPACE_3,0,MobileUi.SPACE_2,0);
         labels.addView(editorial.label(title,15));
-        ui.add(labels,ui.text(detail,12,MobileUi.MUTED,false),6);
+        ui.add(labels,ui.text(detail,13,MobileUi.MUTED,false),MobileUi.SPACE_1);
+        if(Build.VERSION.SDK_INT>=30){
+            row.setStateDescription(detail);
+            labels.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        }
         row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
         row.addView(ui.icon("chevron",MobileUi.MUTED,20));
         row.setContentDescription(label);
         row.setFocusable(true);
         row.setOnClickListener(view->open.run());
-        ui.add(content,row,8);
+        ui.add(content,row,MobileUi.SPACE_1);
+        content.addView(ui.divider());
     }
 
     @Override protected void onStart(){

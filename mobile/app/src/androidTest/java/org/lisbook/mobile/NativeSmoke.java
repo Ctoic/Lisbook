@@ -204,6 +204,8 @@ public final class NativeSmoke extends Instrumentation {
         require(storage!=null&&storage!=library,"storage is a separate screen");
         waitFor(()->hasText(storage,"Dossiers de la bibliothèque"),"storage screen title");
         visibleText(storage,"Lier un dossier");
+        waitForIdleSync();
+        capture(storage,storage,"mobile-storage");
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
         waitFor(()->hasWindowFocus(library),"system Back restores the same library activity");
         runOnMainSync(()->require(shelf.getScrollY()==position.get(),"back preserves library scroll position"));
@@ -270,6 +272,8 @@ public final class NativeSmoke extends Instrumentation {
             }));
             tapText(catalogue,"Rechercher");
             waitFor(()->hasText(catalogue,"1 livre · page 1"),"initial ebook catalogue results");
+            waitForIdleSync();
+            capture(context,catalogue,"mobile-ebooks");
             tapText(catalogue,"Suivant");
             waitFor(()->hasText(catalogue,"Les résultats précédents restent affichés."),"ebook catalogue interruption");
             visibleText(catalogue,"Document du premier résultat");
@@ -286,6 +290,8 @@ public final class NativeSmoke extends Instrumentation {
         ActivityMonitor monitor=addMonitor(LibraryActivity.class.getName(),null,false);
         try{
             waitFor(()->hasText(downloads,"Chapitres hors ligne : Fixture book 124"),"downloaded books are listed");
+            waitForIdleSync();
+            capture(context,downloads,"mobile-downloads");
             tapDescription(downloads,"Chapitres hors ligne : Fixture book 124");
             selectedBook=waitForMonitorWithTimeout(monitor,8000);
             require(selectedBook!=null,"the selected downloaded book opens");

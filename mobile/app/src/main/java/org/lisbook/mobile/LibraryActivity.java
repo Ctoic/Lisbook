@@ -2,6 +2,7 @@ package org.lisbook.mobile;
 
 import android.app.*;
 import android.content.*;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.*;
 import android.view.*;
@@ -50,7 +51,6 @@ public final class LibraryActivity extends Activity {
     }};
     private TextView text(String value,int size){return ui.text(value,size,MobileUi.MUTED,false);}
     private Button button(String value,Runnable click){return ui.button(value,false,click);}
-    private void pair(LinearLayout parent,Button a,Button b){LinearLayout row=ui.row();ui.weight(row,a,0);ui.weight(row,b,8);ui.add(parent,row,10);}
     private void switchTab(String tab){
         if(tab.equals("Library")||tab.equals("Listen")){activeTab="Library";kindFilter=tab.equals("Listen")?"audio":"all";paintChips();restartShelf();rebuildNav();return;}
         Intent intent=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("tab",tab);startActivity(intent);finish();
@@ -67,9 +67,9 @@ public final class LibraryActivity extends Activity {
         storageView=getIntent().getBooleanExtra("storage",false);
         activeTab=getIntent().getStringExtra("tab");kindFilter="Listen".equals(activeTab)?"audio":"all";activeTab="Library";
         if(state!=null){activeTab=state.getString("tab",activeTab);kindFilter=state.getString("kind",kindFilter);openedPicker=state.getBoolean("openedPicker");offlineOnly=state.getBoolean("offlineOnly",offlineOnly);favoritesOnly=state.getBoolean("favoritesOnly",favoritesOnly);collectionFilter=state.getString("collectionFilter","");}
-        outer=ui.column();outer.setBackgroundColor(MobileUi.BG);ui.mountShell(this,outer);ui.systemInsets(outer);
+        outer=ui.mountPage(this);
         scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);outer.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout body=ui.column();ui.pad(body,ui.rail()?24:16,16,ui.rail()?24:16,24);ui.content(scroll,body);
+        LinearLayout body=ui.column();ui.contentInsets(body,MobileUi.SPACE_3,MobileUi.SPACE_5);ui.content(scroll,body);
         status=ui.text("",13,MobileUi.MUTED,false);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         if(offlineBook!=null)initializeOfflineBook(body);
@@ -86,25 +86,31 @@ public final class LibraryActivity extends Activity {
         LinearLayout header=ui.screenHeader("Ma bibliothèque");
         searchButton=shelfAction("search","Rechercher dans la bibliothèque",this::toggleSearch);
         ui.action(header,searchButton,0);
-        ui.action(header,shelfAction("more","Gérer la bibliothèque",this::showLibraryActions),8);
+        ui.action(header,shelfAction("more","Gérer la bibliothèque",this::showLibraryActions),MobileUi.SPACE_2);
         ui.pinHeader(scroll,header);
-        search=new EditText(this);search.setSingleLine(true);search.setHint("Rechercher un titre ou un auteur");search.setTextColor(MobileUi.INK);search.setHintTextColor(MobileUi.MUTED);search.setTextSize(14);search.setBackground(ui.shape(MobileUi.ELEVATED,14,MobileUi.LINE));ui.pad(search,12,12,12,12);search.setInputType(android.text.InputType.TYPE_CLASS_TEXT);search.setVisibility(View.GONE);ui.add(body,search,10);
+        search=new EditText(this);
+        search.setSingleLine(true);
+        search.setHint("Rechercher un titre ou un auteur");
+        search.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+        ui.styleInput(search);
+        search.setVisibility(View.GONE);
+        ui.add(body,search,MobileUi.SPACE_2);
         HorizontalScrollView filterScroll=new HorizontalScrollView(this);
         filterScroll.setHorizontalScrollBarEnabled(false);
         chips=ui.row();
         filterScroll.addView(chips);
-        ui.add(body,filterScroll,14);
+        ui.add(body,filterScroll,MobileUi.SPACE_3);
         paintChips();
-        collectionLabel=button(collectionFilter.isEmpty()?"Toutes les collections ▾":collectionFilter+" ▾",this::chooseCollection);
-        sortLabel=button("Dernière activité ▾",()->editorial.menu(sortLabel,new String[]{"Dernière activité","Titre A–Z"},i->{
+        collectionLabel=filterButton(collectionFilter.isEmpty()?"Toutes les collections ▾":collectionFilter+" ▾",this::chooseCollection);
+        sortLabel=filterButton("Dernière activité ▾",()->editorial.menu(sortLabel,new String[]{"Dernière activité","Titre A–Z"},i->{
             recentSort=i==0;
             sortLabel.setText(recentSort?"Dernière activité ▾":"Titre A–Z ▾");
             restartShelf();
         }));
         LinearLayout filters=ui.row();
         ui.weight(filters,collectionLabel,0);
-        ui.weight(filters,sortLabel,8);
-        ui.add(body,filters,12);
+        ui.weight(filters,sortLabel,MobileUi.SPACE_2);
+        ui.add(body,filters,MobileUi.SPACE_3);
 
         LinearLayout toolbar=ui.row();
         countLabel=ui.text("0 éléments",13,MobileUi.MUTED,true);
@@ -112,9 +118,10 @@ public final class LibraryActivity extends Activity {
         gridButton=shelfAction("grid","Affichage grille",()->setGrid(true));
         listButton=shelfAction("list","Affichage liste",()->setGrid(false));
         paintViewMode();
-        ui.action(toolbar,gridButton,8);
-        ui.action(toolbar,listButton,8);
-        ui.add(body,toolbar,10);
+        ui.action(toolbar,gridButton,MobileUi.SPACE_2);
+        ui.action(toolbar,listButton,MobileUi.SPACE_2);
+        ui.add(body,toolbar,MobileUi.SPACE_1);
+        body.addView(ui.divider());
         ui.add(body,status,0);
         retryIndex=button("Réessayer l’actualisation",()->reload(true));
         retryIndex.setVisibility(View.GONE);
@@ -128,14 +135,18 @@ public final class LibraryActivity extends Activity {
         });
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){restartShelf();}public void afterTextChanged(Editable e){}});
     }
-    private FrameLayout shelfAction(String icon,String label,Runnable action){
-        FrameLayout control=ui.iconAction(icon,label,false,action);
-        control.setTooltipText(label);
+    private Button filterButton(String label,Runnable action){
+        Button control=button(label,action);
+        control.setBackground(ui.ripple(MobileUi.SURFACE,MobileUi.CONTROL_RADIUS,0));
+        control.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
         return control;
+    }
+    private FrameLayout shelfAction(String icon,String label,Runnable action){
+        return ui.plainIconAction(icon,label,false,action);
     }
     private void paintShelfAction(FrameLayout control,String icon,boolean selected){
         control.setSelected(selected);
-        control.setBackground(ui.ripple(selected?MobileUi.SOFT:MobileUi.ELEVATED,12,MobileUi.LINE));
+        control.setBackground(ui.ripple(selected?MobileUi.SOFT:Color.TRANSPARENT,MobileUi.CONTROL_RADIUS,0));
         control.removeAllViews();
         FrameLayout.LayoutParams glyph=new FrameLayout.LayoutParams(ui.dp(23),ui.dp(23),Gravity.CENTER);
         control.addView(ui.icon(icon,selected?MobileUi.ACCENT:MobileUi.INK,23),glyph);
@@ -143,20 +154,22 @@ public final class LibraryActivity extends Activity {
     private void pinDetailHeader(String heading){
         LinearLayout title=ui.screenHeader(heading);
         LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(-2,-2);
-        backParams.setMarginEnd(ui.dp(8));
-        title.addView(ui.backAction("Retour à l’écran précédent",this::finish),0,backParams);
+        backParams.setMarginEnd(ui.dp(MobileUi.SPACE_2));
+        title.addView(ui.plainBackAction("Retour à l’écran précédent",this::finish),0,backParams);
         ui.pinHeader(scroll,title);
     }
     private void initializeStorage(LinearLayout body){
         pinDetailHeader("Dossiers de la bibliothèque");
 
-        ui.add(body,text("Lisbook indexe les fichiers des dossiers autorisés. Les originaux restent à leur emplacement.",14),0);
-        pair(body,button("Créer un dossier",()->pick(MANAGED)),button("Lier un dossier",()->pick(REFERENCED)));
-        refresh=button("Actualiser les dossiers",()->reload(true));
-        ui.add(body,refresh,8);
-        ui.add(body,status,10);
+        ui.add(body,text("Les fichiers originaux restent à leur emplacement.",14),0);
+        ui.add(body,ui.actionRow("folder","Lier un dossier","Choisir un dossier existant",()->pick(REFERENCED)),MobileUi.SPACE_4);
+        body.addView(ui.divider());
+        ui.add(body,ui.actionRow("library","Créer un dossier","Préparer les sous-dossiers de Lisbook",()->pick(MANAGED)),0);
+        refresh=filterButton("Actualiser les dossiers",()->reload(true));
+        ui.add(body,refresh,MobileUi.SPACE_3);
+        ui.add(body,status,MobileUi.SPACE_2);
         rootPanel=ui.column();
-        ui.add(body,rootPanel,8);
+        ui.add(body,rootPanel,MobileUi.SPACE_2);
     }
     private void initializeOfflineBook(LinearLayout body){
         pinDetailHeader("Chapitres hors ligne");
@@ -316,13 +329,13 @@ public final class LibraryActivity extends Activity {
     private void showStorageRoots(List<LibraryStore.Root> roots){
         rootPanel.removeAllViews();
         if(roots.isEmpty()){
-            ui.add(rootPanel,text("Aucun dossier lié.",14),10);
+            ui.add(rootPanel,ui.emptyState("folder","Aucun dossier lié.",""),8);
             return;
         }
+        ui.add(rootPanel,ui.sectionTitle("Dossiers autorisés"),8);
         for(LibraryStore.Root root:roots){
             LinearLayout line=ui.row();
-            line.setBackground(ui.shape(MobileUi.SURFACE,14,MobileUi.LINE));
-            ui.pad(line,12,10,10,10);
+            ui.pad(line,0,8,0,8);
             line.addView(ui.icon("folder",MobileUi.ACCENT,24));
             LinearLayout labels=ui.column();
             ui.pad(labels,10,0,8,0);
@@ -343,8 +356,11 @@ public final class LibraryActivity extends Activity {
                         finally{runOnUiThread(()->{if(!destroyed){busy=false;reload(false);}});}
                     });
                 }).show());
+            unlink.setBackground(ui.ripple(Color.TRANSPARENT,12,0));
+            unlink.setContentDescription("Délier : "+root.name);
             line.addView(unlink);
-            ui.add(rootPanel,line,8);
+            ui.add(rootPanel,line,MobileUi.SPACE_1);
+            rootPanel.addView(ui.divider());
         }
     }
     private static final class ShelfEntry {
@@ -365,7 +381,7 @@ public final class LibraryActivity extends Activity {
         }
         offlineChapters.removeAllViews();
         if(chapters.isEmpty()){
-            ui.add(offlineChapters,ui.heading("Aucun chapitre téléchargé",19),8);
+            ui.add(offlineChapters,ui.emptyState("download","Aucun chapitre téléchargé",""),8);
             return;
         }
 
@@ -389,7 +405,6 @@ public final class LibraryActivity extends Activity {
             String number=chapter.optString("number");
             String name=chapter.optString("title","Chapitre "+number);
             LinearLayout row=ui.row();
-            row.setBackground(ui.shape(MobileUi.SURFACE,14,MobileUi.LINE));
             LinearLayout listen=ui.row();
             listen.setMinimumHeight(ui.dp(56));
             listen.setBackground(ui.ripple(android.graphics.Color.TRANSPARENT,14,0));
@@ -402,8 +417,9 @@ public final class LibraryActivity extends Activity {
             listen.setFocusable(true);
             listen.setOnClickListener(view->playOfflineChapter(chapter,title,name));
             row.addView(listen,new LinearLayout.LayoutParams(0,-2,1));
-            ui.action(row,ui.iconAction("trash","Supprimer : "+name,false,()->removeOfflineChapter(number,name)),0);
-            ui.add(offlineChapters,row,8);
+            ui.action(row,ui.plainIconAction("trash","Supprimer : "+name,false,()->removeOfflineChapter(number,name)),0);
+            ui.add(offlineChapters,row,MobileUi.SPACE_1);
+            offlineChapters.addView(ui.divider());
         }
     }
     private void playOfflineChapter(JSONObject chapter,String bookTitle,String name){
@@ -495,7 +511,8 @@ public final class LibraryActivity extends Activity {
         for(int i=renderedCount;i<end;i++){
             LinearLayout tile=shelfTile(shelf.get(i));
             if(!gridMode){
-                ui.add(itemPanel,tile,8);
+                if(i>0)itemPanel.addView(ui.divider());
+                ui.add(itemPanel,tile,MobileUi.SPACE_1);
                 continue;
             }
             if(i%columns==0){
@@ -518,17 +535,7 @@ public final class LibraryActivity extends Activity {
             :offlineOnly?"Les livres téléchargés apparaissent ici."
             :filtered?"Essayez un autre titre ou modifiez les filtres."
             :"Découvrez des livres ou liez un dossier pour commencer.";
-        LinearLayout empty=ui.column();
-        empty.setGravity(Gravity.CENTER_HORIZONTAL);
-        ui.pad(empty,20,26,20,22);
-        empty.setBackground(editorial.gradient());
-        empty.addView(ui.tileIcon(favoritesOnly?"heart":offlineOnly?"download":"library",MobileUi.ACCENT,56));
-        TextView heading=ui.heading(title,23);
-        heading.setGravity(Gravity.CENTER);
-        ui.add(empty,heading,14);
-        TextView hint=text(detail,14);
-        hint.setGravity(Gravity.CENTER);
-        ui.add(empty,hint,6);
+        LinearLayout empty=ui.emptyState(favoritesOnly?"heart":offlineOnly?"download":"library",title,detail);
         ui.boundedAction(empty,ui.button("Découvrir des livres",true,()->startActivity(new Intent(this,DiscoverActivity.class))),18);
         if(!favoritesOnly&&!offlineOnly)ui.boundedAction(empty,ui.button("Lier un dossier",false,()->pick(REFERENCED)),8);
         ui.add(itemPanel,empty,12);
@@ -550,7 +557,7 @@ public final class LibraryActivity extends Activity {
         }
         if(gridMode){
             FrameLayout mark=new FrameLayout(this);
-            mark.setBackground(ui.shape(MobileUi.BG,8,MobileUi.LINE));
+            mark.setBackground(ui.shape(MobileUi.BG,8,0));
             FrameLayout.LayoutParams glyph=new FrameLayout.LayoutParams(ui.dp(16),ui.dp(16),Gravity.CENTER);
             mark.addView(ui.icon(icon,MobileUi.ACCENT,16),glyph);
             FrameLayout.LayoutParams badge=new FrameLayout.LayoutParams(ui.dp(26),ui.dp(26),Gravity.TOP|Gravity.END);
@@ -559,8 +566,7 @@ public final class LibraryActivity extends Activity {
             int width=ui.dp(Math.max(84,(ui.contentWidth()-(ui.rail()?48:32)-(columns-1)*10)/columns));
             tile.addView(artwork,new LinearLayout.LayoutParams(-1,width*3/2));
         }else{
-            tile.setBackground(ui.shape(MobileUi.SURFACE,14,MobileUi.LINE));
-            ui.pad(tile,8,8,8,8);
+            ui.pad(tile,0,8,0,8);
             tile.addView(artwork,new LinearLayout.LayoutParams(ui.dp(56),ui.dp(76)));
         }
         artwork.setContentDescription(entry.title+" · "+format);
@@ -575,7 +581,7 @@ public final class LibraryActivity extends Activity {
         if(!gridMode)ui.pad(info,12,0,0,0);
         LinearLayout titleRow=ui.row();
         titleRow.addView(editorial.label(entry.title,gridMode?14:16),new LinearLayout.LayoutParams(0,-2,1));
-        FrameLayout more=ui.iconAction("more","Options : "+entry.title,false,()->{});
+        FrameLayout more=ui.plainIconAction("more","Options : "+entry.title,false,()->{});
         more.setOnClickListener(v->showShelfOptions(more,entry));
         titleRow.addView(more,new LinearLayout.LayoutParams(ui.dp(48),ui.dp(48)));
         info.addView(titleRow);

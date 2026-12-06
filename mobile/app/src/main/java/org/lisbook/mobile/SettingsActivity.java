@@ -2,8 +2,6 @@ package org.lisbook.mobile;
 import android.app.*;
 import android.content.*;
 import android.content.res.ColorStateList;
-import android.graphics.Color;
-import android.graphics.drawable.Drawable;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
@@ -13,22 +11,19 @@ public final class SettingsActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         ui=new MobileUi(this);
-        LinearLayout root=ui.column();
-        root.setBackgroundColor(MobileUi.BG);
-        ui.mountShell(this,root);
-        ui.systemInsets(root);
+        LinearLayout root=ui.mountPage(this);
         ScrollView scroll=new ScrollView(this);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         auxiliaryAudio=ui.new AuxiliaryAudio(root);
         ui.auxiliaryNav(this,root,"Settings");
         LinearLayout body=ui.column();
-        ui.pad(body,16,14,16,24);
+        ui.contentInsets(body,MobileUi.SPACE_3,MobileUi.SPACE_5);
         ui.content(scroll,body);
 
         LinearLayout header=ui.screenHeader("Paramètres");
         LinearLayout.LayoutParams back=new LinearLayout.LayoutParams(-2,-2);
         back.setMarginEnd(ui.dp(8));
-        header.addView(ui.backAction("Retour à l’écran précédent",this::finish),0,back);
+        header.addView(ui.plainBackAction("Retour à l’écran précédent",this::finish),0,back);
         ui.pinHeader(scroll,header);
 
         LinearLayout storage=section(body,"Bibliothèque et stockage",0);
@@ -40,24 +35,17 @@ public final class SettingsActivity extends Activity {
             startActivity(new Intent(this,MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("tab","Read")));
 
-        LinearLayout privacy=section(body,"Confidentialité",22);
+        LinearLayout privacy=section(body,"Confidentialité",MobileUi.SPACE_5);
         row(privacy,"trash","Historique local","Effacer les activités récentes",this::clearRecentHistory);
         addUpdateSettings(body);
-        sectionHeading(body,"À propos",22);
-        ui.add(body,ui.text("Lisbook · "+BuildConfig.VERSION_NAME+"\n"+BuildConfig.REVISION+" · "+BuildConfig.BUILT_AT,12,MobileUi.MUTED,false),10);
-        ui.add(body,ui.text("Application locale. Les droits des œuvres dépendent de leur source et du pays d’utilisation.",12,MobileUi.MUTED,false),12);
-    }
-    private void sectionHeading(LinearLayout parent,String title,int margin){
-        TextView heading=ui.heading(title,19);
-        if(Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
-        ui.add(parent,heading,margin);
+        ui.add(body,ui.sectionTitle("À propos"),MobileUi.SPACE_5);
+        ui.add(body,ui.text("Lisbook · "+BuildConfig.VERSION_NAME+"\n"+BuildConfig.REVISION+" · "+BuildConfig.BUILT_AT,12,MobileUi.MUTED,false),MobileUi.SPACE_2);
+        ui.add(body,ui.text("Application locale. Les droits des œuvres dépendent de leur source et du pays d’utilisation.",12,MobileUi.MUTED,false),MobileUi.SPACE_3);
     }
     private LinearLayout section(LinearLayout parent,String title,int margin){
-        sectionHeading(parent,title,margin);
-        LinearLayout panel=ui.column();
-        panel.setBackground(ui.shape(MobileUi.SURFACE,16,MobileUi.LINE));
-        panel.setClipToOutline(true);
-        ui.add(parent,panel,8);
+        ui.add(parent,ui.sectionTitle(title),margin);
+        LinearLayout panel=ui.panel();
+        ui.add(parent,panel,MobileUi.SPACE_2);
         return panel;
     }
     private void clearRecentHistory(){
@@ -70,40 +58,35 @@ public final class SettingsActivity extends Activity {
             }).show();
     }
     private void addUpdateSettings(LinearLayout body){
-        LinearLayout panel=section(body,"Mises à jour",22);
-        ui.pad(panel,14,14,14,12);
+        LinearLayout panel=section(body,"Mises à jour",MobileUi.SPACE_5);
+        ui.pad(panel,MobileUi.SPACE_4,MobileUi.SPACE_4,MobileUi.SPACE_4,MobileUi.SPACE_3);
 
         beta=getPreferences(MODE_PRIVATE).getBoolean("beta-channel",false);
         ui.add(panel,ui.text("Version installée",12,MobileUi.MUTED,false),0);
         ui.add(panel,ui.heading(BuildConfig.VERSION_NAME,21),4);
-        channelButton=ui.button(channelText(),false,this::chooseChannel);
-        channelButton.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-        ui.add(panel,channelButton,12);
+        channelButton=ui.iconLabelButton(channelText(),R.drawable.lucide_settings,false,this::chooseChannel);
+        ui.add(panel,channelButton,MobileUi.SPACE_3);
 
-        updateStatus=ui.text("Vérifiez les versions disponibles sur GitHub.",14,MobileUi.INK,false);
-        updateStatus.setBackground(ui.shape(MobileUi.BG,12,0));
-        updateStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        ui.pad(updateStatus,12,10,12,10);
-        ui.add(panel,updateStatus,12);
+        updateStatus=ui.statusText("Vérifiez les versions disponibles sur GitHub.");
+        updateStatus.setBackground(ui.shape(MobileUi.BG,MobileUi.CONTROL_RADIUS,0));
+        ui.pad(updateStatus,MobileUi.SPACE_3,MobileUi.SPACE_3,MobileUi.SPACE_3,MobileUi.SPACE_3);
+        ui.add(panel,updateStatus,MobileUi.SPACE_3);
 
-        updateButton=ui.button("Vérifier les mises à jour",false,this::checkUpdates);
-        addButtonIcon(updateButton,R.drawable.lucide_rotate_cw);
-        ui.add(panel,updateButton,10);
-        installButton=ui.button("Télécharger et installer",true,this::confirmUpdate);
-        addButtonIcon(installButton,R.drawable.lucide_download);
+        updateButton=ui.iconLabelButton("Vérifier les mises à jour",R.drawable.lucide_rotate_cw,false,this::checkUpdates);
+        ui.add(panel,updateButton,MobileUi.SPACE_2);
+        installButton=ui.iconLabelButton("Télécharger et installer",R.drawable.lucide_download,true,this::confirmUpdate);
         installButton.setVisibility(View.GONE);
         ui.add(panel,installButton,8);
         cancelUpdate=ui.button("Annuler le téléchargement",false,()->transferCancel.set(true));
         cancelUpdate.setVisibility(View.GONE);
         ui.add(panel,cancelUpdate,8);
-        releasesButton=ui.button("Voir les versions sur GitHub",false,this::openReleases);
-        addButtonIcon(releasesButton,R.drawable.lucide_chevron_right);
+        releasesButton=ui.iconLabelButton("Voir les versions sur GitHub",R.drawable.lucide_chevron_right,false,this::openReleases);
         ui.add(panel,releasesButton,8);
 
         Switch automatic=new Switch(this);
         automatic.setText("Vérifier à l’ouverture des paramètres");
         automatic.setTextColor(MobileUi.INK);
-        automatic.setMinHeight(ui.dp(48));
+        automatic.setMinHeight(ui.dp(MobileUi.TARGET));
         automatic.setSwitchPadding(ui.dp(12));
         int[][] checkedStates={{android.R.attr.state_checked},{}};
         automatic.setThumbTintList(new ColorStateList(checkedStates,new int[]{MobileUi.ACCENT,MobileUi.MUTED}));
@@ -115,14 +98,6 @@ public final class SettingsActivity extends Activity {
         });
         ui.add(panel,automatic,6);
         if(automatic.isChecked())checkUpdates();
-    }
-    private void addButtonIcon(Button button,int resource){
-        Drawable icon=getDrawable(resource).mutate();
-        icon.setBounds(0,0,ui.dp(18),ui.dp(18));
-        icon.setTintList(button.getTextColors());
-        button.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-        button.setCompoundDrawablesRelative(icon,null,null,null);
-        button.setCompoundDrawablePadding(ui.dp(8));
     }
     private void openReleases(){try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(detectedTag.isEmpty()?UpdateCheck.PAGE:UpdateCheck.PAGE+"/tag/"+detectedTag)));}catch(Exception e){updateStatus.setText("Navigateur indisponible.");}}
     private String channelText(){return "Canal : "+(beta?"Bêta":"Stable")+"  ▾";}
@@ -181,27 +156,11 @@ public final class SettingsActivity extends Activity {
     @Override protected void onDestroy(){transferCancel.set(true);super.onDestroy();}
     private void row(LinearLayout parent,String icon,String title,String detail,Runnable action){
         if(parent.getChildCount()>0){
-            View divider=new View(this);
-            divider.setBackgroundColor(MobileUi.LINE);
-            LinearLayout.LayoutParams dividerParams=new LinearLayout.LayoutParams(-1,ui.dp(1));
-            dividerParams.setMarginStart(ui.dp(60));
-            parent.addView(divider,dividerParams);
+            View divider=ui.divider();
+            ((LinearLayout.LayoutParams)divider.getLayoutParams()).setMarginStart(ui.dp(46));
+            parent.addView(divider);
         }
-        LinearLayout row=ui.row();
-        ui.pad(row,12,10,12,10);
-        row.setMinimumHeight(ui.dp(56));
-        row.setBackground(ui.ripple(Color.TRANSPARENT,0,0));
-        row.addView(ui.tileIcon(icon,MobileUi.ACCENT,36));
-        LinearLayout labels=ui.column();
-        ui.pad(labels,12,0,8,0);
-        labels.addView(ui.heading(title,15));
-        ui.add(labels,ui.text(detail,12,MobileUi.MUTED,false),4);
-        row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-        if(!"trash".equals(icon))row.addView(ui.icon("chevron",MobileUi.MUTED,20));
-        row.setContentDescription(title+". "+detail);
-        row.setFocusable(true);
-        row.setOnClickListener(v->action.run());
-        ui.add(parent,row,0);
+        ui.add(parent,ui.actionRow(icon,title,detail,action),0);
     }
     @Override protected void onStart(){super.onStart();auxiliaryAudio.start();}
     @Override protected void onStop(){auxiliaryAudio.stop();super.onStop();}

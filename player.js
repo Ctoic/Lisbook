@@ -109,7 +109,7 @@ document.addEventListener("DOMContentLoaded", () => {
     playlist.forEach((f,i) => {
       const option = document.createElement("option"); option.value = String(i); option.textContent = (i + 1) + ". " + f.name; tracks.append(option);
     });
-    tracks.disabled = !playlist.length; tracks.value = String(index);visualQueue.replaceChildren();playlist.forEach((f,i)=>{const li=document.createElement("li"),b=document.createElement("button");b.type="button";b.className="queue-track";b.textContent=(i+1)+". "+f.name;b.setAttribute("aria-current",i===index?"true":"false");b.addEventListener("click",()=>select(i,!audio.paused));li.append(b);visualQueue.append(li);});
+    tracks.disabled = !playlist.length; tracks.value = String(index);visualQueue.replaceChildren();playlist.forEach((f,i)=>{const li=document.createElement("li"),b=document.createElement("button");b.type="button";b.className="queue-track ui-button";b.textContent=(i+1)+". "+f.name;b.setAttribute("aria-current",i===index?"true":"false");b.addEventListener("click",()=>select(i,!audio.paused));li.append(b);visualQueue.append(li);});
     previous.disabled = up.disabled = index <= 0;
     next.disabled = down.disabled = index < 0 || index >= playlist.length - 1;
     remove.disabled = index < 0; clear.disabled = !playlist.length;
