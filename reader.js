@@ -31,6 +31,22 @@ document.addEventListener("DOMContentLoaded",async()=>{
   }
   const id=raw&&/^[1-9]\d{0,14}$/.test(raw)?Number(raw):null,invoke=(name,args={})=>core.invoke(name,args);
   let count=0,index=0,pdf=null,pdfTask=null,epub=null,book=null,busy=false,videoUrl=null,docKey="",renderedIndex=-1,pending=null,searchToken=0,tocToken=0,pdfItems=[],pdfViewport=null,epubStyles=[],epubAnchors=[],epubArt=[],imageUrls=[];
+  const video=el("reader-video"),videoPanel=el("reader-video-panel"),videoStatus=el("reader-video-status");
+  function closeVideo(){
+    const old=videoUrl;videoUrl=null;
+    video.pause();video.removeAttribute("src");video.load();
+    video.hidden=true;videoPanel.hidden=true;videoStatus.textContent="";
+    if(old)URL.revokeObjectURL(old);
+  }
+  el("reader-close-video").addEventListener("click",()=>{
+    closeVideo();readerFile.value="";el("reader-title").textContent=hubTitle;status.textContent=hubStatus;
+    chooseFile.focus();
+  });
+  video.addEventListener("loadedmetadata",()=>{if(videoUrl)videoStatus.textContent=tr("web.storage.ready");});
+  video.addEventListener("error",()=>{if(videoUrl)videoStatus.textContent=tr("web.storage.codec_error");});
+  video.addEventListener("playing",()=>{if(videoUrl)videoStatus.textContent=tr("web.player.playing");});
+  video.addEventListener("pause",()=>{if(videoUrl&&!video.error&&!video.ended)videoStatus.textContent=tr("web.player.paused");});
+  video.addEventListener("ended",()=>{if(videoUrl)videoStatus.textContent=tr("web.player.ended");});
   const prev=el("reader-prev"),next=el("reader-next");
   const theme=el("reader-theme"),size=el("reader-size");function preferences(){el("reader-text").dataset.theme=theme.value;el("reader-text").dataset.size=size.value;try{localStorage.setItem("lisbook-reader-theme",theme.value);localStorage.setItem("lisbook-reader-size",size.value);}catch{}}try{const t=localStorage.getItem("lisbook-reader-theme"),s=localStorage.getItem("lisbook-reader-size");if(["dark","paper","light"].includes(t))theme.value=t;if(["small","normal","large"].includes(s))size.value=s;}catch{}theme.addEventListener("change",preferences);size.addEventListener("change",preferences);preferences();
   const panel=el("reader-panel"),layout=panel.querySelector(".reader-layout"),notebook=el("reader-notebook"),main=el("main"),noteHome=document.createComment("notebook");
@@ -353,7 +369,6 @@ document.addEventListener("DOMContentLoaded",async()=>{
     readingMode(false);
     busy=true;
     readerFile.disabled=chooseFile.disabled=true;
-    const video=el("reader-video");
     try{
       if(pdfTask){await pdfTask.destroy();pdfTask=null;pdf=null;}
       epub=null;
@@ -366,12 +381,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
       canvas.hidden=true;
       el("reader-text").hidden=true;
       panel.hidden=true;
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
-      video.hidden=true;
-      if(videoUrl)URL.revokeObjectURL(videoUrl);
-      videoUrl=null;
+      closeVideo();
       el("reader-title").textContent=file.name;
       status.textContent=tr("common.loading");
       if(/\.pdf$/i.test(file.name)){
@@ -386,8 +396,9 @@ document.addEventListener("DOMContentLoaded",async()=>{
         count=epub.count;
       }else if(file.type.startsWith("video/")||/\.(mp4|mkv|webm|m4v)$/i.test(file.name)){
         videoUrl=URL.createObjectURL(file);
+        videoStatus.textContent=tr("common.loading");
+        videoPanel.hidden=false;video.hidden=false;
         video.src=videoUrl;
-        video.hidden=false;
         status.textContent=tr("web.reader.video_prompt");
         return;
       }else throw Error(tr("web.reader.unsupported"));
@@ -491,7 +502,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
     for(const element of chrome.keys())chromeObserver.observe(element);
   }
   window.addEventListener("resize",()=>panelRefit());
-  window.addEventListener("pagehide",()=>{saveScroll();if(pdfTask)pdfTask.destroy().catch(()=>{});if(videoUrl)URL.revokeObjectURL(videoUrl);clearImages();});
+  window.addEventListener("pagehide",()=>{saveScroll();if(pdfTask)pdfTask.destroy().catch(()=>{});closeVideo();clearImages();});
   if(nativeKey&&/^[a-f0-9]{32}$/.test(nativeKey)){
     el("reader-local").hidden=true;el("reader-default").hidden=true;
     try{
