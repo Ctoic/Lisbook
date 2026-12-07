@@ -157,6 +157,8 @@ public final class NativeSmoke extends Instrumentation {
             tapDescription(video,"Rétablir le son");
             tapDescription(video,"Plein écran");
             waitFor(()->hasDescription(video,"Quitter le plein écran"),"native fullscreen entry");
+            waitFor(()->nativeVideoOverlay(video),"native central transport overlay and full-size stage");
+            runOnMainSync(()->require(video.primaryControlStyled()&&video.videoControlsVisible(),"native primary button and paused controls visible"));
             runOnMainSync(video::onBackPressed);
             waitFor(()->hasDescription(video,"Plein écran"),"native fullscreen Back restores controls");
             android.util.Log.i("LisbookSmoke","PASS: native WebM first frame, playback, pause, seek, resume and fullscreen");
@@ -172,6 +174,7 @@ public final class NativeSmoke extends Instrumentation {
             android.util.Log.i("LisbookSmoke","PASS: native video persisted position");
         }finally{runOnMainSync(reopened::finish);waitForIdleSync();clip.delete();c.getSharedPreferences("video-progress",Context.MODE_PRIVATE).edit().clear().apply();}
     }
+    private boolean nativeVideoOverlay(VideoActivity video){java.util.concurrent.atomic.AtomicBoolean ok=new java.util.concurrent.atomic.AtomicBoolean();runOnMainSync(()->ok.set(video.immersiveOverlay()));return ok.get();}
     private Bundle progressArgs(float value){Bundle args=new Bundle();args.putFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,value);return args;}
     private boolean videoState(VideoActivity video,boolean playing,long min){
         java.util.concurrent.atomic.AtomicBoolean result=new java.util.concurrent.atomic.AtomicBoolean();
@@ -195,6 +198,7 @@ public final class NativeSmoke extends Instrumentation {
         runOnMainSync(()->visibleWebView(activity.getWindow().getDecorView()).evaluateJavascript("document.querySelector('[data-video-action=\\\"video.fullscreen\\\"]').click()",null));
         waitForWeb(activity,"document.getElementById('reader-video-panel').classList.contains('video-viewport-fullscreen') && Math.abs(document.getElementById('reader-video-panel').getBoundingClientRect().width-innerWidth)<2","Android WebView video fills its viewport");
         waitFor(()->videoSystemFullscreen(activity),"Android video hides system bars");
+        waitForWeb(activity,"(()=>{const p=document.getElementById(\'reader-video-panel\'),v=p.querySelector(\'video\'),b=p.querySelector(\'.video-primary-action\');return getComputedStyle(p).backgroundColor===\'rgb(0, 0, 0)\'&&getComputedStyle(b).backgroundColor===\'rgb(255, 255, 255)\'&&Math.abs(v.getBoundingClientRect().height-innerHeight)<2})()","Android fullscreen black canvas, legible central control and full-size video");
         saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-video-fullscreen");
         runOnMainSync(activity::onBackPressed);
         waitForWeb(activity,"!document.getElementById('reader-video-panel').classList.contains('video-viewport-fullscreen') && !document.getElementById('reader-video-panel').hidden","Android Back exits fullscreen without closing video");
@@ -316,9 +320,57 @@ public final class NativeSmoke extends Instrumentation {
         waitFor(()->hasWindowFocus(library),"system Back restores the same library activity");
         runOnMainSync(()->require(shelf.getScrollY()==position.get(),"back preserves library scroll position"));
     }
+    // AOSP Launcher3 can display an ANR dialog above an otherwise healthy
+    // instrumented activity on slow CI emulators. Recover only that identified
+    // external dialog; never dismiss an ANR from Lisbook or another process.
+    private boolean launcherAnrRecovered;
+    private String shellOutput(String command)throws IOException{
+        try(android.os.ParcelFileDescriptor.AutoCloseInputStream in=
+                new android.os.ParcelFileDescriptor.AutoCloseInputStream(getUiAutomation().executeShellCommand(command));
+            BufferedReader reader=new BufferedReader(new InputStreamReader(in,java.nio.charset.StandardCharsets.UTF_8))){
+            StringBuilder output=new StringBuilder();String line;
+            while((line=reader.readLine())!=null)output.append(line).append('\n');
+            return output.toString();
+        }
+    }
+    private boolean recoverLauncherAnr(Context c,Activity activity)throws Exception{
+        if(launcherAnrRecovered||hasWindowFocus(activity))return false;
+        java.util.concurrent.atomic.AtomicBoolean healthy=new java.util.concurrent.atomic.AtomicBoolean();
+        runOnMainSync(()->healthy.set(!activity.isFinishing()&&!activity.isDestroyed()&&activity.getWindow().getDecorView().isShown()));
+        if(!healthy.get())return false;
+        String windows=shellOutput("dumpsys window");
+        boolean launcherDialog=false,lisbookFocused=false;
+        for(String line:windows.split("\n")){
+            String trimmed=line.trim();
+            if(trimmed.startsWith("mCurrentFocus=")&&trimmed.contains("Application Not Responding: com.android.launcher3}"))launcherDialog=true;
+            if(trimmed.startsWith("mFocusedApp=")&&trimmed.contains(c.getPackageName()+"/"))lisbookFocused=true;
+        }
+        if(!launcherDialog||!lisbookFocused)return false;
+        launcherAnrRecovered=true;
+        android.util.Log.w("LisbookSmoke","CI infrastructure recovery: focused Launcher3 ANR over the existing Lisbook activity");
+        try{saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-launcher-anr");}
+        catch(IOException|RuntimeException captureError){android.util.Log.w("LisbookSmoke","Launcher ANR screenshot unavailable",captureError);}
+        // Recheck the precise overlay before force-stopping only the test
+        // emulator's launcher. Do not relaunch Lisbook or skip any assertion.
+        if(hasWindowFocus(activity))return true;
+        String current=shellOutput("dumpsys window");
+        boolean stillLauncher=false;
+        for(String line:current.split("\n"))if(line.trim().startsWith("mCurrentFocus=")&&line.contains("Application Not Responding: com.android.launcher3}"))stillLauncher=true;
+        if(!stillLauncher)return true;
+        String result=shellOutput("am force-stop com.android.launcher3");
+        android.util.Log.i("LisbookSmoke","Launcher3 recovery result: "+result.trim());
+        return true;
+    }
     private void waitForReaderWindow(Context c,Activity activity,String label)throws Exception{
         try{
-            waitFor(()->hasWindowFocus(activity),label);
+            try{waitFor(()->hasWindowFocus(activity),label);}
+            catch(AssertionError first){
+                if(!recoverLauncherAnr(c,activity))throw first;
+                // Require the same activity to regain real focus. The hardware
+                // Back, fullscreen, EPUB and persistence assertions still run.
+                waitFor(()->hasWindowFocus(activity),label+" after external Launcher3 recovery");
+                android.util.Log.i("LisbookSmoke","CI infrastructure recovery: same Lisbook window regained focus");
+            }
         }catch(AssertionError failure){
             try{saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-reader-back-failure");}
             catch(Exception captureError){failure.addSuppressed(captureError);}

@@ -121,6 +121,7 @@
     const toggle=()=>{if(video.paused||video.ended){if(video.ended)video.currentTime=0;video.play().catch(()=>{status.textContent=tr("web.storage.codec_error");});}else video.pause();};
     const jump=delta=>{if(Number.isFinite(video.duration))video.currentTime=Math.max(0,Math.min(video.duration,video.currentTime+delta));};
     const back=iconButton("video.rewind","rotate-ccw",()=>jump(-10)),play=iconButton("video.play","play",toggle),forward=iconButton("video.forward","rotate-cw",()=>jump(10));
+    play.classList.add("ui-button--primary","video-primary-action");
     let previousAction=null,nextAction=null;
     const previous=iconButton("video.previous","skip-back",()=>previousAction?.()),next=iconButton("video.next","skip-forward",()=>nextAction?.());
     previous.hidden=next.hidden=true;
@@ -170,11 +171,28 @@
         video.append(track);track.track.mode="showing";remove.hidden=false;
       }catch{if(token===generation)status.textContent=tr("video.subtitle_error");}
     });
+    const fullTitle=document.createElement("div");fullTitle.className="video-full-title";fullTitle.hidden=true;panel.prepend(fullTitle);
     const nativeVideoShell=navigator.userAgent.includes("LisbookAndroid/")&&location.origin==="https://appassets.androidplatform.net"&&panel.id==="reader-video-panel";
-    let viewportFull=false,fullPending=false;
+    let viewportFull=false,fullPending=false,hideTimer=0,keyboardMode=false;
     const fullActive=()=>viewportFull||document.fullscreenElement===panel;
+    function cancelHide(){clearTimeout(hideTimer);hideTimer=0;}
+    function keepControls(){cancelHide();panel.classList.remove("video-controls-hidden");}
+    function canHide(){return fullActive()&&!video.paused&&!video.ended&&!video.error&&!menu.open&&!(keyboardMode&&panel.contains(document.activeElement));}
+    function hideWhenReady(){
+      hideTimer=0;
+      if(!canHide())return;
+      // Short buffering/seek transitions, including loop boundaries, must not
+      // restart the inactivity deadline. Wait for playable data if necessary.
+      if(video.readyState<3){hideTimer=setTimeout(hideWhenReady,250);return;}
+      if(panel.contains(document.activeElement)&&document.activeElement!==panel)panel.focus({preventScroll:true});
+      panel.classList.add("video-controls-hidden");
+    }
+    function scheduleHide(){keepControls();if(canHide())hideTimer=setTimeout(hideWhenReady,3000);}
+    function resumeHide(){if(!hideTimer&&!panel.classList.contains("video-controls-hidden")&&canHide())hideTimer=setTimeout(hideWhenReady,3000);}
+    function closeMenu(){menu.open=false;}
+    function fullscreenTitle(){const title=document.getElementById(panel.id==="native-player"?"media-title":"reader-title");fullTitle.textContent=title?.textContent||tr("web.copy.video");fullTitle.title=title?.title||fullTitle.textContent;}
     function updateFull(){
-      const active=fullActive();window.LisbookIcons.set(full,active?"minimize":"maximize",tr(active?"video.exit_fullscreen":"video.fullscreen"));full.setAttribute("aria-pressed",String(active));
+      const active=fullActive();window.LisbookIcons.set(full,active?"minimize":"maximize",tr(active?"video.exit_fullscreen":"video.fullscreen"));full.setAttribute("aria-pressed",String(active));panel.classList.toggle("video-immersive",active);fullTitle.hidden=!active;closeMenu();if(active){fullscreenTitle();scheduleHide();}else keepControls();
     }
     function viewportFullscreen(value){
       if(viewportFull===value)return;
@@ -193,15 +211,29 @@
       }catch{status.textContent=tr("video.fullscreen_error");}finally{fullPending=false;updateFull();}
     });
     document.addEventListener("fullscreenchange",updateFull);
-    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&viewportFull){event.preventDefault();viewportFullscreen(false);full.focus();}});
+    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&menu.open){event.preventDefault();event.stopPropagation();closeMenu();more.focus();}else if(event.key==="Escape"&&viewportFull){event.preventDefault();viewportFullscreen(false);full.focus();}});
     panel.addEventListener("lisbook-exit-video-fullscreen",()=>{if(viewportFull)viewportFullscreen(false);});
-    updateFull();
-    const volumeGroup=document.createElement("div");volumeGroup.className="video-volume-group";volumeGroup.append(mute,volume);
-    bar.append(volumeGroup,loop,label,add,remove,full,pip,file);video.after(transport,bar);video.removeAttribute("controls");sync();
+    const menu=document.createElement("details");menu.className="video-extra";
+    const more=document.createElement("summary");more.className="ui-icon-button";window.LisbookIcons.set(more,"ellipsis-vertical",tr("web.copy.playback_options"));
+    const extras=document.createElement("div");extras.className="video-extra-panel";
+    const volumeGroup=document.createElement("label");volumeGroup.className="video-extra-volume";volumeGroup.append(document.createTextNode(tr("video.volume")),volume);
+    const menuAction=(element,key)=>{const text=document.createElement("span");text.textContent=tr(key);element.append(text);element.classList.add("video-extra-action");element.addEventListener("click",()=>{closeMenu();scheduleHide();});};
+    menuAction(remove,"video.remove_subtitles");menuAction(pip,"video.pip");
+    extras.append(volumeGroup,remove,pip);menu.append(more,extras);
+    menu.addEventListener("toggle",()=>{if(menu.open)keepControls();else scheduleHide();});
+    document.addEventListener("pointerdown",event=>{if(menu.open&&!menu.contains(event.target))closeMenu();});
+    panel.addEventListener("pointerdown",event=>{keyboardMode=false;if(event.target!==video)scheduleHide();});
+    panel.addEventListener("pointermove",event=>{if(event.pointerType==="mouse"&&fullActive()){keyboardMode=false;scheduleHide();}});
+    panel.addEventListener("keydown",()=>{keyboardMode=true;keepControls();});
+    panel.addEventListener("focusout",event=>{if(!panel.contains(event.relatedTarget))scheduleHide();});
+    video.addEventListener("click",()=>{if(fullActive()){if(panel.classList.contains("video-controls-hidden"))scheduleHide();else if(!video.paused){keepControls();panel.classList.add("video-controls-hidden");}}else toggle();});
+    for(const event of ["play","playing","canplay"])video.addEventListener(event,resumeHide);
+    for(const event of ["pause","ended","error","emptied"])video.addEventListener(event,keepControls);
+    bar.append(mute,loop,label,add,full,menu,file);video.after(transport,bar);video.removeAttribute("controls");updateFull();sync();
     return Object.freeze({
       show(){bar.hidden=false;transport.hidden=false;sync();},
       neighbours(before,after){previousAction=typeof before==="function"?before:null;nextAction=typeof after==="function"?after:null;previous.hidden=!previousAction;next.hidden=!nextAction;},
-      reset(){if(viewportFull)viewportFullscreen(false);previousAction=nextAction=null;previous.hidden=next.hidden=true;clearTrack();video.playbackRate=1;video.loop=false;select.value="1";bar.hidden=true;transport.hidden=true;if(document.pictureInPictureElement===video&&document.exitPictureInPicture)document.exitPictureInPicture().catch(()=>{});if(document.fullscreenElement===panel)document.exitFullscreen().catch(()=>{});}
+      reset(){keyboardMode=false;closeMenu();keepControls();if(viewportFull)viewportFullscreen(false);previousAction=nextAction=null;previous.hidden=next.hidden=true;clearTrack();video.playbackRate=1;video.loop=false;select.value="1";bar.hidden=true;transport.hidden=true;if(document.pictureInPictureElement===video&&document.exitPictureInPicture)document.exitPictureInPicture().catch(()=>{});if(document.fullscreenElement===panel)document.exitFullscreen().catch(()=>{});}
     });
   }
   // Android owns its embedded reader's appearance; Web/Windows own theirs.
