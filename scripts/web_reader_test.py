@@ -141,8 +141,10 @@ try:
         expect(page.locator("#reader-notes-list")).to_contain_text("EPUB note")
         expect(page.locator("#reader-notes-list")).not_to_contain_text("PDF note")
         page.locator("#reader-notes-tag").select_option("")
-        expect(page.locator("#reader-saved-list")).to_contain_text("test.epub")
-        page.locator(".reader-saved-item").filter(has_text="test.epub").get_by_role("button",name="Reprendre").click()
+        # The display title omits the extension; the original filename identifies the item.
+        saved_epub_title=page.locator('#reader-saved-list .reader-saved-title[title="test.epub"]')
+        expect(saved_epub_title).to_have_text("test")
+        page.locator("#reader-saved-list .reader-saved-item").filter(has=page.locator('.reader-saved-title[title="test.epub"]')).get_by_role("button",name="Reprendre").click()
         expect(page.locator("#chapter-title")).to_have_text("Second chapter")
         page.locator("#reader-prev").click()
         expect(page.locator("#chapter-text mark.green")).to_contain_text("knowledge")
@@ -203,6 +205,13 @@ try:
         page.wait_for_function("()=>Math.abs(document.querySelector('#reader-video-panel').getBoundingClientRect().width-innerWidth)<2")
         page.get_by_role("button",name="Quitter le plein écran",exact=True).click()
         page.wait_for_function("()=>!document.body.classList.contains('video-fullscreen-active')")
+        # Escape must leave the fallback fullscreen, keep the video open and restore focus.
+        page.get_by_role("button",name="Plein écran",exact=True).click()
+        page.wait_for_function("()=>document.body.classList.contains('video-fullscreen-active')")
+        page.keyboard.press("Escape")
+        page.wait_for_function("()=>!document.body.classList.contains('video-fullscreen-active')")
+        expect(page.locator("#reader-video-panel")).to_be_visible()
+        expect(page.get_by_role("button",name="Plein écran",exact=True)).to_be_focused()
         page.evaluate("()=>delete document.querySelector('#reader-video-panel').requestFullscreen")
         page.set_viewport_size(original_viewport)
         page.locator("#reader-save-video").click()
@@ -216,8 +225,9 @@ try:
         assert not external,external
         assert not errors,errors
         page.goto(base+"/library.html?format=video")
-        card=page.locator(".library-card").filter(has_text="test.webm")
+        card=page.locator(".library-card").filter(has=page.locator('h3[title="test.webm"]'))
         expect(card).to_be_visible()
+        expect(card.locator("h3")).to_have_text("test")
         card.get_by_role("link",name="Reprendre la vidéo",exact=True).click()
         expect(page.locator("#reader-video")).to_be_visible()
         page.wait_for_function("()=>document.querySelector('#reader-video').videoWidth===160")
