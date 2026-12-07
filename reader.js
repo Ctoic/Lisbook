@@ -93,7 +93,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
   video.addEventListener("loadedmetadata",()=>{if(!videoUrl)return;
     if(resumeAt>0&&resumeAt<video.duration){restoringVideo=true;video.currentTime=resumeAt;if(!video.seeking)restoringVideo=false;}
     else restoringVideo=false;
-    resumeAt=0;videoStatus.textContent=tr("web.storage.ready");
+    resumeAt=0;videoStatus.textContent=tr("web.storage.ready");updateFileMeta(video.duration);
   });
   video.addEventListener("error",()=>{if(videoUrl)videoStatus.textContent=tr("web.storage.codec_error");});
   video.addEventListener("playing",()=>{if(videoUrl)videoStatus.textContent=tr("web.player.playing");});
@@ -508,7 +508,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
         row.className="reader-saved-item";
         const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("p");
         const pdfDocument=/\.pdf$/i.test(d.name);
-        title.textContent=d.name+(d.favorite?" · ♥":"");
+        title.textContent=window.LisbookLibrary.fileDisplayTitle(d.name)+(d.favorite?" · ♥":"");title.title=d.name;title.className="reader-saved-title";
         let position=0;
         try{position=Number(localStorage.getItem("lisbook-position-"+d.key))||0;}catch{}
         meta.textContent=(pdfDocument?"PDF":"EPUB")+" · "+tr(pdfDocument?"web.copy.page_number":"web.copy.section_number",{number:position+1})+(d.collection?" · "+d.collection:"");
@@ -590,7 +590,8 @@ document.addEventListener("DOMContentLoaded",async()=>{
     const recovery=document.createElement("div");recovery.className="ui-actions reader-source-recovery";recovery.hidden=true;
     const retry=document.createElement("button"),pick=document.createElement("button");retry.type=pick.type="button";retry.className="ui-button";pick.className="ui-button ui-button--primary";
     retry.textContent=tr("common.retry");pick.textContent=tr("web.copy.choose_file");recovery.append(retry,pick);status.after(recovery);
-    retry.addEventListener("click",()=>loadNativeDocument());pick.addEventListener("click",()=>{recovery.hidden=true;el("reader-local").hidden=false;chooseFile.click();});
+    retry.addEventListener("click",()=>loadNativeDocument());pick.addEventListener("click",()=>{el("reader-local").hidden=false;chooseFile.click();});
+    readerFile.addEventListener("change",()=>{if(readerFile.files.length)recovery.hidden=true;});
     async function loadNativeDocument(){
       if(busy)return;busy=true;recovery.hidden=true;status.textContent=tr("common.loading");
       try{
