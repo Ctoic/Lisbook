@@ -351,6 +351,7 @@
   "web.player.paused",
   "web.player.playing",
   "web.reader.back_previous",
+  "web.reader.file_details",
   "web.storage.available",
   "web.storage.codec_error",
   "web.storage.linked",

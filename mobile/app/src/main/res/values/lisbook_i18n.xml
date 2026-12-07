@@ -353,6 +353,7 @@
     <string name="l10n_web_player_paused" formatted="false">"En pause"</string>
     <string name="l10n_web_player_playing" formatted="false">"Lecture"</string>
     <string name="l10n_web_reader_back_previous" formatted="false">"Retour à l’écran précédent"</string>
+    <string name="l10n_web_reader_file_details" formatted="false">"Détails du fichier"</string>
     <string name="l10n_web_storage_available" formatted="false">"Disponible"</string>
     <string name="l10n_web_storage_codec_error" formatted="false">"Fichier indisponible ou codec non pris en charge."</string>
     <string name="l10n_web_storage_linked" formatted="false">"Dossier lié"</string>
