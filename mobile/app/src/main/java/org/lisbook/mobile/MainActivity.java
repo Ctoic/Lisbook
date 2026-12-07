@@ -426,6 +426,37 @@ public final class MainActivity extends AppearanceActivity {
     private WebResourceResponse blocked(int code){
         return new WebResourceResponse("text/plain","UTF-8",code,code==404?"Not Found":"Forbidden",Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(new byte[0]));
     }
+    /** Never let a revoked SAF grant or a provider failure escape the local URL handler. */
+    private WebResourceResponse localDocumentResponse(String path){
+        String[] parts=path.split("/");
+        boolean linked="linked-ebook".equals(parts[1]),metadata="metadata".equals(parts[3]);
+        String key=parts[2];
+        try{
+            Map<String,String> headers=new HashMap<>();
+            headers.put("Cache-Control","no-store");headers.put("X-Content-Type-Options","nosniff");
+            headers.put("Referrer-Policy","no-referrer");
+            if(linked){
+                LibraryStore.Item item=LinkedDocuments.find(this,key);
+                if(item==null)return blocked(404);
+                if(metadata){
+                    byte[] json=new org.json.JSONObject().put("title",LinkedDocuments.title(item.name)).put("kind",item.kind).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    headers.put("Content-Length",Integer.toString(json.length));
+                    return new WebResourceResponse("application/json","UTF-8",200,"OK",headers,new ByteArrayInputStream(json));
+                }
+                return new WebResourceResponse(item.kind.equals("pdf")?"application/pdf":"application/epub+zip",null,200,"OK",headers,LinkedDocuments.open(this,item));
+            }
+            DocumentStore docs=new DocumentStore(this);org.json.JSONObject meta=docs.get(key);
+            if(meta==null)return blocked(404);
+            if(metadata){
+                byte[] json=meta.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);headers.put("Content-Length",Integer.toString(json.length));
+                return new WebResourceResponse("application/json","UTF-8",200,"OK",headers,new ByteArrayInputStream(json));
+            }
+            String kind=meta.optString("kind");File file=docs.file(key,kind);
+            headers.put("Content-Length",Long.toString(file.length()));
+            return new WebResourceResponse(kind.equals("pdf")?"application/pdf":"application/epub+zip",null,200,"OK",headers,new FileInputStream(file));
+        }catch(SecurityException denied){return blocked(403);}
+        catch(Exception unavailable){return blocked(404);}
+    }
     @Override public void onCreate(Bundle state){
         // The manifest launch theme is only for Android's starting window.
         // Use the normal activity theme for the actual reader and release the
@@ -480,14 +511,7 @@ public final class MainActivity extends AppearanceActivity {
                 Uri uri=req.getUrl();
                 if(!local(uri)||!"GET".equals(req.getMethod()))return blocked(403);
                 String path=uri.getPath();
-                if(path!=null&&path.matches("/linked-ebook/[a-f0-9]{32}/(metadata|book)")){String[] parts=path.split("/");LibraryStore.Item item=LinkedDocuments.find(MainActivity.this,parts[2]);if(item==null)return blocked(404);try{Map<String,String> headers=new HashMap<>();headers.put("Cache-Control","no-store");headers.put("X-Content-Type-Options","nosniff");if(parts[3].equals("metadata"))return new WebResourceResponse("application/json","UTF-8",200,"OK",headers,new ByteArrayInputStream(new org.json.JSONObject().put("title",LinkedDocuments.title(item.name)).put("kind",item.kind).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));return new WebResourceResponse(item.kind.equals("pdf")?"application/pdf":"application/epub+zip",null,200,"OK",headers,LinkedDocuments.open(MainActivity.this,item));}catch(Exception e){return blocked(404);}}
-                if(path!=null&&path.matches("/saved-ebook/[a-f0-9]{32}/(metadata|book)")){
-                    String[] parts=path.split("/");DocumentStore docs=new DocumentStore(MainActivity.this);org.json.JSONObject meta=docs.get(parts[2]);if(meta==null)return blocked(404);
-                    try{Map<String,String> headers=new HashMap<>();headers.put("Cache-Control","no-store");headers.put("X-Content-Type-Options","nosniff");
-                        if(parts[3].equals("metadata"))return new WebResourceResponse("application/json","UTF-8",200,"OK",headers,new ByteArrayInputStream(meta.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-                        String kind=meta.optString("kind");return new WebResourceResponse(kind.equals("pdf")?"application/pdf":"application/epub+zip",null,200,"OK",headers,new FileInputStream(docs.file(parts[2],kind)));
-                    }catch(IOException e){return blocked(404);}
-                }
+                if(path!=null&&path.matches("/(linked|saved)-ebook/[a-f0-9]{32}/(metadata|book)"))return localDocumentResponse(path);
                 if(path==null||!path.startsWith("/"))return blocked(404);
                 path=path.substring(1);if(path.isEmpty())path="index.html";
                 if(!path.matches("[A-Za-z0-9_./-]+")||Arrays.stream(path.split("/",-1)).anyMatch(x->x.isEmpty()||x.equals(".")||x.equals("..")))return blocked(403);
