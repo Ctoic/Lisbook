@@ -225,7 +225,16 @@
     picker.value=appearance;
     picker.addEventListener("change",()=>{applyAppearance(picker.value);try{localStorage.setItem(appearanceKey,appearance);}catch{document.getElementById("appearance-status").textContent=window.LisbookI18n?.t("settings.save_error")||"Préférence non enregistrée."; }});
   });
+  // Presentation only: never rename the underlying imported file or change its identity.
+  function fileDisplayTitle(name){
+    const raw=String(name||"");return raw.replace(/\.(pdf|epub|mp4|m4v|webm|mkv|mp3|m4a|wav|ogg|flac|aac)$/i,"").replace(/\s*\([^)]*(?:z-library|z-lib|1lib)[^)]*\)/gi,"").replace(/_+/g," ").replace(/\s+/g," ").trim()||raw;
+  }
+  function fileSizeLabel(bytes){
+    if(!Number.isFinite(bytes)||bytes<=0)return "";
+    return new Intl.NumberFormat(document.documentElement.lang||"fr",{style:"unit",unit:"megabyte",unitDisplay:"short",maximumFractionDigits:1}).format(bytes/1000000);
+  }
   window.LisbookLibrary=Object.freeze({
+    fileDisplayTitle,fileSizeLabel,
     documents,videos,validVideo,videoOptions,
     activity,clock,
     async setCollection(id,value){const db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction("books","readwrite"),store=tx.objectStore("books"),req=store.get(id);req.onsuccess=()=>{if(req.result){req.result.collection=String(value).trim().slice(0,80);store.put(req.result);}};tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error("Collection non enregistrée"));});},
