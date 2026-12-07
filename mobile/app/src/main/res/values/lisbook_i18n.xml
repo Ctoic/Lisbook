@@ -325,6 +325,7 @@
     <string name="l10n_web_copy_next_chapter" formatted="false">"Chapitre suivant"</string>
     <string name="l10n_web_copy_offline" formatted="false">"Hors ligne"</string>
     <string name="l10n_web_copy_open_file" formatted="false">"Ouvrir un fichier"</string>
+    <string name="l10n_web_copy_playback_options" formatted="false">"Options de lecture"</string>
     <string name="l10n_web_copy_playback_position" formatted="false">"Position de lecture"</string>
     <string name="l10n_web_copy_prev_chapter" formatted="false">"Chapitre précédent"</string>
     <string name="l10n_web_copy_previous" formatted="false">"Précédent"</string>
