@@ -418,10 +418,19 @@ try:
             z.writestr("OPS/b.xhtml","<html><body><h1>Next section</h1><p>End.</p></body></html>")
         tablet=browser.new_context(locale="fr-FR",viewport={"width":800,"height":1100},user_agent="Mozilla/5.0 LisbookAndroid/1.0",has_touch=True)
         tp=tablet.new_page()
+        # Exercise the production virtual origin without relaxing the reader's origin guard.
+        from urllib.parse import urlsplit
+        def virtual_android(route):
+            path=urlsplit(route.request.url).path
+            if path.startswith("/reader-shell/"):
+                route.fulfill(status=204,body="")
+            else:
+                route.fulfill(response=route.fetch(url=base+path))
+        tp.route("https://appassets.androidplatform.net/**",virtual_android)
         key="a"*32
         tp.route("**/linked-ebook/"+key+"/metadata",lambda route:route.fulfill(json={"title":"Tablet book","kind":"epub"}))
         tp.route("**/linked-ebook/"+key+"/book",lambda route:route.fulfill(body=(root/"tablet.epub").read_bytes(),content_type="application/epub+zip"))
-        tp.goto(base+"/reader.html?linked="+key)
+        tp.goto("https://appassets.androidplatform.net/reader.html?linked="+key)
         expect(tp.locator("#chapter-title")).to_have_text("Long section")
         expect(tp.locator("#reader-horizontal")).to_be_visible()
         assert tp.locator("#chapter-text").evaluate("(e)=>e.scrollWidth>e.clientWidth*2")
