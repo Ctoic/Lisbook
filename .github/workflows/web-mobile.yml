@@ -173,11 +173,9 @@ jobs:
             adb shell wm dismiss-keyguard
             adb shell dumpsys webviewupdate
             # Avoid starting UI instrumentation while the freshly booted system is still initializing.
-            for attempt in $(seq 1 30); do
-              if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | grep -F com.android.launcher3; then break; fi
-              sleep 2
-            done
+            for attempt in $(seq 1 30); do if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | grep -F com.android.launcher3; then break; fi; sleep 2; done
             test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+            adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | grep -F com.android.launcher3
             adb install -r mobile/app/build/outputs/apk/debug/app-debug.apk
             adb install -r mobile/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w org.lisbook.mobile.test/org.lisbook.mobile.NativeSmoke | tee native-smoke.txt
