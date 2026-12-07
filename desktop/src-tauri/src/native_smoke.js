@@ -45,7 +45,14 @@
       require(localStorage.getItem("lisbook-app-theme")===expected.theme,"Appearance preference not persisted");
       require(document.querySelector(".app-nav a")?.textContent.trim()===expected.home,"Wrong navigation language: "+diag());
       await wait(()=>document.querySelectorAll(".workspace-item").length===4&&el("workspace-count")?.textContent===expected.count,"workspace index "+locale,diag);
-      require(items.every(item=>[...document.querySelectorAll(".workspace-item h3")].some(h=>h.textContent===item.relative)),"Indexed fixture missing from workspace");
+      // Preserve the original fixture identity while checking the compact display separately.
+      const fixtureTitles={"audio.wav":"audio","video.webm":"video","sample.pdf":"sample","sample.epub":"sample"};
+      const headings=[...document.querySelectorAll(".workspace-item h3")];
+      require(items.every(item=>headings.some(h=>h.title===item.relative)),"Indexed fixture missing from workspace: "+diag());
+      for(const item of items){
+        const heading=headings.find(h=>h.title===item.relative);
+        require(Object.hasOwn(fixtureTitles,item.relative)&&heading.textContent===fixtureTitles[item.relative],"Unexpected fixture display title: "+item.relative);
+      }
       for(const [name,selector] of [["audio.wav","native-audio"],["video.webm","native-video"]]){
         const card=await wait(()=>[...document.querySelectorAll(".workspace-item")].find(x=>x.querySelector("h3")?.title===name),"card "+name);
         const button=[...card.querySelectorAll("button")].find(x=>x.dataset.action==="play");

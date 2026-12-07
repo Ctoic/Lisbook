@@ -272,7 +272,11 @@ try:
         expect(mp.locator("#native-mode")).to_be_visible()
         mp.locator("#managed").click()
         expect(mp.locator("#workspace-count")).to_contain_text("2 fichiers")
-        expect(mp.locator(".workspace-item h3").first).to_have_text("Audiobooks/Chapter 2.wav")
+        # Natural order uses original paths; the visible title omits the path and extension.
+        headings=mp.locator(".workspace-item h3")
+        expect(headings).to_have_text(["Chapter 2","Chapter 10"])
+        expect(headings.nth(0)).to_have_attribute("title","Audiobooks/Chapter 2.wav")
+        expect(headings.nth(1)).to_have_attribute("title","Audiobooks/Chapter 10.wav")
         mp.get_by_role("button",name="☆ Modifier les informations").first.click()
         mp.locator("#edit-favorite").check()
         mp.locator("#edit-collection").fill("Science")
