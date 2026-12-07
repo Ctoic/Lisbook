@@ -175,8 +175,20 @@
     const nativeVideoShell=navigator.userAgent.includes("LisbookAndroid/")&&location.origin==="https://appassets.androidplatform.net"&&panel.id==="reader-video-panel";
     let viewportFull=false,fullPending=false,hideTimer=0,keyboardMode=false;
     const fullActive=()=>viewportFull||document.fullscreenElement===panel;
-    function keepControls(){clearTimeout(hideTimer);panel.classList.remove("video-controls-hidden");}
-    function scheduleHide(){keepControls();if(!fullActive()||video.paused||video.ended||video.error||menu.open)return;hideTimer=setTimeout(()=>{if(!fullActive()||video.paused||video.error||menu.open||(keyboardMode&&panel.contains(document.activeElement)))return;if(panel.contains(document.activeElement)&&document.activeElement!==panel)panel.focus({preventScroll:true});panel.classList.add("video-controls-hidden");},3000);}
+    function cancelHide(){clearTimeout(hideTimer);hideTimer=0;}
+    function keepControls(){cancelHide();panel.classList.remove("video-controls-hidden");}
+    function canHide(){return fullActive()&&!video.paused&&!video.ended&&!video.error&&!menu.open&&!(keyboardMode&&panel.contains(document.activeElement));}
+    function hideWhenReady(){
+      hideTimer=0;
+      if(!canHide())return;
+      // Short buffering/seek transitions, including loop boundaries, must not
+      // restart the inactivity deadline. Wait for playable data if necessary.
+      if(video.readyState<3){hideTimer=setTimeout(hideWhenReady,250);return;}
+      if(panel.contains(document.activeElement)&&document.activeElement!==panel)panel.focus({preventScroll:true});
+      panel.classList.add("video-controls-hidden");
+    }
+    function scheduleHide(){keepControls();if(canHide())hideTimer=setTimeout(hideWhenReady,3000);}
+    function resumeHide(){if(!hideTimer&&!panel.classList.contains("video-controls-hidden")&&canHide())hideTimer=setTimeout(hideWhenReady,3000);}
     function closeMenu(){menu.open=false;}
     function fullscreenTitle(){const title=document.getElementById(panel.id==="native-player"?"media-title":"reader-title");fullTitle.textContent=title?.textContent||tr("web.copy.video");fullTitle.title=title?.title||fullTitle.textContent;}
     function updateFull(){
@@ -215,12 +227,13 @@
     panel.addEventListener("keydown",()=>{keyboardMode=true;keepControls();});
     panel.addEventListener("focusout",event=>{if(!panel.contains(event.relatedTarget))scheduleHide();});
     video.addEventListener("click",()=>{if(fullActive()){if(panel.classList.contains("video-controls-hidden"))scheduleHide();else if(!video.paused){keepControls();panel.classList.add("video-controls-hidden");}}else toggle();});
-    for(const event of ["playing","pause","ended","error","waiting"])video.addEventListener(event,()=>{if(event==="playing")scheduleHide();else keepControls();});
+    for(const event of ["play","playing","canplay"])video.addEventListener(event,resumeHide);
+    for(const event of ["pause","ended","error","emptied"])video.addEventListener(event,keepControls);
     bar.append(mute,loop,label,add,full,menu,file);video.after(transport,bar);video.removeAttribute("controls");updateFull();sync();
     return Object.freeze({
       show(){bar.hidden=false;transport.hidden=false;sync();},
       neighbours(before,after){previousAction=typeof before==="function"?before:null;nextAction=typeof after==="function"?after:null;previous.hidden=!previousAction;next.hidden=!nextAction;},
-      reset(){closeMenu();keepControls();if(viewportFull)viewportFullscreen(false);previousAction=nextAction=null;previous.hidden=next.hidden=true;clearTrack();video.playbackRate=1;video.loop=false;select.value="1";bar.hidden=true;transport.hidden=true;if(document.pictureInPictureElement===video&&document.exitPictureInPicture)document.exitPictureInPicture().catch(()=>{});if(document.fullscreenElement===panel)document.exitFullscreen().catch(()=>{});}
+      reset(){keyboardMode=false;closeMenu();keepControls();if(viewportFull)viewportFullscreen(false);previousAction=nextAction=null;previous.hidden=next.hidden=true;clearTrack();video.playbackRate=1;video.loop=false;select.value="1";bar.hidden=true;transport.hidden=true;if(document.pictureInPictureElement===video&&document.exitPictureInPicture)document.exitPictureInPicture().catch(()=>{});if(document.fullscreenElement===panel)document.exitFullscreen().catch(()=>{});}
     });
   }
   // Android owns its embedded reader's appearance; Web/Windows own theirs.
