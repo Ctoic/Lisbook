@@ -34,7 +34,8 @@ public final class VideoActivity extends AppearanceActivity {
     private String mime;
     private PlayerView surface;
     private ExoPlayer player;
-    private TextView status, times;
+    private TextView status, times, fileMeta;
+    private String originalFileName="",fileFormat="",fileSize="";
     private View play, pause, rewind, forward, subtitles, headerView, titleView, external, controlPane;
     private boolean wide;
     private android.widget.FrameLayout mute, loop, volumeControl, fullscreen;
@@ -75,9 +76,19 @@ public final class VideoActivity extends AppearanceActivity {
         header.addView(ui.plainBackAction(tr(R.string.l10n_common_back),this::finish),0);
         ui.add(root,header,0);headerView=header;
         String name=getIntent().getStringExtra("title");
-        TextView title=ui.heading(name==null?tr(R.string.l10n_web_copy_video):name,17);
-        title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        ui.add(root,title,MobileUi.SPACE_1);titleView=title;
+        originalFileName=name==null?tr(R.string.l10n_web_copy_video):name;
+        fileFormat=mime.substring(mime.indexOf('/')+1).toUpperCase(java.util.Locale.ROOT);
+        int dot=originalFileName.lastIndexOf('.');if(dot>=0&&dot<originalFileName.length()-1&&originalFileName.length()-dot<=6)fileFormat=originalFileName.substring(dot+1).toUpperCase(java.util.Locale.ROOT);
+        try(android.database.Cursor c=getContentResolver().query(source,new String[]{android.provider.OpenableColumns.SIZE},null,null,null)){
+            if(c!=null&&c.moveToFirst()&&!c.isNull(0)&&c.getLong(0)>0)fileSize=android.text.format.Formatter.formatShortFileSize(this,c.getLong(0));
+        }catch(Exception ignored){}
+        LinearLayout titleBlock=ui.column(),titleRow=ui.row();
+        TextView title=ui.heading(LinkedDocuments.title(originalFileName),17);
+        title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setTooltipText(originalFileName);
+        titleRow.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        ui.action(titleRow,ui.plainIconAction("more",tr(R.string.l10n_web_reader_file_details),false,()->new LisbookDialog.Builder(this).setTitle(tr(R.string.l10n_web_reader_file_details)).setMessage(originalFileName+"\n\n"+fileMetadata()).setPositiveButton(tr(R.string.l10n_common_close),null).show()),0);
+        titleBlock.addView(titleRow);fileMeta=ui.text(fileMetadata(),12,ui.MUTED,false);fileMeta.setMaxLines(1);fileMeta.setEllipsize(android.text.TextUtils.TruncateAt.END);titleBlock.addView(fileMeta);
+        ui.add(root,titleBlock,MobileUi.SPACE_1);titleView=titleBlock;
 
         android.content.res.Configuration cfg=getResources().getConfiguration();
         wide=cfg.screenWidthDp>cfg.screenHeightDp&&cfg.screenWidthDp>=600;
@@ -190,8 +201,10 @@ public final class VideoActivity extends AppearanceActivity {
     }
     private long duration(){if(player==null)return 0;long d=player.getDuration();return d==C.TIME_UNSET?0:Math.max(0,d);}
     private static String clock(long ms){long s=Math.max(0,ms)/1000;return String.format(java.util.Locale.ROOT,"%d:%02d",s/60,s%60);}
+    private String fileMetadata(){return fileFormat+(duration()>0?" · "+clock(duration()):"")+(fileSize.isEmpty()?"":" · "+fileSize);}
     private void refresh(){
         if(seek==null)return;
+        if(fileMeta!=null&&!fileMetadata().contentEquals(fileMeta.getText()))fileMeta.setText(fileMetadata());
         long d=duration(),p=player==null?position:Math.max(0,player.getCurrentPosition());
         boolean ready=player!=null&&!failed&&(player.getPlaybackState()==Player.STATE_READY||player.getPlaybackState()==Player.STATE_ENDED);
         boolean wantsPlay=player!=null&&player.getPlayWhenReady()&&player.getPlaybackState()!=Player.STATE_ENDED;
