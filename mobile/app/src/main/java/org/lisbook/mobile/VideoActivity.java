@@ -368,6 +368,9 @@ public final class VideoActivity extends AppearanceActivity {
     }
     // Package-private read-only observations for real decoder instrumentation.
     boolean renderedFrame(){return rendered;}
+    boolean immersiveOverlay(){return expanded&&controlPane.getParent()==videoFrame&&transportRow.getParent()==videoFrame&&videoFrame.getWidth()>=root.getWidth()-2&&videoFrame.getHeight()>=root.getHeight()-2;}
+    boolean videoControlsVisible(){return controlPane.getVisibility()==View.VISIBLE&&transportRow.getVisibility()==View.VISIBLE;}
+    boolean primaryControlStyled(){return play.getBackground()!=null&&pause.getBackground()!=null&&play.getParent()==pause.getParent();}
     long playbackPosition(){return player==null?position:player.getCurrentPosition();}
     boolean playing(){return player!=null&&player.isPlaying();}
 }
