@@ -29,15 +29,32 @@ public final class MainActivity extends AppearanceActivity {
     private LinearLayout shell,nav;
     private FrameLayout content;
     private View home;private ScrollView homeScroll;private LinearLayout recentPanel,shelfPanel,featuredPanel,contextPanel;private org.json.JSONObject contextBook;private final java.util.concurrent.ExecutorService catalogueWorker=java.util.concurrent.Executors.newSingleThreadExecutor();private boolean catalogueRequested=false;
-    private String selected="Home";private boolean readerImmersive=false;
+    private String selected="Home";private boolean readerImmersive=false,videoImmersive=false;
+    private int videoSystemFlags;
     private boolean readerOpenedFromSource;
     private android.window.OnBackInvokedCallback backCallback;
     private final BroadcastReceiver updates=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){mini.update(i);}};
     private void control(String action){try{startService(new Intent(this,AudioService.class).setAction(action));}catch(Exception ignored){}}
     private void library(String tab){startActivity(new Intent(this,LibraryActivity.class).putExtra("tab",tab));}
-    private void setReaderImmersive(boolean value){readerImmersive=value;if(nav!=null)nav.setVisibility(value?View.GONE:View.VISIBLE);if(mini!=null)mini.suppress(value);}
+    private void setReaderImmersive(boolean value){readerImmersive=value;updateImmersiveChrome();}
+    private void updateImmersiveChrome(){boolean hidden=readerImmersive||videoImmersive;if(nav!=null)nav.setVisibility(hidden?View.GONE:View.VISIBLE);if(mini!=null)mini.suppress(hidden);}
+    @SuppressWarnings("deprecation")
+    private void setVideoImmersive(boolean value){
+        if(videoImmersive==value)return;
+        View decor=getWindow().getDecorView();
+        videoImmersive=value;
+        if(value){
+            videoSystemFlags=decor.getSystemUiVisibility();
+            decor.setSystemUiVisibility(videoSystemFlags|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }else decor.setSystemUiVisibility(videoSystemFlags);
+        updateImmersiveChrome();decor.requestApplyInsets();
+    }
+    private void exitVideoImmersive(){
+        setVideoImmersive(false);
+        if(web!=null&&localReaderPage())web.evaluateJavascript("document.getElementById('reader-video-panel')?.dispatchEvent(new Event('lisbook-exit-video-fullscreen'))",null);
+    }
     private void route(String tab){
-        setReaderImmersive(false);
+        exitVideoImmersive();setReaderImmersive(false);
         if(tab.equals("Discover")){startActivity(new Intent(this,DiscoverActivity.class));return;}
         if(tab.equals("Library")||tab.equals("Listen")){library(tab);return;}
         readerOpenedFromSource=false;
@@ -46,7 +63,7 @@ public final class MainActivity extends AppearanceActivity {
         rebuildNav();
     }
     private void showWeb(String path){
-        setReaderImmersive(false);
+        exitVideoImmersive();setReaderImmersive(false);
         readerOpenedFromSource=false;
         selected="library.html".equals(path)?"Library":"Read";
         home.setVisibility(View.GONE);
@@ -93,7 +110,7 @@ public final class MainActivity extends AppearanceActivity {
         }else route("Read");
     }
     private String tr(int id,Object... args){return AppLanguage.text(this,id,args);}
-    private void rebuildNav(){LinearLayout previous=nav;nav=ui.nav(selected,this::route);ui.placeNav(shell,previous,nav);nav.setVisibility(readerImmersive?View.GONE:View.VISIBLE);}
+    private void rebuildNav(){LinearLayout previous=nav;nav=ui.nav(selected,this::route);ui.placeNav(shell,previous,nav);updateImmersiveChrome();}
     private View createHome(){
         ScrollView scroll=new ScrollView(this);
         homeScroll=scroll;
@@ -409,6 +426,37 @@ public final class MainActivity extends AppearanceActivity {
     private WebResourceResponse blocked(int code){
         return new WebResourceResponse("text/plain","UTF-8",code,code==404?"Not Found":"Forbidden",Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(new byte[0]));
     }
+    /** Never let a revoked SAF grant or a provider failure escape the local URL handler. */
+    private WebResourceResponse localDocumentResponse(String path){
+        String[] parts=path.split("/");
+        boolean linked="linked-ebook".equals(parts[1]),metadata="metadata".equals(parts[3]);
+        String key=parts[2];
+        try{
+            Map<String,String> headers=new HashMap<>();
+            headers.put("Cache-Control","no-store");headers.put("X-Content-Type-Options","nosniff");
+            headers.put("Referrer-Policy","no-referrer");
+            if(linked){
+                LibraryStore.Item item=LinkedDocuments.find(this,key);
+                if(item==null)return blocked(404);
+                if(metadata){
+                    byte[] json=new org.json.JSONObject().put("title",LinkedDocuments.title(item.name)).put("fileName",item.name).put("kind",item.kind).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    headers.put("Content-Length",Integer.toString(json.length));
+                    return new WebResourceResponse("application/json","UTF-8",200,"OK",headers,new ByteArrayInputStream(json));
+                }
+                return new WebResourceResponse(item.kind.equals("pdf")?"application/pdf":"application/epub+zip",null,200,"OK",headers,LinkedDocuments.open(this,item));
+            }
+            DocumentStore docs=new DocumentStore(this);org.json.JSONObject meta=docs.get(key);
+            if(meta==null)return blocked(404);
+            if(metadata){
+                byte[] json=meta.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);headers.put("Content-Length",Integer.toString(json.length));
+                return new WebResourceResponse("application/json","UTF-8",200,"OK",headers,new ByteArrayInputStream(json));
+            }
+            String kind=meta.optString("kind");File file=docs.file(key,kind);
+            headers.put("Content-Length",Long.toString(file.length()));
+            return new WebResourceResponse(kind.equals("pdf")?"application/pdf":"application/epub+zip",null,200,"OK",headers,new FileInputStream(file));
+        }catch(SecurityException denied){return blocked(403);}
+        catch(Exception unavailable){return blocked(404);}
+    }
     @Override public void onCreate(Bundle state){
         // The manifest launch theme is only for Android's starting window.
         // Use the normal activity theme for the actual reader and release the
@@ -432,7 +480,7 @@ public final class MainActivity extends AppearanceActivity {
         s.setUserAgentString(s.getUserAgentString()+" LisbookAndroid/1.0 LisbookLocale/"+AppLanguage.locale(this));
         CookieManager.getInstance().setAcceptCookie(false);
         web.setWebViewClient(new WebViewClient(){
-            @Override public void onPageFinished(WebView v,String url){if(url==null||!"/reader.html".equals(Uri.parse(url).getPath()))setReaderImmersive(false);if(url!=null&&local(Uri.parse(url)))syncReaderAppearance();}
+            @Override public void onPageFinished(WebView v,String url){if(url==null||!"/reader.html".equals(Uri.parse(url).getPath())){setVideoImmersive(false);setReaderImmersive(false);}if(url!=null&&local(Uri.parse(url)))syncReaderAppearance();}
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){
                 if(!local(req.getUrl()))return true;
                 String path=req.getUrl().getPath();
@@ -445,7 +493,9 @@ public final class MainActivity extends AppearanceActivity {
                         else history.forgetWebDocument(key);
                         if("Home".equals(selected))renderRecent();
                     }else if(req.isForMainFrame()&&readerPage()){
-                        if("/reader-shell/focus/on".equals(path))setReaderImmersive(true);
+                        if("/reader-shell/video-fullscreen/on".equals(path))setVideoImmersive(true);
+                        else if("/reader-shell/video-fullscreen/off".equals(path))setVideoImmersive(false);
+                        else if("/reader-shell/focus/on".equals(path))setReaderImmersive(true);
                         else if("/reader-shell/focus/off".equals(path))setReaderImmersive(false);
                         else if("/reader-shell/back".equals(path))returnFromSourceDocument();
                     }
@@ -461,14 +511,7 @@ public final class MainActivity extends AppearanceActivity {
                 Uri uri=req.getUrl();
                 if(!local(uri)||!"GET".equals(req.getMethod()))return blocked(403);
                 String path=uri.getPath();
-                if(path!=null&&path.matches("/linked-ebook/[a-f0-9]{32}/(metadata|book)")){String[] parts=path.split("/");LibraryStore.Item item=LinkedDocuments.find(MainActivity.this,parts[2]);if(item==null)return blocked(404);try{Map<String,String> headers=new HashMap<>();headers.put("Cache-Control","no-store");headers.put("X-Content-Type-Options","nosniff");if(parts[3].equals("metadata"))return new WebResourceResponse("application/json","UTF-8",200,"OK",headers,new ByteArrayInputStream(new org.json.JSONObject().put("title",LinkedDocuments.title(item.name)).put("kind",item.kind).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));return new WebResourceResponse(item.kind.equals("pdf")?"application/pdf":"application/epub+zip",null,200,"OK",headers,LinkedDocuments.open(MainActivity.this,item));}catch(Exception e){return blocked(404);}}
-                if(path!=null&&path.matches("/saved-ebook/[a-f0-9]{32}/(metadata|book)")){
-                    String[] parts=path.split("/");DocumentStore docs=new DocumentStore(MainActivity.this);org.json.JSONObject meta=docs.get(parts[2]);if(meta==null)return blocked(404);
-                    try{Map<String,String> headers=new HashMap<>();headers.put("Cache-Control","no-store");headers.put("X-Content-Type-Options","nosniff");
-                        if(parts[3].equals("metadata"))return new WebResourceResponse("application/json","UTF-8",200,"OK",headers,new ByteArrayInputStream(meta.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-                        String kind=meta.optString("kind");return new WebResourceResponse(kind.equals("pdf")?"application/pdf":"application/epub+zip",null,200,"OK",headers,new FileInputStream(docs.file(parts[2],kind)));
-                    }catch(IOException e){return blocked(404);}
-                }
+                if(path!=null&&path.matches("/(linked|saved)-ebook/[a-f0-9]{32}/(metadata|book)"))return localDocumentResponse(path);
                 if(path==null||!path.startsWith("/"))return blocked(404);
                 path=path.substring(1);if(path.isEmpty())path="index.html";
                 if(!path.matches("[A-Za-z0-9_./-]+")||Arrays.stream(path.split("/",-1)).anyMatch(x->x.isEmpty()||x.equals(".")||x.equals("..")))return blocked(403);
@@ -486,7 +529,7 @@ public final class MainActivity extends AppearanceActivity {
                 pending=callback;choosing=true;
                 Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("*/*");
-                intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"audio/*","video/*","application/pdf","application/epub+zip","application/octet-stream"});
+                intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"audio/*","video/*","application/pdf","application/epub+zip","text/vtt","application/octet-stream"});
                 intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE);
                 intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 try{startActivityForResult(intent,PICK);}catch(Exception e){pending=null;choosing=false;callback.onReceiveValue(null);}
@@ -565,6 +608,7 @@ public final class MainActivity extends AppearanceActivity {
     @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();renderRecent();renderShelf();loadShelf();}
     @Override public void onBackPressed(){handleBack();}
     private void handleBack(){
+        if(videoImmersive){exitVideoImmersive();return;}
         if(readerImmersive){
             setReaderImmersive(false);
             web.evaluateJavascript("if(document.body.classList.contains('reader-focus'))document.getElementById('reader-focus').click()",null);
@@ -584,6 +628,7 @@ public final class MainActivity extends AppearanceActivity {
         else super.onBackPressed();
     }
     @Override protected void onDestroy(){
+        setVideoImmersive(false);
         if(Build.VERSION.SDK_INT>=33&&backCallback!=null){getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);backCallback=null;}
         if(pending!=null)pending.onReceiveValue(null);catalogueWorker.shutdownNow();web.destroy();super.onDestroy();
     }

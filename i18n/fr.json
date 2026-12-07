@@ -827,5 +827,8 @@
   "video.resume_error": "Impossible de mémoriser la position.",
   "video.resume": "Reprendre la vidéo",
   "video.previous": "Vidéo précédente",
-  "video.next": "Vidéo suivante"
+  "video.next": "Vidéo suivante",
+  "web.reader.file_details": "Détails du fichier",
+  "web.reader.source_unavailable": "Impossible de lire ce fichier local. Réessayez ou sélectionnez de nouveau le document. Vérifiez que le dossier d’origine est toujours accessible.",
+  "web.reader.source_missing": "Le document est introuvable ou son accès a été retiré. Sélectionnez de nouveau le fichier."
 }

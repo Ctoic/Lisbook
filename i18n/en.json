@@ -827,5 +827,8 @@
   "video.resume_error": "Could not save playback position.",
   "video.resume": "Resume video",
   "video.previous": "Previous video",
-  "video.next": "Next video"
+  "video.next": "Next video",
+  "web.reader.file_details": "File details",
+  "web.reader.source_unavailable": "This local file could not be read. Try again or choose the document again. Check that the original folder is still accessible.",
+  "web.reader.source_missing": "The document is missing or access was revoked. Choose the file again."
 }

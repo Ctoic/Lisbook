@@ -141,8 +141,10 @@ try:
         expect(page.locator("#reader-notes-list")).to_contain_text("EPUB note")
         expect(page.locator("#reader-notes-list")).not_to_contain_text("PDF note")
         page.locator("#reader-notes-tag").select_option("")
-        expect(page.locator("#reader-saved-list")).to_contain_text("test.epub")
-        page.locator(".reader-saved-item").filter(has_text="test.epub").get_by_role("button",name="Reprendre").click()
+        # The display title omits the extension; the original filename identifies the item.
+        saved_epub_title=page.locator('#reader-saved-list .reader-saved-title[title="test.epub"]')
+        expect(saved_epub_title).to_have_text("test")
+        page.locator("#reader-saved-list .reader-saved-item").filter(has=page.locator('.reader-saved-title[title="test.epub"]')).get_by_role("button",name="Reprendre").click()
         expect(page.locator("#chapter-title")).to_have_text("Second chapter")
         page.locator("#reader-prev").click()
         expect(page.locator("#chapter-text mark.green")).to_contain_text("knowledge")
@@ -154,6 +156,24 @@ try:
         page.locator("#reader-toc-toggle").click()
         expect(page.locator("#reader-toc-list")).to_contain_text("Legacy contents")
         page.locator("#reader-toc-toggle").click()
+        # Reproduce the long imported filename at a phone viewport.
+        original_viewport=page.viewport_size
+        page.set_viewport_size({"width":360,"height":780})
+        long_name="Madagascar_2005_-_I_Like_to_Move_It_Move_It_Scene__5_10__Movieclips(720p)_"+"ExtraordinarilyLongSegment"*5+".webm"
+        page.locator("#reader-file").set_input_files({"name":long_name,"mimeType":"video/webm","buffer":(root/"test.webm").read_bytes()})
+        expect(page.locator("#reader-title")).to_have_attribute("title",long_name)
+        expect(page.locator("#reader-title")).to_contain_text("Madagascar 2005 - I Like to Move It")
+        page.wait_for_function("()=>document.querySelector('.reader-file-meta').textContent.includes('WEBM')&&document.querySelector('.reader-file-meta').textContent.includes('0:03')")
+        assert page.locator("#reader-title").evaluate("(e)=>e.getBoundingClientRect().height<=parseFloat(getComputedStyle(e).lineHeight)*2+2")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.locator(".reader-file-details").click()
+        expect(page.locator("dialog .reader-full-file-name")).to_have_text(long_name)
+        page.locator("dialog button").click()
+        expect(page.locator("dialog")).to_have_count(0)
+        page.locator("#reader-close-video").click()
+        expect(page.locator("#reader-title")).to_have_text("Lecture")
+        expect(page.locator(".reader-file-meta")).to_be_hidden()
+        page.set_viewport_size(original_viewport)
         page.locator("#reader-file").set_input_files(str(root/"test.webm"))
         media=page.locator("#reader-video")
         expect(page.locator("#reader-video-panel")).to_be_visible()
@@ -183,11 +203,35 @@ try:
         page.wait_for_function("()=>{const t=document.querySelector('#reader-video track');return t?.track.cues?.length===1&&t.track.cues[0].text==='Lisbook subtitle'}")
         page.get_by_role("button",name="Retirer les sous-titres",exact=True).click()
         assert media.locator("track").count()==0
-        if page.evaluate("document.fullscreenEnabled"):
-            page.get_by_role("button",name="Plein écran",exact=True).click()
-            page.wait_for_function("()=>document.fullscreenElement?.id==='reader-video-panel'")
-            page.get_by_role("button",name="Quitter le plein écran",exact=True).click()
-            page.wait_for_function("()=>!document.fullscreenElement")
+        # Accessible icon-only controls and both real and fallback fullscreen.
+        for name in ("Couper le son","Lecture en boucle","Ajouter un fichier VTT","Plein écran"):
+            control=page.locator("#reader-video-panel").get_by_role("button",name=name,exact=True)
+            assert control.locator("svg").count()==1 and not control.inner_text().strip()
+            assert control.bounding_box()["height"]>=44
+        page.get_by_role("button",name="Plein écran",exact=True).click()
+        page.wait_for_function("()=>document.fullscreenElement?.id==='reader-video-panel'||document.querySelector('#reader-video-panel').classList.contains('video-viewport-fullscreen')")
+        page.get_by_role("button",name="Quitter le plein écran",exact=True).click()
+        page.wait_for_function("()=>!document.fullscreenElement&&!document.querySelector('#reader-video-panel').classList.contains('video-viewport-fullscreen')")
+        original_viewport=page.viewport_size
+        page.set_viewport_size({"width":360,"height":780})
+        page.evaluate("()=>{const panel=document.querySelector('#reader-video-panel');Object.defineProperty(panel,'requestFullscreen',{configurable:true,value:()=>Promise.reject(new Error('test fullscreen rejection'))});}")
+        page.get_by_role("button",name="Plein écran",exact=True).click()
+        page.wait_for_function("()=>{const p=document.querySelector('#reader-video-panel');const r=p.getBoundingClientRect();return p.classList.contains('video-viewport-fullscreen')&&Math.abs(r.width-innerWidth)<2&&Math.abs(r.height-innerHeight)<2&&Math.abs(r.top)<2;}")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        assert page.evaluate("()=>{const p=document.querySelector('#reader-video-panel');const r=p.getBoundingClientRect();const el=document.elementFromPoint(r.width/2,r.height/2);return p.contains(el);}")
+        page.set_viewport_size({"width":780,"height":360})
+        page.wait_for_function("()=>Math.abs(document.querySelector('#reader-video-panel').getBoundingClientRect().width-innerWidth)<2")
+        page.get_by_role("button",name="Quitter le plein écran",exact=True).click()
+        page.wait_for_function("()=>!document.body.classList.contains('video-fullscreen-active')")
+        # Escape must leave the fallback fullscreen, keep the video open and restore focus.
+        page.get_by_role("button",name="Plein écran",exact=True).click()
+        page.wait_for_function("()=>document.body.classList.contains('video-fullscreen-active')")
+        page.keyboard.press("Escape")
+        page.wait_for_function("()=>!document.body.classList.contains('video-fullscreen-active')")
+        expect(page.locator("#reader-video-panel")).to_be_visible()
+        expect(page.get_by_role("button",name="Plein écran",exact=True)).to_be_focused()
+        page.evaluate("()=>delete document.querySelector('#reader-video-panel').requestFullscreen")
+        page.set_viewport_size(original_viewport)
         page.locator("#reader-save-video").click()
         expect(page.locator("#reader-video-library-status")).to_contain_text("Vidéo enregistrée")
         page.locator("#reader-close-video").click()
@@ -199,8 +243,9 @@ try:
         assert not external,external
         assert not errors,errors
         page.goto(base+"/library.html?format=video")
-        card=page.locator(".library-card").filter(has_text="test.webm")
+        card=page.locator(".library-card").filter(has=page.locator('h3[title="test.webm"]'))
         expect(card).to_be_visible()
+        expect(card.locator("h3")).to_have_text("test")
         card.get_by_role("link",name="Reprendre la vidéo",exact=True).click()
         expect(page.locator("#reader-video")).to_be_visible()
         page.wait_for_function("()=>document.querySelector('#reader-video').videoWidth===160")
@@ -373,10 +418,19 @@ try:
             z.writestr("OPS/b.xhtml","<html><body><h1>Next section</h1><p>End.</p></body></html>")
         tablet=browser.new_context(locale="fr-FR",viewport={"width":800,"height":1100},user_agent="Mozilla/5.0 LisbookAndroid/1.0",has_touch=True)
         tp=tablet.new_page()
+        # Exercise the production virtual origin without relaxing the reader's origin guard.
+        from urllib.parse import urlsplit
+        def virtual_android(route):
+            path=urlsplit(route.request.url).path
+            if path.startswith("/reader-shell/"):
+                route.fulfill(status=204,body="")
+            else:
+                route.fulfill(response=route.fetch(url=base+path))
+        tp.route("https://appassets.androidplatform.net/**",virtual_android)
         key="a"*32
         tp.route("**/linked-ebook/"+key+"/metadata",lambda route:route.fulfill(json={"title":"Tablet book","kind":"epub"}))
         tp.route("**/linked-ebook/"+key+"/book",lambda route:route.fulfill(body=(root/"tablet.epub").read_bytes(),content_type="application/epub+zip"))
-        tp.goto(base+"/reader.html?linked="+key)
+        tp.goto("https://appassets.androidplatform.net/reader.html?linked="+key)
         expect(tp.locator("#chapter-title")).to_have_text("Long section")
         expect(tp.locator("#reader-horizontal")).to_be_visible()
         assert tp.locator("#chapter-text").evaluate("(e)=>e.scrollWidth>e.clientWidth*2")

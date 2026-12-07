@@ -45,9 +45,16 @@
       require(localStorage.getItem("lisbook-app-theme")===expected.theme,"Appearance preference not persisted");
       require(document.querySelector(".app-nav a")?.textContent.trim()===expected.home,"Wrong navigation language: "+diag());
       await wait(()=>document.querySelectorAll(".workspace-item").length===4&&el("workspace-count")?.textContent===expected.count,"workspace index "+locale,diag);
-      require(items.every(item=>[...document.querySelectorAll(".workspace-item h3")].some(h=>h.textContent===item.relative)),"Indexed fixture missing from workspace");
+      // Preserve the original fixture identity while checking the compact display separately.
+      const fixtureTitles={"audio.wav":"audio","video.webm":"video","sample.pdf":"sample","sample.epub":"sample"};
+      const headings=[...document.querySelectorAll(".workspace-item h3")];
+      require(items.every(item=>headings.some(h=>h.title===item.relative)),"Indexed fixture missing from workspace: "+diag());
+      for(const item of items){
+        const heading=headings.find(h=>h.title===item.relative);
+        require(Object.hasOwn(fixtureTitles,item.relative)&&heading.textContent===fixtureTitles[item.relative],"Unexpected fixture display title: "+item.relative);
+      }
       for(const [name,selector] of [["audio.wav","native-audio"],["video.webm","native-video"]]){
-        const card=await wait(()=>[...document.querySelectorAll(".workspace-item")].find(x=>x.textContent.includes(name)),"card "+name);
+        const card=await wait(()=>[...document.querySelectorAll(".workspace-item")].find(x=>x.querySelector("h3")?.title===name),"card "+name);
         const button=[...card.querySelectorAll("button")].find(x=>x.dataset.action==="play");
         require(button&&!button.disabled,"Play action unavailable "+name);button.click();
         const media=el(selector);
@@ -74,7 +81,7 @@
           require(media.playbackRate===1&&el("native-player").querySelector(".video-options").hidden,"Close resets video options");
           let saved=false;for(let n=0;n<40;n++){const indexed=(await invoke("library_items")).find(x=>x.id===id(name));if(indexed&&indexed.position>=.9&&indexed.position<1.2){saved=true;break;}await new Promise(r=>setTimeout(r,100));}
           require(saved,"Video position persisted to native library");
-          const currentCard=await wait(()=>[...document.querySelectorAll(".workspace-item")].find(x=>x.textContent.includes(name)),"reopen video card");
+          const currentCard=await wait(()=>[...document.querySelectorAll(".workspace-item")].find(x=>x.querySelector("h3")?.title===name),"reopen video card");
           currentCard.querySelector("[data-action=play]").click();
           await wait(()=>media.readyState>=2&&!media.seeking&&media.paused&&media.currentTime>=.9&&media.currentTime<1.2,"restore native video position");
           el("close-media").click();
