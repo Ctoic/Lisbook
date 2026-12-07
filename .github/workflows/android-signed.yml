@@ -23,6 +23,9 @@ jobs:
         with:
           gradle-version: '8.9'
           cache-disabled: true
+      - name: Enforce intended release identity before signing
+        run: |
+          grep -F "versionCode 42; versionName '1.0.0-rc.42'" mobile/app/build.gradle
       - name: Build with authorized release key
         env:
           KEYSTORE_B64: ${{ secrets.LISBOOK_KEYSTORE_BASE64 }}
@@ -65,7 +68,7 @@ jobs:
           retention-days: 14
 
 
-  rc41-upgrade:
+  rc42-upgrade:
     needs: signed-apk
     if: github.repository == 'YakeDev/Lisbook' && github.ref == 'refs/heads/main'
     permissions:
@@ -81,22 +84,22 @@ jobs:
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
         with:
           packages: 'platform-tools build-tools;35.0.0'
-      - name: Verify signed RC40 baseline and RC41 candidate
+      - name: Verify signed RC41 baseline and RC42 candidate
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tools="$ANDROID_HOME/build-tools/35.0.0"
-          cp candidate/apk/release/app-release.apk RC41.apk
+          cp candidate/apk/release/app-release.apk RC42.apk
           # Pin the actual earlier signed candidate, not a mutable release URL.
-          # Artifact 15993300306 is from the successful signed RC40 run.
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47661848101" > rc40-run.json
-          python3 -c 'import json; r=json.load(open("rc40-run.json")); assert r["conclusion"]=="success" and r["head_sha"]=="70dbd88238bc976c792d1f8fe11006a6e994b196" and r["head_branch"]=="main" and r["event"]=="workflow_dispatch"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15993300306/zip" > RC40-artifact.zip
-          printf '%s  RC40-artifact.zip\n' '611a66cc26cfb173752f97e122d9d8f19f149343cba43c179935a1c65a1e8045' | sha256sum -c
-          unzip -p RC40-artifact.zip apk/release/app-release.apk > RC40.apk
-          test -s RC40.apk
-          for rc in 40 41; do
+          # Artifact 16005894732 is from the successful signed RC41 run.
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47694061073" > rc41-run.json
+          python3 -c 'import json; r=json.load(open("rc41-run.json")); assert r["conclusion"]=="success" and r["head_sha"]=="53da9fc2388afa1b66a6848a7c92c00ae9d7978f" and r["head_branch"]=="main" and r["event"]=="workflow_dispatch"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16005894732/zip" > RC41-artifact.zip
+          printf '%s  RC41-artifact.zip\n' 'd1040b600e4e507802cebbb706addc060b1b13eafa9b5f3665c778f184ecd7ee' | sha256sum -c
+          unzip -p RC41-artifact.zip apk/release/app-release.apk > RC41.apk
+          test -s RC41.apk
+          for rc in 41 42; do
             "$tools/apksigner" verify --verbose --print-certs "RC$rc.apk" > "RC$rc-cert.txt"
             grep -Fx 'Signer #1 certificate SHA-256 digest: 851cd17a5e3825aa5fa32d6d537d8e5df4a8c9b64100e796fd538fee389215b9' "RC$rc-cert.txt"
             test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' "RC$rc-cert.txt")" = 1
@@ -107,7 +110,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Install RC40 then upgrade without uninstalling
+      - name: Install RC41 then upgrade without uninstalling
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 35
@@ -119,20 +122,20 @@ jobs:
             set -e
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
-            adb install RC40.apk
-            adb shell dumpsys package org.lisbook.mobile > installed-RC40.txt
-            grep -F 'versionCode=40 ' installed-RC40.txt
-            grep firstInstallTime installed-RC40.txt > original-install.txt
-            adb install -r RC41.apk
+            adb install RC41.apk
             adb shell dumpsys package org.lisbook.mobile > installed-RC41.txt
             grep -F 'versionCode=41 ' installed-RC41.txt
-            grep firstInstallTime installed-RC41.txt > upgraded-install.txt
+            grep firstInstallTime installed-RC41.txt > original-install.txt
+            adb install -r RC42.apk
+            adb shell dumpsys package org.lisbook.mobile > installed-RC42.txt
+            grep -F 'versionCode=42 ' installed-RC42.txt
+            grep firstInstallTime installed-RC42.txt > upgraded-install.txt
             cmp original-install.txt upgraded-install.txt
             adb shell am start -W -n org.lisbook.mobile/.MainActivity | tee launch.txt
             grep -F 'Status: ok' launch.txt
 
-  rc41-draft:
-    needs: [signed-apk, rc41-upgrade]
+  rc42-draft:
+    needs: [signed-apk, rc42-upgrade]
     if: github.repository == 'YakeDev/Lisbook' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
@@ -148,8 +151,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=android-test-v1.0.0-rc.41
-          apk=Lisbook-Android-1.0.0-rc.41.apk
+          tag=android-test-v1.0.0-rc.42
+          apk=Lisbook-Android-1.0.0-rc.42.apk
           cp candidate/apk/release/app-release.apk "$apk"
           sha256sum "$apk" > SHA256SUMS.txt
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -160,4 +163,4 @@ jobs:
             echo "Tag already exists; manual review required." >&2
             exit 1
           fi
-          gh release create "$tag" "$apk" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Lisbook Android 1.0.0-rc.41 (test)" --notes "Signed video-player candidate. RC40 to RC41 emulator upgrade passed with the existing production certificate. Manual installation only. Physical device and additional codec acceptance pending." --draft --prerelease
+          gh release create "$tag" "$apk" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Lisbook Android 1.0.0-rc.42 (test)" --notes "Signed video-player usability and fullscreen correction candidate. RC41 to RC42 emulator upgrade passed with the existing production certificate. Manual installation only. Physical device and additional codec acceptance pending." --draft --prerelease
