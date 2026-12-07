@@ -227,7 +227,13 @@ try:
         page.set_viewport_size({"width":780,"height":360})
         page.wait_for_function("()=>Math.abs(document.querySelector('#reader-video-panel').getBoundingClientRect().width-innerWidth)<2")
         # Fullscreen occupies the entire stage; primary control contrast and overlay are theme-independent.
-        assert page.evaluate("""()=>{const p=document.querySelector('#reader-video-panel'),v=p.querySelector('video'),b=p.querySelector('.video-primary-action'),r=v.getBoundingClientRect(),c=b.getBoundingClientRect();return getComputedStyle(p).backgroundColor==='rgb(0, 0, 0)'&&getComputedStyle(b).backgroundColor==='rgb(255, 255, 255)'&&Math.abs(r.width-innerWidth)<2&&Math.abs(r.height-innerHeight)<2&&Math.abs(c.top+c.height/2-innerHeight/2)<4}""")
+        # Wait for the viewport resize and computed styles to settle; keep all geometry checks.
+        immersive_geometry="""()=>{const p=document.querySelector('#reader-video-panel'),v=p.querySelector('video'),b=p.querySelector('.video-primary-action'),r=v.getBoundingClientRect(),c=b.getBoundingClientRect();return {canvas:getComputedStyle(p).backgroundColor,primary:getComputedStyle(b).backgroundColor,video:[r.x,r.y,r.width,r.height],button:[c.x,c.y,c.width,c.height],viewport:[innerWidth,innerHeight],centerError:Math.abs(c.top+c.height/2-innerHeight/2)}}"""
+        try:
+            page.wait_for_function("""()=>{const p=document.querySelector('#reader-video-panel'),v=p.querySelector('video'),b=p.querySelector('.video-primary-action'),r=v.getBoundingClientRect(),c=b.getBoundingClientRect();return getComputedStyle(p).backgroundColor==='rgb(0, 0, 0)'&&getComputedStyle(b).backgroundColor==='rgb(255, 255, 255)'&&Math.abs(r.width-innerWidth)<2&&Math.abs(r.height-innerHeight)<2&&Math.abs(r.x)<2&&Math.abs(r.y)<2&&Math.abs(c.top+c.height/2-innerHeight/2)<4}""",timeout=5000)
+        except Exception:
+            print("Immersive layout diagnostic:",page.evaluate(immersive_geometry),flush=True)
+            raise
         page.locator("#reader-video-panel .video-extra summary").click()
         expect(page.locator("#reader-video-panel .video-extra-panel")).to_be_visible()
         page.locator("#reader-video-panel .video-extra summary").click()
