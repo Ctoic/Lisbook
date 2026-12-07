@@ -65,7 +65,7 @@ jobs:
       - name: Installer install and uninstall smoke
         shell: pwsh
         run: |
-          $setup = (Resolve-Path desktop/installer/Lisbook-1.0.0-rc.42-x64-setup.exe).Path
+          $setup = (Resolve-Path desktop/installer/Lisbook-1.0.0-rc.43-x64-setup.exe).Path
           $dest = Join-Path $env:RUNNER_TEMP 'LisbookInstallSmoke'
           $p = Start-Process -FilePath $setup -ArgumentList @('/S',"/D=$dest") -Wait -PassThru
           if ($p.ExitCode -ne 0 -or !(Test-Path "$dest/lisbook.exe") -or !(Test-Path "$dest/Uninstall.exe")) { throw 'Installer did not install' }
@@ -83,13 +83,13 @@ jobs:
           Copy-Item desktop/src-tauri/target/release/lisbook.exe desktop-artifact/
           Copy-Item LICENSE desktop-artifact/
           Copy-Item desktop/frontend/vendor/PDFJS-LICENSE.txt desktop-artifact/
-          Copy-Item desktop/installer/Lisbook-1.0.0-rc.42-x64-setup.exe desktop-artifact/
+          Copy-Item desktop/installer/Lisbook-1.0.0-rc.43-x64-setup.exe desktop-artifact/
           Get-FileHash desktop-artifact/*.exe -Algorithm SHA256 | Format-Table -AutoSize | Out-File desktop-artifact/RELEASE-SHA256.txt
           Get-FileHash desktop-artifact/lisbook.exe -Algorithm SHA256 | Format-List | Out-File desktop-artifact/SHA256.txt
       - name: Store unsigned development build
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: lisbook-windows-rc42
+          name: lisbook-windows-rc43
           path: desktop-artifact/
           if-no-files-found: error
           retention-days: 14
