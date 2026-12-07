@@ -439,7 +439,7 @@ public final class MainActivity extends AppearanceActivity {
                 LibraryStore.Item item=LinkedDocuments.find(this,key);
                 if(item==null)return blocked(404);
                 if(metadata){
-                    byte[] json=new org.json.JSONObject().put("title",LinkedDocuments.title(item.name)).put("kind",item.kind).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    byte[] json=new org.json.JSONObject().put("title",LinkedDocuments.title(item.name)).put("fileName",item.name).put("kind",item.kind).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
                     headers.put("Content-Length",Integer.toString(json.length));
                     return new WebResourceResponse("application/json","UTF-8",200,"OK",headers,new ByteArrayInputStream(json));
                 }
