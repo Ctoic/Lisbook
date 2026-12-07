@@ -231,7 +231,8 @@
   }
   function fileSizeLabel(bytes){
     if(!Number.isFinite(bytes)||bytes<=0)return "";
-    return new Intl.NumberFormat(document.documentElement.lang||"fr",{style:"unit",unit:"megabyte",unitDisplay:"short",maximumFractionDigits:1}).format(bytes/1000000);
+    const [unit,divisor]=bytes>=1000000000?["gigabyte",1000000000]:bytes>=1000000?["megabyte",1000000]:bytes>=1000?["kilobyte",1000]:["byte",1];
+    return new Intl.NumberFormat(document.documentElement.lang||"fr",{style:"unit",unit,unitDisplay:"short",maximumFractionDigits:1}).format(bytes/divisor);
   }
   window.LisbookLibrary=Object.freeze({
     fileDisplayTitle,fileSizeLabel,
