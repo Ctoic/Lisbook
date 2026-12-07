@@ -201,8 +201,13 @@ try:
         assert media.evaluate("(m)=>m.playbackRate")==1.5
         page.locator("#reader-video-panel input[type=file]").set_input_files({"name":"captions.vtt","mimeType":"text/vtt","buffer":b"WEBVTT\n\n00:00:00.000 --> 00:00:02.500\nLisbook subtitle\n"})
         page.wait_for_function("()=>{const t=document.querySelector('#reader-video track');return t?.track.cues?.length===1&&t.track.cues[0].text==='Lisbook subtitle'}")
+        page.locator("#reader-video-panel .video-extra summary").click()
         page.get_by_role("button",name="Retirer les sous-titres",exact=True).click()
         assert media.locator("track").count()==0
+        # Real button foreground/background must stay distinct on both application themes.
+        for theme in ("light","dark"):
+            page.evaluate("(v)=>document.documentElement.dataset.appTheme=v",theme)
+            assert page.evaluate("""()=>{const b=document.querySelector('.video-primary-action'),c=getComputedStyle(b);return c.backgroundColor!=='rgba(0, 0, 0, 0)'&&c.backgroundColor!==c.color&&b.getBoundingClientRect().height>=44&&!!b.querySelector('svg')}""")
         # Accessible icon-only controls and both real and fallback fullscreen.
         for name in ("Couper le son","Lecture en boucle","Ajouter un fichier VTT","Plein écran"):
             control=page.locator("#reader-video-panel").get_by_role("button",name=name,exact=True)
@@ -221,6 +226,17 @@ try:
         assert page.evaluate("()=>{const p=document.querySelector('#reader-video-panel');const r=p.getBoundingClientRect();const el=document.elementFromPoint(r.width/2,r.height/2);return p.contains(el);}")
         page.set_viewport_size({"width":780,"height":360})
         page.wait_for_function("()=>Math.abs(document.querySelector('#reader-video-panel').getBoundingClientRect().width-innerWidth)<2")
+        # Fullscreen occupies the entire stage; primary control contrast and overlay are theme-independent.
+        assert page.evaluate("""()=>{const p=document.querySelector('#reader-video-panel'),v=p.querySelector('video'),b=p.querySelector('.video-primary-action'),r=v.getBoundingClientRect(),c=b.getBoundingClientRect();return getComputedStyle(p).backgroundColor==='rgb(0, 0, 0)'&&getComputedStyle(b).backgroundColor==='rgb(255, 255, 255)'&&Math.abs(r.width-innerWidth)<2&&Math.abs(r.height-innerHeight)<2&&Math.abs(c.top+c.height/2-innerHeight/2)<4}""")
+        page.locator("#reader-video-panel .video-extra summary").click()
+        expect(page.locator("#reader-video-panel .video-extra-panel")).to_be_visible()
+        page.locator("#reader-video-panel .video-extra summary").click()
+        media.evaluate("(m)=>{m.loop=true;return m.play()}")
+        page.wait_for_function("()=>document.querySelector('#reader-video-panel').classList.contains('video-controls-hidden')",timeout=7000)
+        media.evaluate("(m)=>m.click()")
+        page.wait_for_function("()=>!document.querySelector('#reader-video-panel').classList.contains('video-controls-hidden')")
+        media.evaluate("(m)=>{m.pause();m.loop=false;m.currentTime=1;}")
+        page.wait_for_function("()=>{const m=document.querySelector('#reader-video');return !m.seeking&&m.currentTime>=.9}")
         page.get_by_role("button",name="Quitter le plein écran",exact=True).click()
         page.wait_for_function("()=>!document.body.classList.contains('video-fullscreen-active')")
         # Escape must leave the fallback fullscreen, keep the video open and restore focus.
