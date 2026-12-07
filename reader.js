@@ -5,6 +5,29 @@ document.addEventListener("DOMContentLoaded",async()=>{
   const core=window.__TAURI__?.core;
   const el=id=>document.getElementById(id),status=el("reader-status"),canvas=el("reader-canvas");
   const hubTitle=el("reader-title").textContent,hubStatus=status.textContent;
+  const heading=el("reader-title"),fileMeta=document.createElement("p"),fileDetails=document.createElement("button");
+  fileMeta.className="micro reader-file-meta";fileMeta.hidden=true;
+  fileDetails.type="button";fileDetails.className="ui-icon-button reader-file-details";fileDetails.hidden=true;
+  window.LisbookIcons.set(fileDetails,"ellipsis-vertical",tr("web.reader.file_details"));
+  const titleRow=document.createElement("div");titleRow.className="reader-file-heading";heading.before(titleRow);titleRow.append(heading,fileDetails);titleRow.after(fileMeta);
+  let fullFileName="",fileFormat="",fileBytes=0;
+  function updateFileMeta(duration){
+    fileMeta.textContent=[fileFormat,Number.isFinite(duration)&&duration>0?window.LisbookLibrary.clock(duration):"",window.LisbookLibrary.fileSizeLabel(fileBytes)].filter(Boolean).join(" · ");
+    fileMeta.hidden=!fileMeta.textContent;
+  }
+  function displayFile(name,kind="",bytes=0){
+    fullFileName=String(name||"");fileFormat=(kind||fullFileName.match(/\.([A-Za-z0-9]{2,5})$/)?.[1]||"").toUpperCase();fileBytes=bytes;
+    heading.textContent=window.LisbookLibrary.fileDisplayTitle(fullFileName);heading.title=fullFileName;heading.classList.add("reader-import-title");fileDetails.hidden=false;updateFileMeta();
+  }
+  function resetFileTitle(){heading.textContent=hubTitle;heading.removeAttribute("title");heading.classList.remove("reader-import-title");fullFileName="";fileMeta.hidden=fileDetails.hidden=true;}
+  fileDetails.addEventListener("click",()=>{
+    const dialog=document.createElement("dialog");dialog.className="lisbook-reader-dialog";dialog.setAttribute("aria-label",tr("web.reader.file_details"));
+    const h=document.createElement("h2"),p=document.createElement("p"),meta=document.createElement("p"),close=document.createElement("button");
+    h.textContent=tr("web.reader.file_details");p.textContent=fullFileName;p.className="reader-full-file-name";meta.textContent=fileMeta.textContent;meta.className="micro";
+    close.type="button";close.className="ui-button";close.textContent=tr("common.close");close.addEventListener("click",()=>dialog.close());
+    dialog.append(h,p,meta,close);document.body.append(dialog);dialog.addEventListener("close",()=>{dialog.remove();fileDetails.focus({preventScroll:true});},{once:true});dialog.showModal();close.focus();
+  });
+
   function readerDialog(title,{value=null,confirmLabel=tr("web.copy.save")}={}){return new Promise(resolve=>{const dialog=document.createElement("dialog");dialog.className="lisbook-reader-dialog";const trigger=document.activeElement;dialog.setAttribute("aria-label",title);const heading=document.createElement("h2");heading.textContent=title;dialog.append(heading);let input=null;if(value!==null){input=document.createElement("textarea");input.className="ui-field";input.value=String(value);input.maxLength=1500;input.setAttribute("aria-label",title);dialog.append(input);}const actions=document.createElement("div");actions.className="actions ui-actions";const cancel=document.createElement("button"),ok=document.createElement("button");cancel.type=ok.type="button";cancel.textContent=tr("common.cancel");ok.textContent=confirmLabel;cancel.className="ui-button";ok.className="action ui-button ui-button--primary";if([tr("web.library.delete"),tr("web.copy.remove")].includes(confirmLabel))ok.classList.add("ui-button--danger");actions.append(cancel,ok);dialog.append(actions);document.body.append(dialog);let result=null;cancel.addEventListener("click",()=>dialog.close());ok.addEventListener("click",()=>{result=input?input.value:true;dialog.close();});dialog.addEventListener("close",()=>{dialog.remove();if(trigger?.isConnected)trigger.focus({preventScroll:true});resolve(result);},{once:true});dialog.showModal();if(input)input.focus();else cancel.focus();});}
   const params=new URLSearchParams(location.search),raw=params.get("id"),savedKey=params.get("saved");
   const android=navigator.userAgent.includes("LisbookAndroid/"),linked=android?params.get("linked"):null;
@@ -64,7 +87,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
     if(old)URL.revokeObjectURL(old);
   }
   el("reader-close-video").addEventListener("click",()=>{
-    closeVideo();readerFile.value="";el("reader-title").textContent=hubTitle;status.textContent=hubStatus;
+    closeVideo();readerFile.value="";resetFileTitle();status.textContent=hubStatus;
     chooseFile.focus();
   });
   video.addEventListener("loadedmetadata",()=>{if(!videoUrl)return;
@@ -200,7 +223,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
     readingMode(false);
     el("reader-local").hidden=false;
     if(android){
-      el("reader-title").textContent=hubTitle;
+      resetFileTitle();
       status.textContent=hubStatus;
       el("reader-title").focus({preventScroll:true});
     }
@@ -411,7 +434,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
       el("reader-text").hidden=true;
       panel.hidden=true;
       closeVideo();
-      el("reader-title").textContent=file.name;
+      displayFile(file.name,"",file.size);
       status.textContent=tr("common.loading");
       if(/\.pdf$/i.test(file.name)){
         if(file.size>32*1024*1024)throw Error(tr("web.reader.pdf_limit"));
@@ -544,27 +567,54 @@ document.addEventListener("DOMContentLoaded",async()=>{
   }
   window.addEventListener("resize",()=>panelRefit());
   window.addEventListener("pagehide",()=>{saveScroll();if(pdfTask)pdfTask.destroy().catch(()=>{});closeVideo();clearImages();});
+  // Local virtual origin only. XHR is a second transport for WebView fetch failures.
+  // Never retry an explicit missing/denied response or fall back to the internet.
+  async function readNativeResource(path,kind){
+    if(!nativeShell||!/^\/(linked|saved)-ebook\/[a-f0-9]{32}\/(metadata|book)$/.test(path))throw Error("Invalid local reader source");
+    const missing=()=>Object.assign(new Error("Local document missing"),{missing:true});
+    let response;
+    try{response=await fetch(path,{cache:"no-store",credentials:"same-origin"});}
+    catch{
+      return new Promise((resolve,reject)=>{
+        const xhr=new XMLHttpRequest();xhr.open("GET",path,true);xhr.responseType=kind==="json"?"json":"blob";xhr.timeout=20000;
+        xhr.onload=()=>{if(xhr.status===404||xhr.status===403)reject(missing());else if(xhr.status!==200||!xhr.response)reject(Error("Local reader request failed"));else resolve(xhr.response);};
+        xhr.onerror=xhr.ontimeout=xhr.onabort=()=>reject(Error("Local reader request failed"));xhr.send();
+      });
+    }
+    if(response.status===404||response.status===403)throw missing();
+    if(!response.ok)throw Error("Local reader request failed");
+    return kind==="json"?response.json():response.blob();
+  }
   if(nativeKey&&/^[a-f0-9]{32}$/.test(nativeKey)){
     el("reader-local").hidden=true;el("reader-default").hidden=true;
-    try{
-      const base=(linked?"/linked-ebook/":"/saved-ebook/")+nativeKey;
-      const m=await fetch(base+"/metadata");if(!m.ok)throw Error("Book not found.");const meta=await m.json();
-      const r=await fetch(base+"/book");if(!r.ok)throw Error("Book unavailable.");
-      const blob=await r.blob();if(blob.size>64*1024*1024)throw Error(tr("web.reader.document_limit"));docKey=await fingerprint(await blob.arrayBuffer());el("reader-title").textContent=meta.title;
-      if(meta.kind==="pdf"){if(blob.size>32*1024*1024)throw Error("PDF exceeds limit.");await loadPdf(await blob.arrayBuffer());}
-      else if(meta.kind==="epub"){epub=await window.LisbookWebReader.openEpub(blob);count=epub.count;}
-      else throw Error("Unsupported format.");
-      book={relative:meta.title,localdoc:nativeKey};restorePosition();try{if(localStorage.getItem("lisbook-position-"+docKey)===null)index=Math.max(0,Math.min(count-1,Number(localStorage.getItem("lisbook-document-"+nativeKey))||0));}catch{}
-      const requestedSection=new URLSearchParams(location.search).get("section"),requestedIdentity=new URLSearchParams(location.search).get("identity");const exact=requestedSection!==null&&requestedIdentity===docKey&&/^\d{1,6}$/.test(requestedSection)&&Number(requestedSection)<count;if(exact)index=Number(requestedSection);el("reader-panel").hidden=false;readingMode(true);await render();if(!exact)await restoreScroll();makeToc();
-    }catch(e){status.textContent=tr("web.reader.open_document_error",{error:String(e)});}
-    return;
+    const recovery=document.createElement("div");recovery.className="ui-actions reader-source-recovery";recovery.hidden=true;
+    const retry=document.createElement("button"),pick=document.createElement("button");retry.type=pick.type="button";retry.className="ui-button";pick.className="ui-button ui-button--primary";
+    retry.textContent=tr("common.retry");pick.textContent=tr("web.copy.choose_file");recovery.append(retry,pick);status.after(recovery);
+    retry.addEventListener("click",()=>loadNativeDocument());pick.addEventListener("click",()=>{recovery.hidden=true;el("reader-local").hidden=false;chooseFile.click();});
+    async function loadNativeDocument(){
+      if(busy)return;busy=true;recovery.hidden=true;status.textContent=tr("common.loading");
+      try{
+        const base=(linked?"/linked-ebook/":"/saved-ebook/")+nativeKey;
+        const meta=await readNativeResource(base+"/metadata","json");if(!meta||!["pdf","epub"].includes(meta.kind)||typeof meta.title!=="string")throw Error("Invalid metadata");
+        const blob=await readNativeResource(base+"/book","blob");if(!blob.size)throw Error("Empty local document");
+        if(blob.size>64*1024*1024)throw Error(tr("web.reader.document_limit"));docKey=await fingerprint(await blob.arrayBuffer());displayFile(meta.title,meta.kind,blob.size);
+        if(meta.kind==="pdf"){if(blob.size>32*1024*1024)throw Error(tr("web.reader.pdf_limit"));await loadPdf(await blob.arrayBuffer());}
+        else{epub=await window.LisbookWebReader.openEpub(blob);count=epub.count;}
+        book={relative:meta.title,localdoc:nativeKey};restorePosition();try{if(localStorage.getItem("lisbook-position-"+docKey)===null)index=Math.max(0,Math.min(count-1,Number(localStorage.getItem("lisbook-document-"+nativeKey))||0));}catch{}
+        const requestedSection=params.get("section"),requestedIdentity=params.get("identity");const exact=requestedSection!==null&&requestedIdentity===docKey&&/^\d{1,6}$/.test(requestedSection)&&Number(requestedSection)<count;if(exact)index=Number(requestedSection);el("reader-panel").hidden=false;readingMode(true);busy=false;await render();if(!exact)await restoreScroll();makeToc();
+      }catch(e){
+        if(pdfTask){await pdfTask.destroy().catch(()=>{});pdfTask=null;pdf=null;}epub=null;book=null;docKey="";count=0;el("reader-panel").hidden=true;readingMode(false);resetFileTitle();
+        status.textContent=tr(e.missing?"web.reader.source_missing":"web.reader.source_unavailable");recovery.hidden=false;el("reader-local").hidden=false;
+      }finally{busy=false;}
+    }
+    await loadNativeDocument();return;
   }
   if(!core||!id)return;
   el("reader-local").hidden=true;
   try{
     book=(await invoke("library_items")).find(x=>x.id===id&&["pdf","epub"].includes(x.kind)&&x.available);
     if(!book)throw Error("Document not indexed or unavailable.");
-    el("reader-title").textContent=book.relative;el("reader-panel").hidden=false;prev.disabled=next.disabled=true;
+    displayFile(book.relative,book.kind,book.size);el("reader-panel").hidden=false;prev.disabled=next.disabled=true;
     if(book.kind==="pdf"){
       const bytes=new Uint8Array(await invoke("read_pdf",{id}));docKey=await fingerprint(bytes);await loadPdf(bytes);
     }else{const bytes=new Uint8Array(await invoke("read_epub",{id}));epub=await window.LisbookWebReader.openEpub(new Blob([bytes],{type:"application/epub+zip"}));count=epub.count;docKey="desktop-epub:"+id;}
