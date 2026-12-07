@@ -93,8 +93,9 @@ document.addEventListener("DOMContentLoaded",()=>{
     for(const v of clips){
       const card=node("article","","library-card document-card"),mark=node("div",tr("web.copy.video"),"book-motif");
       mark.setAttribute("aria-hidden","true");card.setAttribute("aria-label",v.name);
-      card.append(mark,node("h3",v.name),node("p",tr("web.copy.video")+" · "+(v.file.size/1000000).toFixed(1)+" Mo · "+(v.collection||tr("web.library.no_collection")),"micro"));
+      card.append(mark,node("h3",store.fileDisplayTitle(v.name)),node("p",tr("web.copy.video")+" · "+store.fileSizeLabel(v.file.size)+" · "+(v.collection||tr("web.library.no_collection")),"micro"));
       const progress=store.videos.progress(v.id);
+      card.querySelector("h3").title=v.name;
       card.append(node("p",progress?.position>0?tr("web.copy.resume_at",{position:store.clock(progress.position)}):"","resume-label"));
       const actions=node("div","","library-card-actions ui-actions"),link=node("a",tr(progress?.position>0?"video.resume":"video.play"),"action ui-button");
       link.href="reader.html?video="+encodeURIComponent(v.id);window.LisbookIcons.prepend(link,"play");
