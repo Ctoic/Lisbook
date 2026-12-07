@@ -598,7 +598,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
         const base=(linked?"/linked-ebook/":"/saved-ebook/")+nativeKey;
         const meta=await readNativeResource(base+"/metadata","json");if(!meta||!["pdf","epub"].includes(meta.kind)||typeof meta.title!=="string")throw Error("Invalid metadata");
         const blob=await readNativeResource(base+"/book","blob");if(!blob.size)throw Error("Empty local document");
-        if(blob.size>64*1024*1024)throw Error(tr("web.reader.document_limit"));docKey=await fingerprint(await blob.arrayBuffer());displayFile(meta.title,meta.kind,blob.size);
+        if(blob.size>64*1024*1024)throw Error(tr("web.reader.document_limit"));docKey=await fingerprint(await blob.arrayBuffer());displayFile(meta.fileName||meta.title,meta.kind,blob.size);
         if(meta.kind==="pdf"){if(blob.size>32*1024*1024)throw Error(tr("web.reader.pdf_limit"));await loadPdf(await blob.arrayBuffer());}
         else{epub=await window.LisbookWebReader.openEpub(blob);count=epub.count;}
         book={relative:meta.title,localdoc:nativeKey};restorePosition();try{if(localStorage.getItem("lisbook-position-"+docKey)===null)index=Math.max(0,Math.min(count-1,Number(localStorage.getItem("lisbook-document-"+nativeKey))||0));}catch{}
@@ -615,7 +615,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
   try{
     book=(await invoke("library_items")).find(x=>x.id===id&&["pdf","epub"].includes(x.kind)&&x.available);
     if(!book)throw Error("Document not indexed or unavailable.");
-    displayFile(book.relative,book.kind,book.size);el("reader-panel").hidden=false;prev.disabled=next.disabled=true;
+    displayFile(book.relative,book.kind,book.bytes||book.size);el("reader-panel").hidden=false;prev.disabled=next.disabled=true;
     if(book.kind==="pdf"){
       const bytes=new Uint8Array(await invoke("read_pdf",{id}));docKey=await fingerprint(bytes);await loadPdf(bytes);
     }else{const bytes=new Uint8Array(await invoke("read_epub",{id}));epub=await window.LisbookWebReader.openEpub(new Blob([bytes],{type:"application/epub+zip"}));count=epub.count;docKey="desktop-epub:"+id;}
