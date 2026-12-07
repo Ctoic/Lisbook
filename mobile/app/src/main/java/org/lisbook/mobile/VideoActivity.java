@@ -42,7 +42,8 @@ public final class VideoActivity extends AppearanceActivity {
     private android.widget.FrameLayout videoFrame;
     private View fullscreenTitle,more;
     private LinearLayout.LayoutParams normalVideoSize,normalControlSize;
-    private final Runnable hideControls=()->{if(expanded&&player!=null&&player.isPlaying()&&!dragging){android.view.accessibility.AccessibilityManager a=(android.view.accessibility.AccessibilityManager)getSystemService(ACCESSIBILITY_SERVICE);if(a!=null&&a.isTouchExplorationEnabled())return;controlPane.setVisibility(View.GONE);transportRow.setVisibility(View.GONE);fullscreenTitle.setVisibility(View.GONE);}};
+    private final Runnable hideControls=this::hideControlsNow;
+    private void hideControlsNow(){if(expanded&&player!=null&&player.isPlaying()&&!dragging&&hasWindowFocus()){android.view.accessibility.AccessibilityManager a=(android.view.accessibility.AccessibilityManager)getSystemService(ACCESSIBILITY_SERVICE);if(a!=null&&a.isTouchExplorationEnabled())return;controlPane.setVisibility(View.GONE);transportRow.setVisibility(View.GONE);fullscreenTitle.setVisibility(View.GONE);}}
     private android.widget.FrameLayout mute, loop, volumeControl, fullscreen;
     private float volume=1f;
     private String historyKey;
@@ -96,7 +97,7 @@ public final class VideoActivity extends AppearanceActivity {
         ui.add(root,titleBlock,MobileUi.SPACE_1);titleView=titleBlock;
 
         android.content.res.Configuration cfg=getResources().getConfiguration();
-        wide=cfg.screenWidthDp>cfg.screenHeightDp&&cfg.screenWidthDp>=600;
+        wide=cfg.screenWidthDp>cfg.screenHeightDp&&cfg.screenWidthDp>=840;
         stage=wide?ui.row():ui.column();
         root.addView(stage,new LinearLayout.LayoutParams(-1,0,1));
         surface=new PlayerView(this);
@@ -151,6 +152,7 @@ public final class VideoActivity extends AppearanceActivity {
         stylePrimary(play,"play");stylePrimary(pause,"pause");
         rewind=ui.plainIconAction("rewind",tr(R.string.l10n_video_rewind),false,()->jump(-10000));
         forward=ui.plainIconAction("forward",tr(R.string.l10n_video_forward),false,()->jump(10000));
+        rewind.setOnClickListener(v->{jump(-10000);showControls();});forward.setOnClickListener(v->{jump(10000);showControls();});
         ui.action(controls,rewind,0);
         android.widget.FrameLayout toggle=new android.widget.FrameLayout(this);
         toggle.addView(play,new android.widget.FrameLayout.LayoutParams(-1,-1));
@@ -167,11 +169,12 @@ public final class VideoActivity extends AppearanceActivity {
         loop=ui.plainIconAction("repeat",tr(R.string.l10n_video_loop),false,()->{looping=!looping;if(player!=null)player.setRepeatMode(looping?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF);refresh();});
         subtitles=ui.plainIconAction("captions",tr(R.string.l10n_video_subtitles),false,this::chooseSubtitles);
         ui.action(options,mute,0);ui.action(options,loop,0);ui.action(options,subtitles,0);
-        speed=ui.button(rate+"×",false,this::chooseSpeed);speed.setContentDescription(tr(R.string.l10n_web_copy_speed));options.addView(speed,new LinearLayout.LayoutParams(ui.dp(48),ui.dp(MobileUi.TARGET)));
+        speed=ui.button(rate+"×",false,this::chooseSpeed);speed.setContentDescription(tr(R.string.l10n_web_copy_speed));ui.pad(speed,2,0,2,0);options.addView(speed,new LinearLayout.LayoutParams(ui.dp(48),ui.dp(MobileUi.TARGET)));
         fullscreen=ui.plainIconAction("maximize",tr(R.string.l10n_video_fullscreen),false,()->setFullscreen(!expanded));
         external=ui.plainIconAction("external",tr(R.string.l10n_web_copy_external_app),false,this::confirmExternal);
         more=ui.plainIconAction("more",tr(R.string.l10n_web_copy_playback_options),false,this::chooseOptions);
-        ui.action(options,fullscreen,0);ui.action(options,more,0);ui.add(commandPanel,options,0);
+        ui.action(options,fullscreen,0);ui.action(options,more,0);
+        android.widget.HorizontalScrollView utilityScroll=new android.widget.HorizontalScrollView(this);utilityScroll.setFillViewport(true);utilityScroll.setHorizontalScrollBarEnabled(false);utilityScroll.addView(options,new android.widget.FrameLayout.LayoutParams(-2,-2));ui.add(commandPanel,utilityScroll,0);
         refresh();
     }
     @Override protected void onStart(){
@@ -256,7 +259,8 @@ public final class VideoActivity extends AppearanceActivity {
     }
     private void updateVolumeIcon(){setVideoIcon(volumeControl,"settings",tr(R.string.l10n_video_volume)+" · "+Math.round(volume*100)+"%",false);}
     private void stylePrimary(View v,String glyph){android.widget.FrameLayout b=(android.widget.FrameLayout)v;b.removeAllViews();b.setBackground(ui.ripple(expanded?Color.WHITE:ui.ACCENT,28,0));b.addView(ui.icon(glyph,0xff10200c,26),new android.widget.FrameLayout.LayoutParams(ui.dp(26),ui.dp(26),android.view.Gravity.CENTER));}
-    private void showControls(){handler.removeCallbacks(hideControls);if(!expanded)return;controlPane.setVisibility(View.VISIBLE);transportRow.setVisibility(View.VISIBLE);fullscreenTitle.setVisibility(View.VISIBLE);if(player!=null&&player.isPlaying()&&!dragging)handler.postDelayed(hideControls,3000);}
+    private void showControls(){handler.removeCallbacks(hideControls);if(!expanded||controlPane==null||transportRow==null||fullscreenTitle==null)return;controlPane.setVisibility(View.VISIBLE);transportRow.setVisibility(View.VISIBLE);fullscreenTitle.setVisibility(View.VISIBLE);if(player!=null&&player.isPlaying()&&!dragging&&hasWindowFocus())handler.postDelayed(hideControls,3000);}
+    @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(hasFocus&&expanded)showControls();else handler.removeCallbacks(hideControls);}
     private void chooseOptions(){showControls();handler.removeCallbacks(hideControls);new LisbookDialog.Builder(this).setTitle(tr(R.string.l10n_web_copy_playback_options)).setItems(new String[]{tr(R.string.l10n_video_volume),tr(R.string.l10n_web_copy_external_app)},(d,i)->{if(i==0)chooseVolume();else confirmExternal();}).setNegativeButton(tr(R.string.l10n_common_close),null).show();}
     private void chooseVolume(){handler.removeCallbacks(hideControls);
         final String[] values={"0%","25%","50%","75%","100%"};
@@ -331,7 +335,7 @@ public final class VideoActivity extends AppearanceActivity {
             commandPanel.setBackgroundColor(0xC0000000);
         }else{
             videoFrame.removeView(transportRow);videoFrame.removeView(controlPane);
-            commandPanel.addView(transportRow,2);transportRow.setBackgroundColor(Color.TRANSPARENT);
+            commandPanel.addView(transportRow,3);transportRow.setBackgroundColor(Color.TRANSPARENT);
             commandPanel.setBackgroundColor(Color.TRANSPARENT);videoFrame.setLayoutParams(new LinearLayout.LayoutParams(normalVideoSize));stage.addView(controlPane,new LinearLayout.LayoutParams(normalControlSize));
             ui.contentInsets(root,MobileUi.SPACE_2,MobileUi.SPACE_2);
             fullscreenTitle.setVisibility(View.GONE);
