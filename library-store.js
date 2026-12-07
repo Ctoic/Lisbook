@@ -210,10 +210,10 @@
     extras.append(volumeGroup,remove,pip);menu.append(more,extras);
     menu.addEventListener("toggle",()=>{if(menu.open)keepControls();else scheduleHide();});
     document.addEventListener("pointerdown",event=>{if(menu.open&&!menu.contains(event.target))closeMenu();});
-    panel.addEventListener("pointerdown",()=>{keyboardMode=false;scheduleHide();});
+    panel.addEventListener("pointerdown",event=>{keyboardMode=false;if(event.target!==video)scheduleHide();});
     panel.addEventListener("pointermove",event=>{if(event.pointerType==="mouse"&&fullActive()){keyboardMode=false;scheduleHide();}});
     panel.addEventListener("keydown",()=>{keyboardMode=true;keepControls();});
-    panel.addEventListener("focusout",()=>{if(!panel.contains(document.activeElement))scheduleHide();});
+    panel.addEventListener("focusout",event=>{if(!panel.contains(event.relatedTarget))scheduleHide();});
     video.addEventListener("click",()=>{if(fullActive()){if(panel.classList.contains("video-controls-hidden"))scheduleHide();else if(!video.paused){keepControls();panel.classList.add("video-controls-hidden");}}else toggle();});
     for(const event of ["playing","pause","ended","error","waiting"])video.addEventListener(event,()=>{if(event==="playing")scheduleHide();else keepControls();});
     bar.append(mute,loop,label,add,full,menu,file);video.after(transport,bar);video.removeAttribute("controls");updateFull();sync();
