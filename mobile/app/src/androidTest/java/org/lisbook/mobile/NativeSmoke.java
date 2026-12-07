@@ -157,6 +157,8 @@ public final class NativeSmoke extends Instrumentation {
             tapDescription(video,"Rétablir le son");
             tapDescription(video,"Plein écran");
             waitFor(()->hasDescription(video,"Quitter le plein écran"),"native fullscreen entry");
+            waitFor(()->nativeVideoOverlay(video),"native central transport overlay and full-size stage");
+            runOnMainSync(()->require(video.primaryControlStyled()&&video.videoControlsVisible(),"native primary button and paused controls visible"));
             runOnMainSync(video::onBackPressed);
             waitFor(()->hasDescription(video,"Plein écran"),"native fullscreen Back restores controls");
             android.util.Log.i("LisbookSmoke","PASS: native WebM first frame, playback, pause, seek, resume and fullscreen");
@@ -172,6 +174,7 @@ public final class NativeSmoke extends Instrumentation {
             android.util.Log.i("LisbookSmoke","PASS: native video persisted position");
         }finally{runOnMainSync(reopened::finish);waitForIdleSync();clip.delete();c.getSharedPreferences("video-progress",Context.MODE_PRIVATE).edit().clear().apply();}
     }
+    private boolean nativeVideoOverlay(VideoActivity video){java.util.concurrent.atomic.AtomicBoolean ok=new java.util.concurrent.atomic.AtomicBoolean();runOnMainSync(()->ok.set(video.immersiveOverlay()));return ok.get();}
     private Bundle progressArgs(float value){Bundle args=new Bundle();args.putFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,value);return args;}
     private boolean videoState(VideoActivity video,boolean playing,long min){
         java.util.concurrent.atomic.AtomicBoolean result=new java.util.concurrent.atomic.AtomicBoolean();
@@ -195,6 +198,7 @@ public final class NativeSmoke extends Instrumentation {
         runOnMainSync(()->visibleWebView(activity.getWindow().getDecorView()).evaluateJavascript("document.querySelector('[data-video-action=\\\"video.fullscreen\\\"]').click()",null));
         waitForWeb(activity,"document.getElementById('reader-video-panel').classList.contains('video-viewport-fullscreen') && Math.abs(document.getElementById('reader-video-panel').getBoundingClientRect().width-innerWidth)<2","Android WebView video fills its viewport");
         waitFor(()->videoSystemFullscreen(activity),"Android video hides system bars");
+        waitForWeb(activity,"(()=>{const p=document.getElementById(\'reader-video-panel\'),v=p.querySelector(\'video\'),b=p.querySelector(\'.video-primary-action\');return getComputedStyle(p).backgroundColor===\'rgb(0, 0, 0)\'&&getComputedStyle(b).backgroundColor===\'rgb(255, 255, 255)\'&&Math.abs(v.getBoundingClientRect().height-innerHeight)<2})()","Android fullscreen black canvas, legible central control and full-size video");
         saveScreenshot(c,getUiAutomation().takeScreenshot(),"mobile-video-fullscreen");
         runOnMainSync(activity::onBackPressed);
         waitForWeb(activity,"!document.getElementById('reader-video-panel').classList.contains('video-viewport-fullscreen') && !document.getElementById('reader-video-panel').hidden","Android Back exits fullscreen without closing video");
