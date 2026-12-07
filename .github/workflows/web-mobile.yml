@@ -172,12 +172,22 @@ jobs:
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
             adb shell dumpsys webviewupdate
+            # Avoid starting UI instrumentation while the freshly booted system is still initializing.
+            for attempt in $(seq 1 30); do
+              if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | grep -F com.android.launcher3; then break; fi
+              sleep 2
+            done
+            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
             adb install -r mobile/app/build/outputs/apk/debug/app-debug.apk
             adb install -r mobile/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w org.lisbook.mobile.test/org.lisbook.mobile.NativeSmoke | tee native-smoke.txt
             mkdir -p mobile-ui-review
             for file in mobile-home.png mobile-settings.png mobile-library.png mobile-storage.png mobile-downloads.png mobile-discover.png mobile-audio-detail.png mobile-ebooks.png mobile-reading.png mobile-epub.png mobile-reader-back-failure.png mobile-full-player.png mobile-audio-chapters.png mobile-now-playing.png; do adb exec-out run-as org.lisbook.mobile cat "cache/$file" > "mobile-ui-review/$file" || true; done
             python3 -c 'from pathlib import Path; [p.unlink() for p in Path("mobile-ui-review").glob("*.png") if not p.read_bytes().startswith(bytes([137,80,78,71]))]'
+            mkdir -p mobile-ci-diagnostics
+            adb exec-out run-as org.lisbook.mobile cat cache/mobile-launcher-anr.png > mobile-ci-diagnostics/mobile-launcher-anr.png || true
+            python3 -c 'from pathlib import Path; p=Path("mobile-ci-diagnostics/mobile-launcher-anr.png"); p.unlink() if not p.read_bytes().startswith(bytes([137,80,78,71])) else None'
+            adb logcat -d -s LisbookSmoke:I > mobile-ci-diagnostics/lisbook-smoke-log.txt
             grep -F 'PASS: classification, real WAV, pause/resume, background progress and persistence' native-smoke.txt || { adb logcat -d -t 500; exit 1; }
             adb shell run-as org.lisbook.mobile sh -c "'mkdir -p files; echo keep > files/upgrade-marker.txt'"
             # A different signer must be rejected before any existing data changes.
@@ -193,6 +203,18 @@ jobs:
             adb shell run-as org.lisbook.mobile cat files/upgrade-marker.txt | grep -Fx keep
             adb shell run-as org.lisbook.mobile rm files/upgrade-marker.txt
             python3 -c 'from pathlib import Path; assert len(list(Path("mobile-ui-review").glob("*.png"))) == 13'
+      - name: Collect external Launcher3 ANR evidence
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p mobile-ci-diagnostics
+          if [ -f native-smoke.txt ]; then cp native-smoke.txt mobile-ci-diagnostics/; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() && hashFiles('mobile-ci-diagnostics/native-smoke.txt') != '' }}
+        with:
+          name: lisbook-android-runtime-diagnostics
+          path: mobile-ci-diagnostics/
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() && hashFiles('mobile-ui-review/*.png') != '' }}
         with:
