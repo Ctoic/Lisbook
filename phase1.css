@@ -1355,7 +1355,12 @@ body.video-fullscreen-active .video-viewport-fullscreen{isolation:isolate}
 }
 :is(.video-panel,#native-player).video-immersive > :not(.video-stage,.video-full-title,.video-transport,.video-options,.ui-status){display:none!important}
 :is(.video-panel,#native-player).video-immersive .video-full-title:not([hidden]){display:block;position:absolute;top:0;left:0;right:0;padding:calc(16px + env(safe-area-inset-top,0px)) 16px 28px;background:linear-gradient(#000c,transparent);font-size:1rem;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:2}
-:is(.video-panel,#native-player).video-immersive .video-transport:not([hidden]){display:contents}
+:is(.video-panel,#native-player).video-immersive .video-transport:not([hidden]){
+  display:block;position:absolute;inset:0;inline-size:100%;block-size:100%;
+  min-width:0;max-width:none;min-height:0;max-height:none;padding:0;margin:0;pointer-events:none
+}
+:is(.video-panel,#native-player).video-immersive .video-transport :is(.video-transport-buttons,.video-timeline){pointer-events:auto}
+:is(.video-panel,#native-player).video-immersive.video-controls-hidden .video-transport :is(.video-transport-buttons,.video-timeline){pointer-events:none}
 :is(.video-panel,#native-player).video-immersive .video-transport-buttons{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);gap:12px;max-inline-size:100%;padding:6px;background:#0009;border-radius:40px}
 :is(.video-panel,#native-player).video-immersive .video-transport-buttons .ui-icon-button:not(.video-primary-action){color:#fff;background:#0009}
 :is(.video-panel,#native-player).video-immersive .video-primary-action{background:#fff;color:#111}
@@ -1369,6 +1374,13 @@ body.video-fullscreen-active .video-viewport-fullscreen{isolation:isolate}
 @media(max-width:300px){:is(.video-panel,#native-player).video-immersive .video-options:not([hidden]){grid-template-columns:repeat(6,minmax(0,1fr))}}
 
 :is(.video-panel,#native-player).video-immersive .video-transport-buttons .ui-icon-button.video-primary-action{background:#fff;color:#10200c}
-:is(.video-panel,#native-player).video-immersive .video-transport-buttons .ui-icon-button.video-primary-action:hover{background:#dcebd1;color:#10200c}
+:is(.video-panel,#native-player).video-immersive .video-transport-buttons .ui-icon-button.video-primary-action:is(:hover,:focus-visible){background:#fff;color:#10200c}
+:is(.video-panel,#native-player).video-immersive .video-primary-action{transition:none}
+:is(.video-panel,#native-player).video-immersive > video.video-stage:not([hidden]){
+  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+  min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;
+  margin:0!important;padding:0!important;border:0!important;box-sizing:border-box;object-fit:contain
+}
+:is(.video-panel,#native-player).video-immersive .video-transport-buttons{margin:0;block-size:max-content;inline-size:max-content}
 @media(max-width:380px){.video-options:not([hidden]){grid-template-columns:repeat(6,minmax(0,1fr));gap:0}.video-options .ui-icon-button,.video-options .video-extra summary{min-inline-size:0;inline-size:min(44px,100%)}.video-options .video-speed select{min-inline-size:0}}
 @media(max-width:340px){.video-options:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}:is(.video-panel,#native-player).video-immersive .video-options:not([hidden]){grid-template-columns:repeat(6,minmax(44px,1fr))}}
